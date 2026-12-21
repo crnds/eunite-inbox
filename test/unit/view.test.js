@@ -73,3 +73,34 @@ test('a group lists every conversation with one of its addresses, and its counts
   assert.equal(listGrouped(config, db, mailbox, group.id + 1, 100, at), null, 'no such group');
   assert.equal(listGrouped(config, db, mailbox, group.id, 100, at).items[0].addresses, undefined, 'the addresses stay on the server');
 });
+
+test('a group’s own filter: Waiting for Respond and Responded by who wrote last, however old; the categories do not change', () => {
+  const db = openDatabase(':memory:');
+  const account = db.account(SELF, 0);
+  const mailbox = { address: SELF, account };
+  const reply = (uid, to, links, receivedAt) => mail(uid, { folder: 'Sent', mine: true, from: SELF, recipients: [{ name: '', address: to }], subject: `Re: ${links}`, links: [links], receivedAt });
+  db.applySync(account.id, SELF, { folders: [], removed: [], seen: [], added: [
+    mail(1, { from: 'alice@abc.com' }), // waiting for our reply
+    mail(2, { from: 'bob@abc.com' }), reply(3, 'bob@abc.com', '<2>', T0 + DAY), // answered 30 days ago: Done by now
+    mail(4, { from: 'carol@abc.com' }), // the client wrote last, marked done by hand: needs no reply
+  ] });
+  const carol = db.conversations(account.id).find((c) => c.messages[0].from === 'carol@abc.com');
+  db.move(account.id, carol.id, 'done', Math.max(...carol.messages.map((m) => m.id)), T0);
+  const group = db.createGroup(account.id, 'ABC', ['@abc.com']);
+  const at = T0 + 31 * DAY;
+  const shown = (filter) => {
+    db.updateGroup(account.id, group.id, { filter });
+    return listGrouped(config, db, mailbox, group.id, 100, at).items.map((c) => c.subject).sort();
+  };
+  const categories = () => listConversations(config, db, mailbox, 'new', 100, at).counts;
+  const before = categories();
+  assert.deepEqual(before, { new: 1, waiting: 0, responded: 0, done: 2, other: 0, snoozed: 0 }, 'bob is Done after 14 days');
+
+  assert.deepEqual(shown({ awaiting: true }), ['S1']);
+  assert.deepEqual(listConversations(config, db, mailbox, 'new', 100, at).groupCounts[group.id], { all: 1, waiting: 1 }, 'the sidebar number follows the filter');
+  assert.deepEqual(shown({ answered: true }), ['S2'], 'answered a month ago still counts');
+  assert.deepEqual(shown({ awaiting: true, answered: true }), ['S1', 'S2', 'S4'], 'both: everything');
+  assert.deepEqual(shown({}), ['S1', 'S2', 'S4'], 'neither: everything');
+  assert.deepEqual(listGrouped(config, db, mailbox, group.id, 100, at).items.map((c) => c.subject), ['S2', 'S4', 'S1'], 'newest first: the latest mail on top');
+  assert.deepEqual(categories(), before, 'the five categories are not touched');
+});

@@ -407,6 +407,27 @@ export const TH = {
   '(no subject)': '(ไม่มีเรื่อง)',
   'No connection to eUnite Inbox. Check your network, then try again.': 'เชื่อมต่อ eUnite Inbox ไม่ได้ ตรวจสอบเครือข่ายแล้วลองอีกครั้ง',
   'The server did not answer properly. Try again.': 'เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง ลองอีกครั้ง',
+  // A group's filter (public/js/groups.js)
+  'No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.': 'ตอนนี้ไม่มีบทสนทนาในกลุ่มนี้ที่อยู่ใน “{filter}” แก้ไขกลุ่มเพื่อเปลี่ยนตัวกรอง',
+  'Filter': 'ตัวกรอง',
+  'The client wrote last and is waiting for your reply.': 'ลูกค้าเขียนมาล่าสุดและกำลังรอคุณตอบ',
+  'You or a colleague wrote last, however long ago.': 'คุณหรือเพื่อนร่วมทีมตอบไปล่าสุด ไม่ว่าจะนานเท่าไรแล้ว',
+  'Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected.': 'เลือกอย่างใดอย่างหนึ่งเพื่อแสดงเฉพาะบทสนทนาแบบนั้นในกลุ่มนี้ ไม่ว่าจะเก่าแค่ไหน ไม่เลือกทั้งสองเพื่อแสดงทุกบทสนทนา ไม่มีผลกับ 5 หมวดหลัก',
+  // Update Version (public/js/update.js)
+  'Downloading version {version}…': 'กำลังดาวน์โหลดเวอร์ชัน {version}…',
+  'Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.': 'กำลังติดตั้งเวอร์ชัน {version} eUnite Inbox จะเปิดใหม่เองและคุณยังอยู่ในระบบ',
+  'Update to {version}': 'อัปเดตเป็น {version}',
+  'Install version {version} now. eUnite Inbox restarts and you stay signed in.': 'ติดตั้งเวอร์ชัน {version} ตอนนี้ eUnite Inbox จะเปิดใหม่และคุณยังอยู่ในระบบ',
+  'What’s new': 'มีอะไรใหม่',
+  'Version {version} is out.': 'มีเวอร์ชัน {version} แล้ว',
+  'You have the newest version.': 'คุณใช้เวอร์ชันล่าสุดอยู่แล้ว',
+  'Update now': 'อัปเดตตอนนี้',
+  'Checking for a new version…': 'กำลังตรวจหาเวอร์ชันใหม่…',
+  'The update server is not reachable. Try again later.': 'ติดต่อเซิร์ฟเวอร์อัปเดตไม่ได้ ลองอีกครั้งภายหลัง',
+  'Check for update': 'ตรวจหาอัปเดต',
+  'Version': 'เวอร์ชัน',
+  'eUnite Inbox {version}': 'eUnite Inbox {version}',
+  'New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.': 'เวอร์ชันใหม่มาจากหน้าของ eUnite บน GitHub การอัปเดตจะเก็บอีเมล แท็ก ฉบับร่าง และการตั้งค่าของคุณไว้ครบ และคุณยังอยู่ในระบบ',
 };
 
 /** Errors and warnings the server sends in English (src/server.js, src/mail/, demo/server.js). */
@@ -445,6 +466,13 @@ export const TH_SERVER = {
   'The mail server is not reachable right now. Trying to reconnect.': 'ตอนนี้ติดต่อเซิร์ฟเวอร์อีเมลไม่ได้ กำลังเชื่อมต่อใหม่',
   'Sent, but no copy was saved in the Sent folder.': 'ส่งแล้ว แต่ไม่ได้บันทึกสำเนาไว้ในโฟลเดอร์ส่งแล้ว',
   'Not part of the demo.': 'ไม่มีในตัวอย่างนี้',
+  // Update Version (desktop/updater.js)
+  'The update server is not reachable. Try again later.': 'ติดต่อเซิร์ฟเวอร์อัปเดตไม่ได้ ลองอีกครั้งภายหลัง',
+  'This Mac does not let eUnite Inbox replace itself. Install the new version from the page that opened.': 'Mac เครื่องนี้ไม่อนุญาตให้ eUnite Inbox แทนที่ตัวเอง ติดตั้งเวอร์ชันใหม่จากหน้าที่เปิดขึ้นมา',
+  'The download was damaged. Try again.': 'ไฟล์ที่ดาวน์โหลดเสียหาย ลองอีกครั้ง',
+  'The download stopped. Check the connection and try again.': 'การดาวน์โหลดหยุดกลางคัน ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง',
+  'Updates work only in the installed app.': 'อัปเดตได้เฉพาะในแอปที่ติดตั้งแล้วเท่านั้น',
+  'You already have the newest version.': 'คุณใช้เวอร์ชันล่าสุดอยู่แล้ว',
 };
 
 /** Server texts with a part that changes; the named groups fill the {names}. */

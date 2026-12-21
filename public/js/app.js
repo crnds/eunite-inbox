@@ -10,6 +10,7 @@ import { openSettings, navCollapsed, setNavCollapsed, notifyEnabled, appearance 
 import { resizer } from './resize.js';
 import { installShortcuts, showShortcuts } from './shortcuts.js';
 import { t, serverText, lang, setLang, LANGUAGES, dateLocale } from './i18n.js';
+import { updateButton } from './update.js';
 
 const root = document.getElementById('app');
 const PAGE = 100;
@@ -59,6 +60,11 @@ const go = (address) => { if (location.hash === address) navigate(); else locati
 const sameOpen = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const tagById = (id) => tags.find((tg) => tg.id === id);
 const groupById = (id) => groups.find((g) => g.id === id);
+/** The group's own filter as the heading shows it, or '' when it shows every conversation. */
+const groupFilterName = (group) => {
+  const { awaiting, answered } = group.filter ?? {};
+  return awaiting === answered ? '' : awaiting ? t('Waiting for Respond') : t('Responded');
+};
 
 // ---- sign-in ----
 
@@ -102,14 +108,15 @@ function showSignIn(message = '', { email: address = '' } = {}) {
 async function resume() {
   let saved;
   try { saved = await api('GET', 'remember'); } catch { return false; }
-  if (!saved.saved) return false;
-  root.replaceChildren(h('main', { class: 'sign-in' }, h('p', { class: 'resuming', role: 'status' }, spinner(), t('Signing in as {email}…', { email: saved.address }))));
+  if (!saved.saved && !saved.handoff) return false;
+  const address = saved.handoff ?? saved.address; // after an update, the agent who was signed in
+  root.replaceChildren(h('main', { class: 'sign-in' }, h('p', { class: 'resuming', role: 'status' }, spinner(), t('Signing in as {email}…', { email: address }))));
   try {
     await api('POST', 'session/resume');
     await start();
     return true;
   } catch (error) {
-    showSignIn(error.message, { email: saved.address });
+    showSignIn(error.message, { email: address });
     return true; // the form already says why
   }
 }
@@ -206,7 +213,7 @@ async function start() {
       h('form', { class: 'search', role: 'search', onsubmit: (e) => { e.preventDefault(); const q = search.value.trim(); if (q.length >= 2) go(`#/search/${encodeURIComponent(q)}`); else if (!q) go('#/new'); } }, icon('search'), search,
         h('button', { type: 'button', class: 'icon-button small clear-search', title: t('Clear search'), 'aria-label': t('Clear search'), onclick: () => { search.value = ''; search.focus(); if (state.category === 'search') go('#/new'); } }, icon('close'))),
       h('div', { class: 'topbar-end' },
-        ui.lastFetch, ui.fetch,
+        updateButton(), ui.lastFetch, ui.fetch,
         h('button', { type: 'button', class: 'icon-button', title: t('Settings'), 'aria-label': t('Settings'), onclick: () => openSettings(settings) }, icon('settings')),
         h('button', { type: 'button', class: 'avatar', title: settings.email, 'aria-label': t('Account: {email}', { email: settings.email }), 'aria-haspopup': 'true', onclick: (e) => accountMenu(e.currentTarget) }, initial))),
     h('nav', { class: 'sidebar', id: 'sidebar', 'aria-label': t('Mail') },
@@ -468,7 +475,7 @@ function drawList() {
   const group = category === 'group' ? groupById(state.group) : null;
   const folder = inFolder ? folders.find((f) => f.path === state.folder) : null;
   if (tag) ui.heading.replaceChildren(tagDot(tag), tag.name);
-  else if (group) ui.heading.replaceChildren(icon('group'), group.name);
+  else if (group) ui.heading.replaceChildren(icon('group'), group.name, groupFilterName(group) && h('span', { class: 'heading-filter' }, ` · ${groupFilterName(group)}`));
   else ui.heading.textContent = searching ? t('Results for “{query}”', { query: state.query }) : category === 'tag' ? t('Tag') : category === 'group' ? t('Group') : inFolder ? (folder ? folderName(folder) : state.folder) : viewOf(category).name;
   if (!list.loaded) { ui.rows.replaceChildren(waitRow(searching)); ui.more.replaceChildren(); ui.tools.hidden = true; return; }
   for (const id of [...selected]) if (!list.items.some((c) => c.id === id)) selected.delete(id);
@@ -478,7 +485,8 @@ function drawList() {
     : inFolder ? t('This folder is empty.')
       : filtered ? t('No conversation here matches the filters.')
         : category === 'tag' ? t('No conversation has this tag. Open a conversation and choose Tags to add it.')
-          : category === 'group' ? t('No conversation with these domains or addresses yet. Edit the group to add more.') : viewOf(category).empty;
+          : category === 'group' && groupFilterName(group ?? {}) ? t('No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.', { filter: groupFilterName(group) })
+            : category === 'group' ? t('No conversation with these domains or addresses yet. Edit the group to add more.') : viewOf(category).empty;
   const rows = list.items.map(inFolder ? folderRow : conversationRow);
   if (searching) {
     if (list.server === null) rows.push(h('li', { class: 'section-head', role: 'status' }, t('Searching the mail text on the mail server…')));

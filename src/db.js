@@ -54,11 +54,18 @@ CREATE TABLE IF NOT EXISTS conversation_tags (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS conversation_tags_tag ON conversation_tags (tag_id);
 -- Groups the agent made: a name and its members, each a domain ('@abc.com') or one address. Matched on every read
--- (src/mail/groups.js), never stored per conversation.
+-- (src/mail/groups.js), never stored per conversation. awaiting/answered: the group's filter (Waiting for Respond,
+-- Responded; groupShows in src/mail/view.js); neither or both shows every conversation.
 CREATE TABLE IF NOT EXISTS groups (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id), name TEXT NOT NULL
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id), name TEXT NOT NULL,
+  awaiting INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS groups_name ON groups (account_id, name COLLATE NOCASE);
+-- The team's starting groups (DEFAULT_GROUPS) this account was given, by name: each once, so one the agent
+-- deleted or renamed stays that way, and one added to the team settings later still arrives.
+CREATE TABLE IF NOT EXISTS seeded_groups (
+  account_id INTEGER NOT NULL REFERENCES accounts(id), name TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY (account_id, name)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS group_members (
   account_id INTEGER NOT NULL,
   group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -113,6 +120,7 @@ function upgrade(db) {
   if (!has('conversations', 'manual_until')) db.exec('ALTER TABLE conversations ADD COLUMN manual_until INTEGER');
   // groups_seeded: the team's default groups were given once; one the agent deleted does not come back.
   if (!has('accounts', 'groups_seeded')) db.exec('ALTER TABLE accounts ADD COLUMN groups_seeded INTEGER NOT NULL DEFAULT 0');
+  if (!has('groups', 'awaiting')) db.exec('ALTER TABLE groups ADD COLUMN awaiting INTEGER NOT NULL DEFAULT 0; ALTER TABLE groups ADD COLUMN answered INTEGER NOT NULL DEFAULT 0');
   if (!has('messages', 'backfilled')) db.exec('ALTER TABLE messages ADD COLUMN backfilled INTEGER NOT NULL DEFAULT 0');
   if (!has('folders', 'older_than')) {
     // Versions before 0.3 loaded only the last 30 days. Go through each folder again for the older mail.
@@ -149,11 +157,15 @@ export function openDatabase(dataDir) {
 
   /** The account's groups by name, each with its members in alphabetical order (domains first). */
   function groupsOf(accountId) {
-    const groups = q('SELECT id, name FROM groups WHERE account_id = ? ORDER BY name COLLATE NOCASE, id').all(accountId).map((g) => ({ id: g.id, name: g.name, members: [] }));
+    const groups = q('SELECT id, name, awaiting, answered FROM groups WHERE account_id = ? ORDER BY name COLLATE NOCASE, id').all(accountId)
+      .map((g) => ({ id: g.id, name: g.name, members: [], filter: { awaiting: !!g.awaiting, answered: !!g.answered } }));
     const byId = new Map(groups.map((g) => [g.id, g]));
     for (const r of q('SELECT group_id, member FROM group_members WHERE account_id = ? ORDER BY member').all(accountId)) byId.get(r.group_id)?.members.push(r.member);
     return groups;
   }
+  const setFilter = (accountId, groupId, { awaiting = false, answered = false } = {}) => {
+    q('UPDATE groups SET awaiting = ?, answered = ? WHERE id = ? AND account_id = ?').run(+awaiting, +answered, groupId, accountId);
+  };
   const setMembers = (accountId, groupId, members) => {
     q('DELETE FROM group_members WHERE group_id = ? AND account_id = ?').run(groupId, accountId);
     for (const m of new Set(members)) q('INSERT INTO group_members (account_id, group_id, member) VALUES (?, ?, ?)').run(accountId, groupId, m);
@@ -331,7 +343,7 @@ export function openDatabase(dataDir) {
       }
       return {
         tags: q('SELECT name, color FROM tags WHERE account_id = ? ORDER BY name').all(accountId).map((r) => ({ ...r })),
-        groups: groupsOf(accountId).map(({ name, members }) => ({ name, members })),
+        groups: groupsOf(accountId).map(({ name, members, filter }) => ({ name, members, filter })),
         replies: q('SELECT name, body FROM replies WHERE account_id = ? ORDER BY name').all(accountId).map((r) => ({ ...r })),
         signature: q('SELECT html FROM signatures WHERE account_id = ?').get(accountId)?.html ?? '',
         conversations,
@@ -357,6 +369,7 @@ export function openDatabase(dataDir) {
           let id = groupIds.get(g.name.toLowerCase());
           if (!id) {
             id = Number(q('INSERT INTO groups (account_id, name) VALUES (?, ?)').run(accountId, g.name).lastInsertRowid);
+            setFilter(accountId, id, g.filter); // a group already here keeps its own filter
             groupIds.set(g.name.toLowerCase(), id);
             result.groups += 1;
           }
@@ -455,36 +468,48 @@ export function openDatabase(dataDir) {
     groups: (accountId) => groupsOf(accountId),
 
     /** @throws DuplicateGroup */
-    createGroup(accountId, name, members) {
+    createGroup(accountId, name, members, filter) {
       return transaction(() => {
         let id;
         try { id = Number(q('INSERT INTO groups (account_id, name) VALUES (?, ?)').run(accountId, name).lastInsertRowid); } catch (error) { throw duplicateGroup(error); }
         setMembers(accountId, id, members);
+        setFilter(accountId, id, filter);
         return groupsOf(accountId).find((g) => g.id === id);
       });
     },
 
     /** @returns the changed group, or null when this account has no such group. @throws DuplicateGroup */
-    updateGroup(accountId, id, { name, members }) {
+    updateGroup(accountId, id, { name, members, filter }) {
       return transaction(() => {
         if (!q('SELECT 1 FROM groups WHERE id = ? AND account_id = ?').get(id, accountId)) return null;
         try { if (name !== undefined) q('UPDATE groups SET name = ? WHERE id = ? AND account_id = ?').run(name, id, accountId); } catch (error) { throw duplicateGroup(error); }
         if (members !== undefined) setMembers(accountId, id, members);
+        if (filter !== undefined) setFilter(accountId, id, filter);
         return groupsOf(accountId).find((g) => g.id === id);
       });
     },
 
     deleteGroup: (accountId, id) => q('DELETE FROM groups WHERE id = ? AND account_id = ?').run(id, accountId).changes > 0,
 
-    /** The team's default groups, once per account: one the agent deleted or renamed stays that way. Each is named after its member. */
-    seedGroups(accountId, members) {
+    /**
+     * The team's starting groups (config.defaultGroups: { name, members, filter, plain }), each given once by name.
+     * One the agent deleted or renamed stays that way; one added to the team settings later is given at the next sign-in.
+     * Before 0.12 the groups were given all at once (groups_seeded) and only as single domains: those, the `plain` ones,
+     * count as given already, so a deleted one does not come back.
+     */
+    seedGroups(accountId, defaults) {
       transaction(() => {
-        if (q('SELECT groups_seeded FROM accounts WHERE id = ?').get(accountId)?.groups_seeded) return;
+        const before012 = q('SELECT groups_seeded FROM accounts WHERE id = ?').get(accountId)?.groups_seeded
+          && !q('SELECT 1 FROM seeded_groups WHERE account_id = ?').get(accountId);
         q('UPDATE accounts SET groups_seeded = 1 WHERE id = ?').run(accountId);
-        for (const member of members) {
-          if (q('SELECT 1 FROM groups WHERE account_id = ? AND name = ? COLLATE NOCASE').get(accountId, member)) continue;
-          const id = Number(q('INSERT INTO groups (account_id, name) VALUES (?, ?)').run(accountId, member).lastInsertRowid);
-          setMembers(accountId, id, [member]);
+        for (const g of defaults) {
+          if (q('SELECT 1 FROM seeded_groups WHERE account_id = ? AND name = ?').get(accountId, g.name)) continue;
+          q('INSERT INTO seeded_groups (account_id, name) VALUES (?, ?)').run(accountId, g.name);
+          if (before012 && g.plain) continue;
+          if (q('SELECT 1 FROM groups WHERE account_id = ? AND name = ? COLLATE NOCASE').get(accountId, g.name)) continue;
+          const id = Number(q('INSERT INTO groups (account_id, name) VALUES (?, ?)').run(accountId, g.name).lastInsertRowid);
+          setMembers(accountId, id, g.members);
+          setFilter(accountId, id, g.filter);
         }
       });
     },

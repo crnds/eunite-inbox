@@ -3,6 +3,8 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import { _electron } from 'playwright-core';
 import { startMailServer, deliver, PASSWORD } from '../tools/greenmail.js';
@@ -22,10 +24,11 @@ before(async () => {
   await launch();
 });
 
-/** Starts the app on this test's data folder (again, for Remember me). */
-async function launch() {
+/** Starts the app on this test's data folder (again, for Remember me). Updates come from nowhere unless a test says. */
+async function launch(env = {}) {
   const built = process.env.EUNITE_INBOX_APP;
-  electronApp = await _electron.launch({ ...(built ? { executablePath: built, args: [] } : { args: ['.'] }), env: { ...process.env, EUNITE_INBOX_DATA: dir } });
+  electronApp = await _electron.launch({ ...(built ? { executablePath: built, args: [] } : { args: ['.'] }),
+    env: { ...process.env, EUNITE_INBOX_DATA: dir, EUNITE_INBOX_UPDATE_FEED: 'http://127.0.0.1:9', ...env } });
   // Record links the app hands to the default browser instead of opening them.
   await electronApp.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (url) => { globalThis.opened.push(url); }; });
   page = await electronApp.firstWindow();
@@ -90,7 +93,17 @@ test('make a tag, put it on a conversation, find it in the sidebar, take it off'
 
 test('groups: the team defaults above Tags; a new group finds the client by domain; its number follows Settings', async () => {
   assert.deepEqual(await page.locator('nav h2').allTextContents(), ['Groups', 'Tags']);
-  assert.deepEqual(await page.locator('nav .group-list .nav-label').allTextContents(), ['@crg.co.th', '@greenfoodfactory.com', '@somtamnua.com'], 'from desktop/settings.json');
+  assert.deepEqual(await page.locator('nav .group-list .nav-label').allTextContents(), ['@crg.co.th', '@greenfoodfactory.com', '@somtamnua.com',
+    'HRBP Responded', 'HRBP Waiting...', 'Payroll Responded', 'Payroll Waiting...'], 'from desktop/settings.json');
+  // A built-in group opens like the agent's own, with its filter ticked, and can be changed.
+  await page.locator('nav').getByRole('link', { name: /Payroll Waiting\.\.\./ }).click();
+  await page.getByRole('heading', { name: 'Payroll Waiting... · Waiting for Respond' }).waitFor();
+  await page.getByRole('button', { name: 'Options for group Payroll Waiting...' }).click();
+  await page.getByRole('button', { name: 'Edit group' }).click();
+  assert.equal(await page.getByRole('checkbox', { name: 'Waiting for Respond', exact: true }).isChecked(), true);
+  assert.equal(await page.getByRole('checkbox', { name: 'Responded', exact: true }).isChecked(), false);
+  assert.equal(await page.locator('.member-list .chip-name').count(), 6);
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByRole('button', { name: 'New group' }).click();
   await page.getByLabel('Domains and addresses').fill('Client.test');
@@ -101,7 +114,7 @@ test('groups: the team defaults above Tags; a new group finds the client by doma
   const row = page.getByRole('link', { name: /Report is blank/ });
   await row.getByText('Responded', { exact: true }).waitFor();
 
-  const count = (n) => page.waitForFunction((want) => [...document.querySelectorAll('nav .group-list a')].find((a) => a.textContent.includes('@client.test'))?.querySelector('.count').textContent === want, n);
+  const count = (n, name = '@client.test') => page.waitForFunction(([want, label]) => [...document.querySelectorAll('nav .group-list a')].find((a) => a.textContent.includes(label))?.querySelector('.count').textContent === want, [n, name]);
   await count('1');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('combobox', { name: 'Number next to each group' }).selectOption('waiting');
@@ -115,6 +128,29 @@ test('groups: the team defaults above Tags; a new group finds the client by doma
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('heading', { name: 'Client Co' }).waitFor();
   await page.locator('nav').getByRole('link', { name: /Client Co/ }).waitFor();
+
+  // The group's own filter, chosen in its dialog. The categories stay as they are.
+  const filter = async (box) => {
+    await page.getByRole('button', { name: 'Options for group Client Co' }).click();
+    await page.getByRole('button', { name: 'Edit group' }).click();
+    const group = page.getByRole('group', { name: 'Filter' });
+    for (const name of ['Waiting for Respond', 'Responded']) await group.getByRole('checkbox', { name, exact: true }).setChecked(name === box);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+  };
+  await filter('Responded');
+  await page.getByRole('heading', { name: 'Client Co · Responded' }).waitFor();
+  await row.waitFor(); // answered
+  await count('1', 'Client Co');
+  await filter('Waiting for Respond');
+  await page.getByRole('heading', { name: 'Client Co · Waiting for Respond' }).waitFor();
+  await row.waitFor({ state: 'detached' });
+  await count('', 'Client Co'); // the number follows the filter
+  await page.evaluate(() => { location.hash = '#/responded'; });
+  await row.waitFor(); // the Responded category is not touched
+  await page.locator('nav').getByRole('link', { name: /Client Co/ }).click();
+  await filter(null);
+  await page.getByRole('heading', { name: 'Client Co', exact: true }).waitFor();
+  await row.waitFor();
 });
 
 test('All mail lists every conversation with its category', async () => {
@@ -564,4 +600,72 @@ test('Thai: the sign-in screen and Settings switch the language; dates use Buddh
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { name: 'New', exact: true }).waitFor();
+});
+
+test('Update Version: one click installs the new release and the agent stays signed in, without Remember me', async () => {
+  // A stand-in for GitHub: the latest release and its file for this PC.
+  const { version: current } = JSON.parse(readFileSync(path.join(import.meta.dirname, '../../package.json'), 'utf8'));
+  const installer = Buffer.from('a new eUnite Inbox');
+  const feed = { version: '9.9.9', body: installer };
+  const name = (v) => (process.platform === 'darwin' ? `eUnite-Inbox-${v}-${process.arch}-mac.zip` : `eUnite-Inbox-Setup-${v}.exe`);
+  const github = createServer((req, res) => {
+    const base = `http://127.0.0.1:${github.address().port}`;
+    if (req.url.endsWith('/releases/latest')) {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ tag_name: `v${feed.version}`, body: 'Notes', html_url: `${base}/release`, assets: [{
+        name: name(feed.version), size: installer.length, digest: `sha256:${createHash('sha256').update(installer).digest('hex')}`, browser_download_url: `${base}/file`,
+      }] }));
+    } else res.end(feed.body);
+  });
+  await new Promise((resolve) => github.listen(0, '127.0.0.1', resolve));
+  const env = { EUNITE_INBOX_UPDATE_FEED: `http://127.0.0.1:${github.address().port}`, EUNITE_INBOX_UPDATE_DRY: '1' };
+  const remembered = path.join(dir, 'remember.json');
+  const handoff = path.join(dir, 'handoff.json');
+  const inbox = () => page.locator('nav').getByRole('link', { name: /^Waiting for Respond/ }).waitFor();
+  try {
+    await electronApp.close();
+    await launch(env);
+    await page.getByLabel('Email').fill(ANN);
+    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await inbox();
+    assert.equal(existsSync(remembered), false, 'Remember me is off');
+
+    // Settings shows this version and the new one.
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const box = page.getByRole('group', { name: 'Version' });
+    await box.getByText(`eUnite Inbox ${current}`).waitFor();
+    await box.getByText('Version 9.9.9 is out.').waitFor();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    // A damaged download: an error, still signed in, and the button is back.
+    const update = page.getByRole('button', { name: 'Update to 9.9.9' });
+    await update.waitFor({ timeout: 30_000 }); // the top bar checks 10 s after start
+    feed.body = Buffer.from('a new eUnite Inbos');
+    await update.click();
+    await page.locator('#toast').getByText('The download was damaged. Try again.').waitFor();
+    await update.waitFor();
+    assert.equal(existsSync(handoff), false, 'no hand-over without a good download');
+
+    // The good one: the app quits to install, and starts again signed in.
+    feed.body = installer;
+    const exited = new Promise((resolve) => electronApp.process().once('exit', resolve));
+    await update.click();
+    await exited;
+    assert.ok(existsSync(handoff), 'the signed-in agent is handed to the new version');
+    assert.ok(!readFileSync(handoff, 'utf8').includes(PASSWORD), 'encrypted');
+    await launch(env);
+    await inbox(); // no sign-in form
+    assert.equal(existsSync(handoff), false, 'used once');
+    assert.equal(existsSync(remembered), false, 'Remember me is still off');
+
+    // Nothing newer: Settings says so after Check for update.
+    feed.version = current;
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Check for update' }).click();
+    await page.getByRole('group', { name: 'Version' }).getByText('You have the newest version.').waitFor();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+  } finally {
+    github.close();
+  }
 });

@@ -6,6 +6,7 @@ import { CATEGORIES, sortingRules } from './labels.js';
 import { manageReplies } from './replies.js';
 import { loadSignature, saveSignature, signatureEditor, forgetSignature } from './signature.js';
 import { t, lang, setLang, calendar, setCalendar, LANGUAGES } from './i18n.js';
+import { versionSection } from './update.js';
 
 const THEME = 'eunite-inbox-theme'; // also read by theme.js before the page paints
 const NAV = 'eunite-inbox-nav';
@@ -123,7 +124,7 @@ export async function openSettings(session = {}) {
   const language = h('select', { id: 'language' }, LANGUAGES.map(([value, label]) => h('option', { value, lang: value, selected: lang() === value }, label)));
   let yearsChosen = false; // untouched, the years follow the language: Buddhist in Thai, Gregorian in English
   const years = h('select', { id: 'calendar', onchange: () => { yearsChosen = true; } }, [['gregory', t('Gregorian (2026)')], ['buddhist', t('Buddhist (2569)')]].map(([value, label]) => h('option', { value, selected: calendar() === value }, label)));
-  const signIn = await rememberSection();
+  const [signIn, version] = await Promise.all([rememberSection(), versionSection()]);
   const delay = h('select', { id: 'send-delay' }, DELAYS.map((v) => h('option', { value: String(v), selected: v === sendDelay() }, v ? t('{n} seconds', { n: v }) : t('Off: send at once'))));
   openDialog({
     title: t('Settings'),
@@ -164,6 +165,7 @@ export async function openSettings(session = {}) {
       h('fieldset', { class: 'signature-settings' }, h('legend', {}, t('Signature')),
         h('p', { class: 'hint' }, t('Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.')),
         editor ? editor.element : h('p', { class: 'problem' }, unavailable)),
+      version,
     ],
     onSubmit: async () => {
       if (editor) await saveSignature(editor.html());

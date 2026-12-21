@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, labelMessages } from '../../src/mail/classify.js';
+import { classify, labelMessages, lastTurn, replyState } from '../../src/mail/classify.js';
 import { detectAuto, parseHeaders } from '../../src/mail/auto.js';
 
 const DAY = 86400000;
@@ -179,4 +179,28 @@ test('a snooze hides the conversation until its time, then it is back in Waiting
   assert.equal(woke.since, a[0].receivedAt, 'the wait counts from the client mail');
   a.push(mail(CLIENT, SELF, 0));
   assert.deepEqual(run(a, snooze), { status: 'waiting', since: a[0].receivedAt, reason: 'rule' }, 'a second client mail is not new');
+});
+
+test('a group’s filter: waiting for our reply or answered, by who wrote last, however old', () => {
+  const state = (messages, manual, options = {}) => {
+    const opts = { self: SELF, teamDomains: ['team.com'], now: NOW, manual, ...options };
+    return replyState({ ...classify(messages, opts), lastTurn: lastTurn(labelMessages(messages, opts)) });
+  };
+  const asked = () => [mail(CLIENT, SELF, 3)];
+  const answered = (daysAgo) => [mail(CLIENT, SELF, daysAgo + 1), mail(SELF, CLIENT, daysAgo)];
+  assert.equal(state(asked()), 'waiting', 'new');
+  assert.equal(state([...asked(), mail(CLIENT, SELF, 2)]), 'waiting', 'waiting');
+  assert.equal(state(answered(1)), 'responded', 'responded');
+  assert.equal(state(answered(40)), 'responded', 'Done after 14 days is still answered');
+  assert.equal(state(asked(), null, { historyBefore: NOW }), 'waiting', 'old unanswered mail, Done by the history rule');
+  const a = asked();
+  assert.equal(state(a, mark('done', a)), null, 'the client wrote last, marked done by hand: no reply needed');
+  assert.equal(state(a, mark('other', a)), null);
+  const b = answered(2);
+  assert.equal(state(b, mark('done', b)), 'responded', 'answered, then marked done by hand');
+  assert.equal(state(b, mark('waiting', b)), 'waiting', 'moved to Waiting by hand after our reply: the agent means to answer');
+  const c = asked();
+  assert.equal(state(c, { ...mark('snoozed', c), until: NOW + DAY }), 'waiting', 'snoozed, still unanswered');
+  assert.equal(state([mail('news@shop.com', SELF, 1, { auto: 2 })]), null, 'nobody wrote: a newsletter');
+  assert.equal(lastTurn(labelMessages(answered(1), { self: SELF, teamDomains: ['team.com'] })), 'reply');
 });

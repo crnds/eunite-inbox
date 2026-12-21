@@ -1,7 +1,7 @@
 {
   "name": "eunite-inbox",
   "productName": "eUnite Inbox",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Web mail client for client support that sorts conversations by reply status",
   "author": "eUnite",
@@ -19,7 +19,8 @@
     "desktop": "electron .",
     "desktop:dev": "node test/tools/desktop-dev.js",
     "dist:win": "electron-builder --win nsis --x64",
-    "dist:mac": "electron-builder --mac dmg --arm64 --x64"
+    "dist:mac": "electron-builder --mac dmg zip --arm64 --x64",
+    "release": "node scripts/release.js"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.10",
@@ -48,6 +49,7 @@
       "src/**",
       "desktop/main.js",
       "desktop/remember.js",
+      "desktop/updater.js",
       "desktop/settings.json",
       "build/icon.png",
       "public/**",
@@ -68,11 +70,16 @@
       "shortcutName": "eUnite Inbox",
       "artifactName": "eUnite-Inbox-Setup-${version}.${ext}"
     },
+    "afterPack": "scripts/sign-mac.js",
     "mac": {
-      "target": "dmg",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "artifactName": "eUnite-Inbox-${version}-${arch}-mac.${ext}",
       "icon": "build/icon-mac.png",
       "category": "public.app-category.productivity",
-      "identity": "-",
+      "identity": null,
       "hardenedRuntime": false,
       "notarize": false
     },

@@ -422,7 +422,28 @@
     "{names} and {n} more": "{names} และอีก {n} คน",
     "(no subject)": "(ไม่มีเรื่อง)",
     "No connection to eUnite Inbox. Check your network, then try again.": "เชื่อมต่อ eUnite Inbox ไม่ได้ ตรวจสอบเครือข่ายแล้วลองอีกครั้ง",
-    "The server did not answer properly. Try again.": "เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง ลองอีกครั้ง"
+    "The server did not answer properly. Try again.": "เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง ลองอีกครั้ง",
+    // A group's filter (public/js/groups.js)
+    "No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.": "ตอนนี้ไม่มีบทสนทนาในกลุ่มนี้ที่อยู่ใน “{filter}” แก้ไขกลุ่มเพื่อเปลี่ยนตัวกรอง",
+    "Filter": "ตัวกรอง",
+    "The client wrote last and is waiting for your reply.": "ลูกค้าเขียนมาล่าสุดและกำลังรอคุณตอบ",
+    "You or a colleague wrote last, however long ago.": "คุณหรือเพื่อนร่วมทีมตอบไปล่าสุด ไม่ว่าจะนานเท่าไรแล้ว",
+    "Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected.": "เลือกอย่างใดอย่างหนึ่งเพื่อแสดงเฉพาะบทสนทนาแบบนั้นในกลุ่มนี้ ไม่ว่าจะเก่าแค่ไหน ไม่เลือกทั้งสองเพื่อแสดงทุกบทสนทนา ไม่มีผลกับ 5 หมวดหลัก",
+    // Update Version (public/js/update.js)
+    "Downloading version {version}…": "กำลังดาวน์โหลดเวอร์ชัน {version}…",
+    "Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.": "กำลังติดตั้งเวอร์ชัน {version} eUnite Inbox จะเปิดใหม่เองและคุณยังอยู่ในระบบ",
+    "Update to {version}": "อัปเดตเป็น {version}",
+    "Install version {version} now. eUnite Inbox restarts and you stay signed in.": "ติดตั้งเวอร์ชัน {version} ตอนนี้ eUnite Inbox จะเปิดใหม่และคุณยังอยู่ในระบบ",
+    "What’s new": "มีอะไรใหม่",
+    "Version {version} is out.": "มีเวอร์ชัน {version} แล้ว",
+    "You have the newest version.": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว",
+    "Update now": "อัปเดตตอนนี้",
+    "Checking for a new version…": "กำลังตรวจหาเวอร์ชันใหม่…",
+    "The update server is not reachable. Try again later.": "ติดต่อเซิร์ฟเวอร์อัปเดตไม่ได้ ลองอีกครั้งภายหลัง",
+    "Check for update": "ตรวจหาอัปเดต",
+    "Version": "เวอร์ชัน",
+    "eUnite Inbox {version}": "eUnite Inbox {version}",
+    "New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.": "เวอร์ชันใหม่มาจากหน้าของ eUnite บน GitHub การอัปเดตจะเก็บอีเมล แท็ก ฉบับร่าง และการตั้งค่าของคุณไว้ครบ และคุณยังอยู่ในระบบ"
   };
   var TH_SERVER = {
     "Sign in to continue.": "เข้าสู่ระบบเพื่อใช้งานต่อ",
@@ -458,7 +479,14 @@
     "The mail server refused to send with your account. Ask your administrator to check sending (SMTP) access.": "เซิร์ฟเวอร์อีเมลไม่ยอมให้ส่งด้วยบัญชีของคุณ ให้ผู้ดูแลระบบตรวจสอบสิทธิ์การส่ง (SMTP)",
     "The mail server is not reachable right now. Trying to reconnect.": "ตอนนี้ติดต่อเซิร์ฟเวอร์อีเมลไม่ได้ กำลังเชื่อมต่อใหม่",
     "Sent, but no copy was saved in the Sent folder.": "ส่งแล้ว แต่ไม่ได้บันทึกสำเนาไว้ในโฟลเดอร์ส่งแล้ว",
-    "Not part of the demo.": "ไม่มีในตัวอย่างนี้"
+    "Not part of the demo.": "ไม่มีในตัวอย่างนี้",
+    // Update Version (desktop/updater.js)
+    "The update server is not reachable. Try again later.": "ติดต่อเซิร์ฟเวอร์อัปเดตไม่ได้ ลองอีกครั้งภายหลัง",
+    "This Mac does not let eUnite Inbox replace itself. Install the new version from the page that opened.": "Mac เครื่องนี้ไม่อนุญาตให้ eUnite Inbox แทนที่ตัวเอง ติดตั้งเวอร์ชันใหม่จากหน้าที่เปิดขึ้นมา",
+    "The download was damaged. Try again.": "ไฟล์ที่ดาวน์โหลดเสียหาย ลองอีกครั้ง",
+    "The download stopped. Check the connection and try again.": "การดาวน์โหลดหยุดกลางคัน ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "Updates work only in the installed app.": "อัปเดตได้เฉพาะในแอปที่ติดตั้งแล้วเท่านั้น",
+    "You already have the newest version.": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว"
   };
   var TH_SERVER_PATTERNS = [
     [/^Attachments can be up to (?<n>[\d.]+) MB in total\.$/, "ไฟล์แนบรวมกันได้ไม่เกิน {n} MB"],
@@ -693,6 +721,15 @@
     if (now - last.receivedAt > limit) return { status: DONE, since: last.receivedAt + limit, reason: "auto-closed" };
     return { status: RESPONDED, since: last.receivedAt, reason: "rule" };
   }
+  function lastTurn(labelled) {
+    return labelled.findLast((m) => m.label === "client" || m.label === "reply")?.label ?? null;
+  }
+  function replyState({ status, reason, lastTurn: turn }) {
+    if (status === NEW || status === WAITING) return "waiting";
+    if (turn === "reply") return "responded";
+    if (turn === "client" && !(reason === "manual" && (status === DONE || status === OTHER))) return "waiting";
+    return null;
+  }
   function waitingSince(turns, fallback) {
     const lastReply = turns.findLastIndex((m) => m.label === "reply");
     const unanswered2 = turns.slice(lastReply + 1);
@@ -793,6 +830,8 @@
       count: labelled.length,
       unread: messages.some((m) => !m.seen && !m.mine),
       hasAttachments: messages.some((m) => m.hasAttachments),
+      lastTurn: lastTurn(labelled),
+      // for a group's filter (replyState)
       lastAt: last.receivedAt,
       firstAt: messages[0].receivedAt,
       lastId: Math.max(...messages.map((m) => m.id)),
@@ -802,6 +841,13 @@
     };
   }
   var DAY4 = 24 * 60 * 60 * 1e3;
+  function groupShows(c, group) {
+    if (!inGroup(c.addresses, group.members)) return false;
+    const { awaiting, answered } = group.filter ?? {};
+    if (!awaiting === !answered) return true;
+    const state2 = replyState(c);
+    return awaiting ? state2 === "waiting" : state2 === "responded";
+  }
   var changesAt = (c, config2) => c.status === RESPONDED ? c.since + config2.autoDoneDays * DAY4 : c.status === SNOOZED ? c.since : Infinity;
   var caches = /* @__PURE__ */ new WeakMap();
   function cachedSummaries(config2, db2, mailbox2, now) {
@@ -852,7 +898,7 @@
     for (const g of groups3) {
       const n = { all: 0, waiting: 0 };
       for (const c of all) {
-        if (!inGroup(c.addresses, g.members)) continue;
+        if (!groupShows(c, g)) continue;
         n.all += 1;
         if (c.status === NEW || c.status === WAITING) n.waiting += 1;
       }
@@ -881,7 +927,7 @@
     const { all, counts, tagCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now);
     const group = groups3.find((g) => g.id === groupId);
     if (!group) return null;
-    const items = shape(all.filter((c) => inGroup(c.addresses, group.members)), newestFirst, filters);
+    const items = shape(all.filter((c) => groupShows(c, group)), newestFirst, filters);
     return { group: groupId, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
   }
   function searchConversations(config2, db2, mailbox2, text, limit, now = Date.now()) {
@@ -1092,7 +1138,7 @@
       return tag;
     });
     nextGroup = 1;
-    groups = SAMPLE_GROUPS.map(([name, members]) => ({ id: nextGroup++, name, members }));
+    groups = SAMPLE_GROUPS.map(([name, members]) => ({ id: nextGroup++, name, members, filter: { awaiting: false, answered: false } }));
     archive = [makeMail({ from: person(ARCHIVE.from), to: [person("ann")], subject: ARCHIVE.subject, text: ARCHIVE.text, at: now - ARCHIVE.hours * HOUR2 })];
   }
   reset();
@@ -1177,6 +1223,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (n.length > 40) throw new Refusal(400, "Tag names can be up to 40 characters.");
       return n;
     };
+    const filterOf2 = (f, was = { awaiting: false, answered: false }) => f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was;
     const taken = (name, except) => tags.some((t2) => t2.id !== except && t2.name.toLowerCase() === name.toLowerCase());
     if (path === "tags" && method === "GET") return { items: [...tags].sort(byName), colors: COLORS };
     if (path === "tags" && method === "POST") {
@@ -1219,7 +1266,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (path === "groups" && method === "POST") {
       const name = clean(body.name);
       if (taken(name)) throw new Refusal(409, "You already have a group with this name.");
-      const group2 = { id: nextGroup++, name, members: members(body.members) };
+      const group2 = { id: nextGroup++, name, members: members(body.members), filter: filterOf(body.filter) };
       groups.push(group2);
       changed();
       return group2;
@@ -1229,7 +1276,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (method === "PATCH") {
       const name = body.name === void 0 ? group.name : clean(body.name);
       if (taken(name, group.id)) throw new Refusal(409, "You already have a group with this name.");
-      Object.assign(group, { name, members: body.members === void 0 ? group.members : members(body.members) });
+      Object.assign(group, { name, members: body.members === void 0 ? group.members : members(body.members), filter: filterOf(body.filter, group.filter) });
     } else if (method === "DELETE") groups = groups.filter((g) => g !== group);
     changed();
     return method === "DELETE" ? { ok: true } : group;
@@ -1238,6 +1285,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const path = url.pathname.replace(/^.*?\/api\//, "");
     const params = url.searchParams;
     if (path === "remember") return { available: false };
+    if (path === "update") return { available: false };
     if (path === "session") {
       if (method === "POST") {
         signedIn = true;
@@ -1960,6 +2008,92 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     return { element, included: () => !element.hidden && include.checked };
   }
 
+  // public/js/update.js
+  var CHECK_AFTER_MS = 1e4;
+  var CHECK_EVERY_MS = 24 * 60 * 60 * 1e3;
+  async function checkUpdate(force = false) {
+    try {
+      return await api("GET", `update${force ? "?check=1" : ""}`);
+    } catch {
+      return { available: false };
+    }
+  }
+  async function updateNow(version, button) {
+    const label = [...button.childNodes];
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.replaceChildren(spinner(), t("Downloading version {version}…", { version }));
+    try {
+      await flushDrafts();
+      const answer3 = await api("POST", "update");
+      document.getElementById("app").replaceChildren(h(
+        "main",
+        { class: "sign-in" },
+        h("p", { class: "resuming", role: "status" }, spinner(), t("Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.", { version: answer3.version ?? version }))
+      ));
+    } catch (error) {
+      toast(error.message);
+      button.replaceChildren(...label);
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+  }
+  function updateButton() {
+    const button = h("button", { type: "button", class: "link update-button", hidden: true });
+    const show = (info) => {
+      if (!info.available || !info.newer) {
+        button.hidden = true;
+        return;
+      }
+      button.replaceChildren(t("Update to {version}", { version: info.latest }));
+      button.title = t("Install version {version} now. eUnite Inbox restarts and you stay signed in.", { version: info.latest });
+      button.onclick = () => updateNow(info.latest, button);
+      button.hidden = false;
+    };
+    const check = async () => {
+      if (button.isConnected && !button.disabled) show(await checkUpdate());
+    };
+    setTimeout(check, CHECK_AFTER_MS);
+    const every = setInterval(() => {
+      if (button.isConnected) check();
+      else clearInterval(every);
+    }, CHECK_EVERY_MS);
+    return button;
+  }
+  async function versionSection() {
+    let info = await checkUpdate();
+    if (!info.available) return "";
+    const status = h("p", { class: "hint update-status", role: "status" });
+    const install = h("button", { type: "button", class: "primary", hidden: true });
+    const notes = h("a", { href: info.page ?? "#", target: "_blank", rel: "noopener", hidden: true }, t("What’s new"));
+    const draw = () => {
+      status.textContent = info.error ? serverText(info.error) : info.newer ? t("Version {version} is out.", { version: info.latest }) : t("You have the newest version.");
+      install.hidden = !info.newer;
+      install.replaceChildren(t("Update now"));
+      install.onclick = () => updateNow(info.latest, install);
+      notes.hidden = !info.newer || !info.page;
+      if (info.page) notes.href = info.page;
+    };
+    const checkButton = h("button", { type: "button", onclick: async () => {
+      checkButton.disabled = true;
+      status.replaceChildren(spinner(), t("Checking for a new version…"));
+      info = await checkUpdate(true);
+      checkButton.disabled = false;
+      if (!info.available) info = { error: t("The update server is not reachable. Try again later.") };
+      draw();
+    } }, t("Check for update"));
+    draw();
+    return h(
+      "fieldset",
+      { class: "notify-settings version-settings" },
+      h("legend", {}, t("Version")),
+      h("p", {}, t("eUnite Inbox {version}", { version: info.current })),
+      status,
+      h("div", { class: "backup-row" }, install, checkButton, notes),
+      h("p", { class: "hint" }, t("New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in."))
+    );
+  }
+
   // public/js/settings.js
   var THEME = "eunite-inbox-theme";
   var NAV = "eunite-inbox-nav";
@@ -2121,7 +2255,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const years = h("select", { id: "calendar", onchange: () => {
       yearsChosen = true;
     } }, [["gregory", t("Gregorian (2026)")], ["buddhist", t("Buddhist (2569)")]].map(([value, label]) => h("option", { value, selected: calendar() === value }, label)));
-    const signIn = await rememberSection();
+    const [signIn, version] = await Promise.all([rememberSection(), versionSection()]);
     const delay = h("select", { id: "send-delay" }, DELAYS.map((v) => h("option", { value: String(v), selected: v === sendDelay() }, v ? t("{n} seconds", { n: v }) : t("Off: send at once"))));
     openDialog({
       title: t("Settings"),
@@ -2199,7 +2333,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h("legend", {}, t("Signature")),
           h("p", { class: "hint" }, t("Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.")),
           editor ? editor.element : h("p", { class: "problem" }, unavailable)
-        )
+        ),
+        version
       ],
       onSubmit: async () => {
         if (editor) await saveSignature(editor.html());
@@ -2306,6 +2441,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 
   // public/js/composer.js
   var SAVE_AFTER_MS = 600;
+  var unsaved = /* @__PURE__ */ new Set();
+  async function flushDrafts() {
+    await Promise.all([...unsaved].map((save) => save()));
+  }
   function composer(o) {
     let files = [];
     const initial = { to: (o.to ?? []).join(", "), cc: (o.cc ?? []).join(", "), subject: o.subject ?? "" };
@@ -2447,22 +2586,25 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const values = () => Object.fromEntries(["to", "cc", "bcc", "subject"].map((n) => [n, form.elements[n].value]));
     function saveDraft() {
       timer2 = 0;
-      if (closed || !ready) return;
+      unsaved.delete(saveDraft);
+      if (closed || !ready) return Promise.resolve();
       const html = editor.html();
       const now = values();
       const keep = html || quote !== (o.mode === "new" ? "none" : "kept") || now.to !== initial.to || now.cc !== initial.cc || now.bcc || o.mode !== "reply" && now.subject !== initial.subject;
-      (keep ? api("PUT", "draft", { key: o.draft, data: { ...now, html, quote } }) : api("DELETE", draftPath)).catch(() => {
+      return (keep ? api("PUT", "draft", { key: o.draft, data: { ...now, html, quote } }) : api("DELETE", draftPath)).catch(() => {
       });
     }
     function stopSaving() {
       closed = true;
       clearTimeout(timer2);
+      unsaved.delete(saveDraft);
     }
     function changed2() {
       dirty = true;
       if (ready) {
         clearTimeout(timer2);
         timer2 = setTimeout(saveDraft, SAVE_AFTER_MS);
+        unsaved.add(saveDraft);
       }
     }
     form.addEventListener("input", changed2);
@@ -2956,6 +3098,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const name = h("input", { id: "group-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: group?.name ?? "", placeholder: t("e.g. @abc.com or ABC Company") });
       const entry = h("input", { id: "group-member", type: "text", autocomplete: "off", spellcheck: "false", placeholder: t("@abc.com or john@abc.com"), "aria-describedby": "group-member-hint" });
       const chips = h("ul", { class: "member-list", "aria-label": t("Members") });
+      const box = (id, checked, label, hint) => {
+        const input = h("input", { type: "checkbox", id, checked: Boolean(checked), "aria-describedby": `${id}-hint` });
+        return { input, element: [h("label", { class: "check-line", for: id }, input, label), h("p", { class: "hint", id: `${id}-hint` }, hint)] };
+      };
+      const awaiting = box("group-awaiting", group?.filter?.awaiting, t("Waiting for Respond"), t("The client wrote last and is waiting for your reply."));
+      const answered = box("group-answered", group?.filter?.answered, t("Responded"), t("You or a colleague wrote last, however long ago."));
       const draw = () => chips.replaceChildren(...members.length ? members.map((m) => h(
         "li",
         { class: "chip member" },
@@ -2992,11 +3140,19 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           } }, icon("plus"), t("Add"))),
           h("p", { class: "hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with one of them shows in the group by itself.")),
           h("label", { for: "group-name" }, t("Name")),
-          name
+          name,
+          h(
+            "fieldset",
+            { class: "group-filter" },
+            h("legend", {}, t("Filter")),
+            ...awaiting.element,
+            ...answered.element,
+            h("p", { class: "hint" }, t("Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected."))
+          )
         ],
         async onSubmit() {
           add();
-          const body = { name: name.value, members };
+          const body = { name: name.value, members, filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
           saved = group ? await api("PATCH", `groups/${group.id}`, body) : await api("POST", "groups", body);
         },
         onClose: () => resolve(saved)
@@ -3168,6 +3324,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var sameOpen = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   var tagById = (id) => tags2.find((tg) => tg.id === id);
   var groupById = (id) => groups2.find((g) => g.id === id);
+  var groupFilterName = (group) => {
+    const { awaiting, answered } = group.filter ?? {};
+    return awaiting === answered ? "" : awaiting ? t("Waiting for Respond") : t("Responded");
+  };
   function showSignIn(message = "", { email: address = "" } = {}) {
     events?.close();
     events = null;
@@ -3230,14 +3390,15 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     } catch {
       return false;
     }
-    if (!saved.saved) return false;
-    root.replaceChildren(h("main", { class: "sign-in" }, h("p", { class: "resuming", role: "status" }, spinner(), t("Signing in as {email}…", { email: saved.address }))));
+    if (!saved.saved && !saved.handoff) return false;
+    const address = saved.handoff ?? saved.address;
+    root.replaceChildren(h("main", { class: "sign-in" }, h("p", { class: "resuming", role: "status" }, spinner(), t("Signing in as {email}…", { email: address }))));
     try {
       await api("POST", "session/resume");
       await start();
       return true;
     } catch (error) {
-      showSignIn(error.message, { email: saved.address });
+      showSignIn(error.message, { email: address });
       return true;
     }
   }
@@ -3364,6 +3525,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
         h(
           "div",
           { class: "topbar-end" },
+          updateButton(),
           ui.lastFetch,
           ui.fetch,
           h("button", { type: "button", class: "icon-button", title: t("Settings"), "aria-label": t("Settings"), onclick: () => openSettings(settings) }, icon("settings")),
@@ -3685,7 +3847,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const group = category === "group" ? groupById(state.group) : null;
     const folder = inFolder ? folders.find((f) => f.path === state.folder) : null;
     if (tag) ui.heading.replaceChildren(tagDot(tag), tag.name);
-    else if (group) ui.heading.replaceChildren(icon("group"), group.name);
+    else if (group) ui.heading.replaceChildren(icon("group"), group.name, groupFilterName(group) && h("span", { class: "heading-filter" }, ` · ${groupFilterName(group)}`));
     else ui.heading.textContent = searching ? t("Results for “{query}”", { query: state.query }) : category === "tag" ? t("Tag") : category === "group" ? t("Group") : inFolder ? folder ? folderName(folder) : state.folder : viewOf(category).name;
     if (!list.loaded) {
       ui.rows.replaceChildren(waitRow(searching));
@@ -3696,7 +3858,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     for (const id of [...selected]) if (!list.items.some((c) => c.id === id)) selected.delete(id);
     const focused = ui.rows.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
     const filtered = Object.values(state.filters).some(Boolean);
-    const empty = searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
+    const empty = searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
     const rows = list.items.map(inFolder ? folderRow : conversationRow);
     if (searching) {
       if (list.server === null) rows.push(h("li", { class: "section-head", role: "status" }, t("Searching the mail text on the mail server…")));

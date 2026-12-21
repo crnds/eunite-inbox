@@ -23,7 +23,7 @@ test('keeps the password encrypted and gives it back', () => {
   store.save('ann@team.test', 'secret-1');
   assert.ok(!readFileSync(file, 'utf8').includes('secret-1'), 'the plain password is never written');
   assert.deepEqual(store.load(), { address: 'ann@team.test', password: 'secret-1' });
-  assert.deepEqual(store.status(), { saved: true, address: 'ann@team.test', autoRevoke: true, days: 7 });
+  assert.deepEqual(store.status(), { saved: true, address: 'ann@team.test', autoRevoke: true, days: 7, handoff: null });
   done();
 });
 
@@ -81,5 +81,33 @@ test('not available when the system cannot encrypt', () => {
   const { dir, done } = setup();
   assert.equal(rememberStore({ dir, crypt: { ...crypt, available: () => false } }).available(), false);
   assert.equal(rememberStore({ dir, crypt: { ...crypt, available: () => { throw new Error('no keyring'); } } }).available(), false);
+  done();
+});
+
+test('the update hand-over: encrypted, used once, void after 15 minutes, apart from Remember me', () => {
+  const { dir, store, clock, done } = setup();
+  const file = path.join(dir, 'handoff.json');
+  store.handoff('ann@team.test', 'secret-1');
+  assert.ok(!readFileSync(file, 'utf8').includes('secret-1'), 'the plain password is never written');
+  assert.equal(store.status().handoff, 'ann@team.test');
+  assert.equal(store.status().saved, false, 'Remember me stays off');
+  assert.ok(!JSON.stringify(store.status()).includes('secret-1'));
+  assert.deepEqual(store.loadHandoff(), { address: 'ann@team.test', password: 'secret-1' });
+  assert.ok(store.loadHandoff(), 'kept until it was used to sign in');
+  store.forgetHandoff();
+  assert.equal(store.loadHandoff(), null);
+  assert.equal(existsSync(file), false);
+
+  store.handoff('ann@team.test', 'secret-1');
+  clock.now += 15 * 60 * 1000;
+  assert.ok(store.loadHandoff(), 'exactly 15 minutes is still fine');
+  clock.now += 1;
+  assert.equal(store.status().handoff, null);
+  assert.equal(existsSync(file), false, 'a stale one is removed');
+
+  store.save('ann@team.test', 'secret-2');
+  store.handoff('ann@team.test', 'secret-1');
+  store.forgetHandoff();
+  assert.deepEqual(store.load(), { address: 'ann@team.test', password: 'secret-2' }, 'Remember me is left alone');
   done();
 });

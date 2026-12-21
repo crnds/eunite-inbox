@@ -109,6 +109,25 @@ export function classify(messages, { self, teamDomains, now, autoDoneDays = 14, 
   return { status: RESPONDED, since: last.receivedAt, reason: 'rule' };
 }
 
+/** Who wrote the last turn: 'client', 'reply' (the agent or a colleague), or null when nobody did. */
+export function lastTurn(labelled) {
+  return labelled.findLast((m) => m.label === 'client' || m.label === 'reply')?.label ?? null;
+}
+
+/**
+ * For a group's filter only, never for the categories: does the conversation wait for our reply, or did we answer?
+ * By who wrote last, however long ago, so a reply sent months ago is still 'responded'. A conversation the agent
+ * moved by hand to Done or Other while the client wrote last needs no reply: it is in neither.
+ * @param {{status:string, reason:string, lastTurn:'client'|'reply'|null}} c a classify() result with lastTurn()
+ * @returns {'waiting'|'responded'|null}
+ */
+export function replyState({ status, reason, lastTurn: turn }) {
+  if (status === NEW || status === WAITING) return 'waiting';
+  if (turn === 'reply') return 'responded';
+  if (turn === 'client' && !(reason === 'manual' && (status === DONE || status === OTHER))) return 'waiting';
+  return null;
+}
+
 /** The client has waited since their first mail after our last reply, not since their latest nudge. */
 function waitingSince(turns, fallback) {
   const lastReply = turns.findLastIndex((m) => m.label === 'reply');

@@ -333,9 +333,18 @@ test('groups: the team defaults, then every conversation with a domain or an add
 
   // One more address, a new name: the list follows at once.
   const changed = await ann.request('PATCH', `/api/groups/${abc.id}`, { name: 'ABC Company', members: ['@abc.test', 'John@Smith.test'] });
-  assert.deepEqual(changed.body, { id: abc.id, name: 'ABC Company', members: ['@abc.test', 'john@smith.test'] });
+  assert.deepEqual(changed.body, { id: abc.id, name: 'ABC Company', members: ['@abc.test', 'john@smith.test'], filter: { awaiting: false, answered: false } });
   assert.deepEqual((await inGroup(abc.id)).items.map((c) => c.subject).sort(), ['Alice asks', 'Bob asks', 'John asks']);
   assert.deepEqual((await ann.request('PATCH', `/api/groups/${abc.id}`, { name: 'ABC' })).body.members, ['@abc.test', 'john@smith.test'], 'a rename keeps the members');
+  // The group's own filter: nobody has been answered yet, so Responded shows nothing and the categories stay the same.
+  const before = (await inGroup(abc.id)).counts;
+  assert.deepEqual((await ann.request('PATCH', `/api/groups/${abc.id}`, { filter: { answered: true } })).body.filter, { awaiting: false, answered: true });
+  assert.deepEqual((await inGroup(abc.id)).items, []);
+  assert.deepEqual((await inGroup(abc.id)).counts, before);
+  await ann.request('PATCH', `/api/groups/${abc.id}`, { filter: { awaiting: true } });
+  assert.equal((await inGroup(abc.id)).items.length, 3);
+  assert.equal((await ann.request('PATCH', `/api/groups/${abc.id}`, { filter: { awaiting: 'yes' } })).status, 400);
+  await ann.request('PATCH', `/api/groups/${abc.id}`, { filter: {} });
 
   assert.match((await ann.request('POST', '/api/groups', { name: 'Us', members: ['@team.test'] })).body.error, /team’s own/);
   assert.match((await ann.request('POST', '/api/groups', { name: 'Bad', members: ['abc'] })).body.error, /not a domain/);

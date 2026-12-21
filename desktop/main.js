@@ -6,6 +6,7 @@ import path from 'node:path';
 import { loadConfig } from '../src/config.js';
 import { startServer } from '../src/server.js';
 import { rememberStore } from './remember.js';
+import { createUpdater } from './updater.js';
 
 const NAME = 'eUnite Inbox';
 const REQUIRED = ['IMAP_HOST', 'SMTP_HOST', 'ALLOWED_USERS', 'TEAM_DOMAINS'];
@@ -36,7 +37,8 @@ function settings() {
   const values = { ...readJson(path.join(import.meta.dirname, 'settings.json')), ...(existsSync(own) ? readJson(own) : {}) };
   const missing = REQUIRED.filter((key) => !String(values[key] ?? '').trim());
   if (missing.length) throw new Error(`The team settings are missing ${missing.join(', ')}.\nAsk your administrator for an updated installer.`);
-  const env = Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith('//')).map(([key, value]) => [key, String(value)]));
+  // Lists (DEFAULT_GROUPS) are passed on as JSON; everything else as text.
+  const env = Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith('//')).map(([key, value]) => [key, typeof value === 'object' && value ? JSON.stringify(value) : String(value)]));
   return { ...env, PUBLIC_URL: 'http://127.0.0.1', HOST: '127.0.0.1', PORT: '0', DATA_DIR: dataDir() };
 }
 
@@ -147,7 +149,13 @@ async function start() {
       decrypt: (buffer) => safeStorage.decryptString(buffer),
     } });
     remember.status(); // removes a password unused for too long right away, not at the next sign-in
-    ({ app: server, url } = await startServer(config, { logger: { file: logFile() }, remember }));
+    // Update Version: new versions from GitHub Releases; see updater.js. The two variables are for tests.
+    const updater = createUpdater({
+      current: app.getVersion(), dir: path.join(dataDir(), 'update'), packaged: app.isPackaged,
+      feed: process.env.EUNITE_INBOX_UPDATE_FEED || undefined, dry: process.env.EUNITE_INBOX_UPDATE_DRY === '1',
+      quit: () => app.quit(), openPage: openOutside,
+    });
+    ({ app: server, url } = await startServer(config, { logger: { file: logFile() }, remember, updater }));
   } catch (error) {
     dialog.showErrorBox(`${NAME} could not start`, error.message);
     app.exit(1);

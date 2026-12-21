@@ -124,6 +124,21 @@ test('a database from 0.2 is upgraded and its folders are read again for older m
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('groups from 0.11 get the filter, off: they show every conversation as before', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'inbox-db-'));
+  try {
+    const old = new DatabaseSync(path.join(dir, 'inbox.db'));
+    old.exec(`CREATE TABLE accounts (id INTEGER PRIMARY KEY, address TEXT NOT NULL UNIQUE, since INTEGER NOT NULL);
+      CREATE TABLE groups (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id), name TEXT NOT NULL);
+      INSERT INTO accounts VALUES (1, '${SELF}', 5);
+      INSERT INTO groups (account_id, name) VALUES (1, 'CRG');`);
+    old.close();
+    const db = openDatabase(dir);
+    assert.deepEqual(db.groups(1).map((g) => [g.name, g.filter]), [['CRG', { awaiting: false, answered: false }]]);
+    db.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('older mail loaded later is marked, and a mail already here is not added twice', () => {
   const { db, id, sync } = setup();
   sync([mail(5, '<new>')]);
@@ -173,36 +188,64 @@ test('groups: made, renamed, given members, deleted; per account; a name only on
   const { db, id } = setup();
   const other = db.account('bob@team.com', 0).id;
   const g = db.createGroup(id, 'CRG', ['@crg.co.th', 'john@smith.com', '@crg.co.th']);
-  assert.deepEqual(g, { id: g.id, name: 'CRG', members: ['@crg.co.th', 'john@smith.com'] });
+  assert.deepEqual(g, { id: g.id, name: 'CRG', members: ['@crg.co.th', 'john@smith.com'], filter: { awaiting: false, answered: false } });
   assert.throws(() => db.createGroup(id, 'crg', []), /already exists/);
   assert.deepEqual(db.updateGroup(id, g.id, { name: 'CRG Thailand' }).members, ['@crg.co.th', 'john@smith.com'], 'a rename keeps the members');
-  assert.deepEqual(db.updateGroup(id, g.id, { members: ['@crg.com'] }), { id: g.id, name: 'CRG Thailand', members: ['@crg.com'] });
+  assert.deepEqual(db.updateGroup(id, g.id, { members: ['@crg.com'] }), { id: g.id, name: 'CRG Thailand', members: ['@crg.com'], filter: { awaiting: false, answered: false } });
+  assert.deepEqual(db.updateGroup(id, g.id, { filter: { awaiting: true } }).filter, { awaiting: true, answered: false }, 'the filter is kept with the group');
+  assert.deepEqual(db.updateGroup(id, g.id, { name: 'CRG' }).filter, { awaiting: true, answered: false }, 'a rename keeps the filter');
+  assert.equal(db.updateGroup(other, g.id, { filter: { answered: true } }), null, "not Bob's group");
+  assert.deepEqual(db.createGroup(id, 'Green', [], { answered: true }).filter, { awaiting: false, answered: true });
   assert.equal(db.updateGroup(other, g.id, { name: 'Taken' }), null, "not Bob's group");
   assert.equal(db.deleteGroup(other, g.id), false);
   assert.deepEqual(db.groups(other), []);
   db.createGroup(other, 'CRG', []); // the same name for someone else is fine
   assert.equal(db.deleteGroup(id, g.id), true);
-  assert.deepEqual(db.groups(id), []);
+  assert.deepEqual(db.groups(id).map((x) => x.name), ['Green']);
 });
 
-test('the team default groups are given once: one deleted does not come back', () => {
+test('the team default groups are given once each, by name: one deleted does not come back, a new one arrives', () => {
   const { db, id } = setup();
-  const defaults = ['@crg.co.th', '@greenfoodfactory.com', '@somtamnua.com'];
+  const NONE = { awaiting: false, answered: false };
+  const plain = (d) => ({ name: d, members: [d], filter: NONE, plain: true });
+  const defaults = ['@crg.co.th', '@greenfoodfactory.com', '@somtamnua.com'].map(plain);
   db.seedGroups(id, defaults);
-  assert.deepEqual(db.groups(id).map((g) => [g.name, g.members]), defaults.map((d) => [d, [d]]));
+  assert.deepEqual(db.groups(id).map((g) => [g.name, g.members]), defaults.map((d) => [d.name, d.members]));
   db.deleteGroup(id, db.groups(id)[0].id);
   db.seedGroups(id, defaults);
   assert.equal(db.groups(id).length, 2);
+  // Added to the team settings later: given at the next sign-in, with its members and filter, and editable.
+  const payroll = { name: 'Payroll Waiting...', members: ['ann@crg.co.th', 'bob@crg.co.th'], filter: { awaiting: true, answered: false }, plain: false };
+  db.seedGroups(id, [...defaults, payroll]);
+  const given = db.groups(id).find((g) => g.name === 'Payroll Waiting...');
+  assert.deepEqual([given.members, given.filter], [['ann@crg.co.th', 'bob@crg.co.th'], { awaiting: true, answered: false }]);
+  db.updateGroup(id, given.id, { name: 'Payroll' });
+  db.seedGroups(id, [...defaults, payroll]);
+  assert.deepEqual(db.groups(id).map((g) => g.name).sort(), ['@greenfoodfactory.com', '@somtamnua.com', 'Payroll'], 'renamed: not given again');
+});
+
+test('an agent from before 0.12 keeps the single-domain groups as they left them and gets the new named ones', () => {
+  const { db, id } = setup();
+  const NONE = { awaiting: false, answered: false };
+  db.createGroup(id, '@greenfoodfactory.com', ['@greenfoodfactory.com']); // @crg.co.th was deleted by the agent
+  db.seedGroups(id, []); // groups_seeded set and nothing given by name: what 0.11 left behind
+  db.seedGroups(id, [
+    { name: '@crg.co.th', members: ['@crg.co.th'], filter: NONE, plain: true },
+    { name: 'HRBP Responded', members: ['ann@crg.co.th'], filter: { awaiting: false, answered: true }, plain: false },
+  ]);
+  assert.deepEqual(db.groups(id).map((g) => g.name), ['@greenfoodfactory.com', 'HRBP Responded'], 'the deleted @crg.co.th stays deleted');
 });
 
 test('groups go into the backup and come back by name, members added up', () => {
   const { db, id } = setup();
-  db.createGroup(id, 'CRG', ['@crg.co.th']);
+  db.createGroup(id, 'CRG', ['@crg.co.th'], { answered: true });
   const { groups } = db.backup(id);
-  assert.deepEqual(groups, [{ name: 'CRG', members: ['@crg.co.th'] }]);
+  assert.deepEqual(groups, [{ name: 'CRG', members: ['@crg.co.th'], filter: { awaiting: false, answered: true } }]);
   const second = setup();
   second.db.createGroup(second.id, 'crg', ['john@smith.com']);
-  const result = second.db.restore(second.id, { tags: [], replies: [], signature: '', conversations: [], groups: [...groups, { name: 'Green', members: ['@green.com'] }] });
+  const result = second.db.restore(second.id, { tags: [], replies: [], signature: '', conversations: [], groups: [...groups, { name: 'Green', members: ['@green.com'], filter: { awaiting: true, answered: false } }] });
   assert.equal(result.groups, 1);
-  assert.deepEqual(second.db.groups(second.id).map((g) => [g.name, g.members]), [['crg', ['@crg.co.th', 'john@smith.com']], ['Green', ['@green.com']]]);
+  assert.deepEqual(second.db.groups(second.id).map((g) => [g.name, g.members, g.filter]), [
+    ['crg', ['@crg.co.th', 'john@smith.com'], { awaiting: false, answered: false }], // the group here keeps its own filter
+    ['Green', ['@green.com'], { awaiting: true, answered: false }]]);
 });

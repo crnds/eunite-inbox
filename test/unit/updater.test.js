@@ -1,0 +1,156 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { appBundle, assetName, compareVersions, createUpdater } from '../../desktop/updater.js';
+
+const FILE = Buffer.from('the new installer');
+const sha = (buffer) => `sha256:${createHash('sha256').update(buffer).digest('hex')}`;
+
+function release(version, names, { digest = sha(FILE), size = FILE.length } = {}) {
+  return {
+    tag_name: `v${version}`, body: 'Notes', html_url: `https://github.com/crnds/eunite-inbox/releases/tag/v${version}`,
+    assets: names.map((name) => ({ name, size, digest, browser_download_url: `https://download.test/${name}` })),
+  };
+}
+
+/** A fake GitHub: answers the release, then the file. Counts the release requests. */
+function github(answer, body = FILE) {
+  const calls = { release: 0, download: 0 };
+  const fetch = async (url) => {
+    if (url.includes('/releases/latest')) {
+      calls.release += 1;
+      if (answer === 'offline') throw new TypeError('fetch failed');
+      if (answer === null) return new Response('{}', { status: 404 });
+      return Response.json(answer);
+    }
+    calls.download += 1;
+    return new Response(body);
+  };
+  return { fetch, calls };
+}
+
+function setup(options) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'updater-'));
+  const clock = { now: 1_000_000_000_000 };
+  const spawned = [];
+  let quits = 0;
+  const updater = createUpdater({
+    current: '0.11.0', dir: path.join(dir, 'update'), platform: 'win32', arch: 'x64', now: () => clock.now,
+    spawn: (...args) => { spawned.push(args); return { unref() {} }; }, quit: () => { quits += 1; }, ...options,
+  });
+  return { dir, clock, updater, spawned, quits: () => quits, done: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test('versions compare as numbers', () => {
+  assert.ok(compareVersions('0.10.0', '0.9.0') > 0);
+  assert.ok(compareVersions('v1.0.0', '0.99.99') > 0);
+  assert.equal(compareVersions('v0.11.0', '0.11.0'), 0);
+  assert.ok(compareVersions('0.11.0', '0.11.1') < 0);
+});
+
+test('the file for each PC, and the Mac app folder', () => {
+  assert.equal(assetName('0.12.0', 'darwin', 'arm64'), 'eUnite-Inbox-0.12.0-arm64-mac.zip');
+  assert.equal(assetName('0.12.0', 'darwin', 'x64'), 'eUnite-Inbox-0.12.0-x64-mac.zip');
+  assert.equal(assetName('0.12.0', 'win32', 'x64'), 'eUnite-Inbox-Setup-0.12.0.exe');
+  assert.equal(assetName('0.12.0', 'linux', 'x64'), null);
+  assert.equal(appBundle('/Applications/eUnite Inbox.app/Contents/MacOS/eUnite Inbox'), '/Applications/eUnite Inbox.app');
+  assert.equal(appBundle('/usr/local/bin/electron'), null);
+});
+
+test('a newer release with a file for this PC is offered; the answer is kept for an hour', async () => {
+  const { fetch, calls } = github(release('0.12.0', ['eUnite-Inbox-Setup-0.12.0.exe', 'eUnite-Inbox-0.12.0-arm64-mac.zip']));
+  const { updater, clock, done } = setup({ fetch });
+  const info = await updater.check();
+  assert.deepEqual(info, { current: '0.11.0', latest: '0.12.0', newer: true, notes: 'Notes', page: 'https://github.com/crnds/eunite-inbox/releases/tag/v0.12.0' });
+  await updater.check();
+  clock.now += 59 * 60 * 1000;
+  await updater.check();
+  assert.equal(calls.release, 1, 'asked GitHub once');
+  await updater.check(true);
+  assert.equal(calls.release, 2, 'Check for update asks again');
+  clock.now += 61 * 60 * 1000;
+  await updater.check();
+  assert.equal(calls.release, 3);
+  done();
+});
+
+test('nothing is offered: same version, no file for this PC, nothing released; offline is an error', async () => {
+  for (const [answer, why] of [[release('0.11.0', ['eUnite-Inbox-Setup-0.11.0.exe']), 'same version'],
+    [release('0.12.0', ['eUnite-Inbox-0.12.0-arm64-mac.zip']), 'Mac only'], [null, 'no release yet']]) {
+    const { updater, done } = setup({ fetch: github(answer).fetch });
+    assert.equal((await updater.check()).newer, false, why);
+    await assert.rejects(updater.install(), /You already have the newest version/);
+    done();
+  }
+  const { updater, done } = setup({ fetch: github('offline').fetch });
+  await assert.rejects(updater.check(), /The update server is not reachable/);
+  done();
+});
+
+test('Windows: download, check the sha256, then run the installer silently and quit', async () => {
+  const { fetch } = github(release('0.12.0', ['eUnite-Inbox-Setup-0.12.0.exe']));
+  const { dir, updater, spawned, quits, done } = setup({ fetch });
+  const ready = await updater.install();
+  const file = path.join(dir, 'update', 'eUnite-Inbox-Setup-0.12.0.exe');
+  assert.deepEqual(readFileSync(file), FILE);
+  assert.equal(ready.version, '0.12.0');
+  assert.equal(spawned.length, 0, 'nothing runs before restart()');
+  ready.restart();
+  assert.deepEqual(spawned[0].slice(0, 2), [file, ['--updated', '/S', '--force-run']]);
+  assert.equal(spawned[0][2].detached, true);
+  assert.equal(quits(), 1);
+  done();
+});
+
+test('a damaged or unchecked download is removed and nothing is installed', async () => {
+  for (const [options, body] of [[{ digest: sha(Buffer.from('other')) }, FILE], [{}, Buffer.from('the new installeR!')], [{ digest: null }, FILE]]) {
+    const { fetch } = github(release('0.12.0', ['eUnite-Inbox-Setup-0.12.0.exe'], options), body);
+    const { dir, updater, spawned, done } = setup({ fetch });
+    await assert.rejects(updater.install(), /The download was damaged/);
+    assert.equal(existsSync(path.join(dir, 'update', 'eUnite-Inbox-Setup-0.12.0.exe')), false);
+    assert.equal(spawned.length, 0);
+    done();
+  }
+});
+
+test('Mac: the app is swapped by a script after quitting; a read-only app folder is refused before downloading', async () => {
+  const { fetch, calls } = github(release('0.12.0', ['eUnite-Inbox-0.12.0-arm64-mac.zip']));
+  const base = mkdtempSync(path.join(tmpdir(), 'updater-mac-'));
+  const bundle = path.join(base, 'Applications', 'eUnite Inbox.app');
+  mkdirSync(path.join(bundle, 'Contents', 'MacOS'), { recursive: true });
+  const execPath = path.join(bundle, 'Contents', 'MacOS', 'eUnite Inbox');
+  const opened = [];
+  const { dir, updater, spawned, done } = setup({ fetch, platform: 'darwin', arch: 'arm64', execPath, pid: 4242, openPage: (url) => opened.push(url) });
+  const ready = await updater.install();
+  ready.restart();
+  const script = path.join(dir, 'update', 'swap.sh');
+  assert.ok(readFileSync(script, 'utf8').includes('ditto -x -k'));
+  assert.deepEqual(spawned[0].slice(0, 2), ['/bin/sh', [script, '4242', path.join(dir, 'update', 'eUnite-Inbox-0.12.0-arm64-mac.zip'), bundle]]);
+
+  chmodSync(path.dirname(bundle), 0o555);
+  const downloads = calls.download;
+  const locked = setup({ fetch, platform: 'darwin', arch: 'arm64', execPath, openPage: (url) => opened.push(url) });
+  await assert.rejects(locked.updater.install(), /This Mac does not let eUnite Inbox replace itself/);
+  assert.equal(calls.download, downloads, 'nothing downloaded');
+  assert.deepEqual(opened, ['https://github.com/crnds/eunite-inbox/releases/tag/v0.12.0'], 'the release page opens instead');
+  const translocated = setup({ fetch, platform: 'darwin', arch: 'arm64', execPath: '/private/var/folders/x/AppTranslocation/1/d/eUnite Inbox.app/Contents/MacOS/eUnite Inbox' });
+  await assert.rejects(translocated.updater.install(), /replace itself/);
+  chmodSync(path.dirname(bundle), 0o755);
+  rmSync(base, { recursive: true, force: true });
+  locked.done(); translocated.done(); done();
+});
+
+test('under `electron .` nothing is installed, unless a test asks for a dry run', async () => {
+  const { fetch } = github(release('0.12.0', ['eUnite-Inbox-Setup-0.12.0.exe']));
+  const dev = setup({ fetch, packaged: false });
+  await assert.rejects(dev.updater.install(), /Updates work only in the installed app/);
+  dev.done();
+  const dry = setup({ fetch, packaged: false, dry: true });
+  (await dry.updater.install()).restart();
+  assert.equal(dry.spawned.length, 0);
+  assert.equal(dry.quits(), 1);
+  dry.done();
+});

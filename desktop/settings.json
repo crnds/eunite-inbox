@@ -1,5 +1,5 @@
 {
-  "//": "Team settings built into the installer. Keys starting with // are ignored. See README.md, 'Team settings'.",
+  "//": "Team settings built into the installer. Keys starting with // are ignored. See desktop/INSTALL.md. Public: the repository and the releases are public.",
   "IMAP_HOST": "mail.eunite.com",
   "IMAP_PORT": 143,
   "IMAP_SECURITY": "starttls",
@@ -9,7 +9,15 @@
   "LOGIN_NAME": "full",
   "ALLOWED_USERS": "*@eunite.com",
   "TEAM_DOMAINS": "eunite.com",
-  "DEFAULT_GROUPS": "@crg.co.th,@greenfoodfactory.com,@somtamnua.com",
+  "DEFAULT_GROUPS": [
+    "@crg.co.th",
+    "@greenfoodfactory.com",
+    "@somtamnua.com",
+    { "name": "HRBP Waiting...", "members": ["satapornis@crg.co.th", "noppasornch@crg.co.th", "pannakanmu@crg.co.th", "warapornch@crg.co.th", "worakamonsr@crg.co.th"], "filter": "waiting" },
+    { "name": "HRBP Responded", "members": ["satapornis@crg.co.th", "noppasornch@crg.co.th", "pannakanmu@crg.co.th", "warapornch@crg.co.th", "worakamonsr@crg.co.th"], "filter": "responded" },
+    { "name": "Payroll Waiting...", "members": ["chutimatu@crg.co.th", "mantanahe@crg.co.th", "nadnareehl@crg.co.th", "nantapornru@crg.co.th", "prapapornkh@crg.co.th", "supidasa@crg.co.th"], "filter": "waiting" },
+    { "name": "Payroll Responded", "members": ["chutimatu@crg.co.th", "mantanahe@crg.co.th", "nadnareehl@crg.co.th", "nantapornru@crg.co.th", "prapapornkh@crg.co.th", "supidasa@crg.co.th"], "filter": "responded" }
+  ],
   "INCOMING_FOLDERS": "INBOX",
   "SENT_FOLDER": "",
   "SAVE_SENT": true,

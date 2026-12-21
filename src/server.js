@@ -31,7 +31,8 @@ const LOG_DEFAULTS = { redact: ['req.headers.cookie'], serializers: { req: (r) =
 
 /** logger: true, false, or pino options such as { file } added to the defaults. */
 /** remember: the desktop app's Remember me store (desktop/remember.js); none on a shared server. */
-export async function createServer(config, { logger = true, remember = null } = {}) {
+/** updater: the desktop app's Update Version (desktop/updater.js); none on a shared server. */
+export async function createServer(config, { logger = true, remember = null, updater = null } = {}) {
   const app = Fastify({
     logger: logger && { ...LOG_DEFAULTS, ...(logger === true ? {} : logger) },
     trustProxy: ['127.0.0.1', '::1'],
@@ -147,12 +148,17 @@ export async function createServer(config, { logger = true, remember = null } = 
     return result;
   });
 
-  // Remember me: signs in with the password kept on this PC.
+  // Signs in without the form: first after an update (the hand-over), else with Remember me.
   app.post('/api/session/resume', { config: { open: true } }, async (req, reply) => {
-    const saved = remember?.available() ? remember.load() : null;
+    const handed = remember?.available() ? remember.loadHandoff() : null;
+    const saved = handed ?? (remember?.available() ? remember.load() : null);
     if (!saved) throw new HttpError(404, 'No password is remembered on this PC.');
-    try { return await signIn(req, reply, saved.address, saved.password); } catch (error) {
-      if (error.refused) remember.forget(); // the password was changed on the mail server
+    try {
+      const result = await signIn(req, reply, saved.address, saved.password);
+      if (handed) remember.forgetHandoff(); // used once
+      return result;
+    } catch (error) {
+      if (error.refused) { if (handed) remember.forgetHandoff(); else remember.forget(); } // the password was changed on the mail server
       throw error;
     }
   });
@@ -160,6 +166,7 @@ export async function createServer(config, { logger = true, remember = null } = 
   app.delete('/api/session', { config: { open: true } }, async (req, reply) => {
     sessions.remove(sessionId(req));
     remember?.forget();
+    remember?.forgetHandoff();
     reply.header('Set-Cookie', cookie('', 0));
     return { ok: true };
   });
@@ -174,6 +181,29 @@ export async function createServer(config, { logger = true, remember = null } = 
   app.delete('/api/remember', async () => {
     remember?.forget();
     return { available: Boolean(remember?.available()), ...(remember?.available() ? remember.status() : {}) };
+  });
+
+  // ---- Update Version (desktop app only) ----
+
+  app.get('/api/update', async (req) => {
+    if (!updater) return { available: false };
+    try { return { available: true, ...(await updater.check(req.query.check === '1')) }; } catch (error) {
+      return { available: true, current: updater.current, error: error.message };
+    }
+  });
+
+  // Downloads and checks the new version, keeps the agent signed in across the restart, then restarts.
+  app.post('/api/update', async (req) => {
+    if (!updater) throw new HttpError(404, 'Updates work only in the installed app.');
+    let ready;
+    try { ready = await updater.install(); } catch (error) {
+      req.log.warn({ reason: error.message }, 'update failed');
+      throw new HttpError(502, error.message);
+    }
+    if (remember?.available()) remember.handoff(req.mailbox.address, req.mailbox.credentials.pass);
+    req.log.info({ version: ready.version }, 'updating');
+    setTimeout(ready.restart, 300); // after this answer reached the page
+    return { restarting: true, version: ready.version };
   });
 
   app.get('/api/session', async (req) => ({
@@ -297,7 +327,9 @@ export async function createServer(config, { logger = true, remember = null } = 
 
   // ---- groups: conversations by client domain or address, matched on every read (src/mail/groups.js) ----
 
-  const groupBody = { type: 'object', properties: { name: tagName, members: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 320 } } } };
+  // filter: Waiting for Respond / Responded, shown by the group only (groupShows in src/mail/view.js); never the categories.
+  const groupFilter = { type: 'object', additionalProperties: false, properties: { awaiting: { type: 'boolean' }, answered: { type: 'boolean' } } };
+  const groupBody = { type: 'object', properties: { name: tagName, members: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 320 } }, filter: groupFilter } };
   const cleanMembers = (members) => {
     const clean = [];
     for (const text of members) {
@@ -318,15 +350,15 @@ export async function createServer(config, { logger = true, remember = null } = 
   app.get('/api/groups', async (req) => ({ items: db.groups(req.mailbox.account.id) }));
 
   app.post('/api/groups', { schema: { body: { ...groupBody, required: ['name'] } } }, async (req) => {
-    const group = groupWork(() => db.createGroup(req.mailbox.account.id, cleanName(req.body.name, 'group'), cleanMembers(req.body.members ?? [])));
+    const group = groupWork(() => db.createGroup(req.mailbox.account.id, cleanName(req.body.name, 'group'), cleanMembers(req.body.members ?? []), req.body.filter));
     req.mailbox.emit('change');
     return group;
   });
 
   app.patch('/api/groups/:id', { schema: { params: idParams, body: groupBody } }, async (req) => {
-    const { name, members } = req.body;
+    const { name, members, filter } = req.body;
     const group = groupWork(() => db.updateGroup(req.mailbox.account.id, req.params.id, {
-      name: name === undefined ? undefined : cleanName(name, 'group'), members: members === undefined ? undefined : cleanMembers(members),
+      name: name === undefined ? undefined : cleanName(name, 'group'), members: members === undefined ? undefined : cleanMembers(members), filter,
     }));
     if (!group) throw new NotFound('This group no longer exists.');
     req.mailbox.emit('change');
@@ -494,6 +526,7 @@ export async function createServer(config, { logger = true, remember = null } = 
       groups: list(body.groups, 500).map((g) => ({
         name: text(g?.name, 200).replace(/\s+/g, ' ').trim().slice(0, 40),
         members: list(g?.members, 200).map(normalizeMember).filter((m) => m && !isTeamMember(m, config.teamDomains)),
+        filter: { awaiting: g?.filter?.awaiting === true, answered: g?.filter?.answered === true },
       })).filter((g) => g.name),
       replies: list(body.replies, 1000).map((r) => ({ name: text(r?.name, 200).replace(/\s+/g, ' ').trim().slice(0, 80), body: text(r?.body, 5000) })).filter((r) => r.name && r.body.trim()),
       signature: '',

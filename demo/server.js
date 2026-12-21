@@ -51,7 +51,7 @@ export function reset() {
     return tag;
   });
   nextGroup = 1;
-  groups = SAMPLE_GROUPS.map(([name, members]) => ({ id: nextGroup++, name, members }));
+  groups = SAMPLE_GROUPS.map(([name, members]) => ({ id: nextGroup++, name, members, filter: { awaiting: false, answered: false } }));
   archive = [makeMail({ from: person(ARCHIVE.from), to: [person('ann')], subject: ARCHIVE.subject, text: ARCHIVE.text, at: now - ARCHIVE.hours * HOUR })];
 }
 reset();
@@ -136,6 +136,7 @@ function answerTags(method, path, body) {
     if (n.length > 40) throw new Refusal(400, 'Tag names can be up to 40 characters.');
     return n;
   };
+  const filterOf = (f, was = { awaiting: false, answered: false }) => (f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was);
   const taken = (name, except) => tags.some((t) => t.id !== except && t.name.toLowerCase() === name.toLowerCase());
   if (path === 'tags' && method === 'GET') return { items: [...tags].sort(byName), colors: COLORS };
   if (path === 'tags' && method === 'POST') {
@@ -179,7 +180,7 @@ function answerGroups(method, path, body) {
   if (path === 'groups' && method === 'POST') {
     const name = clean(body.name);
     if (taken(name)) throw new Refusal(409, 'You already have a group with this name.');
-    const group = { id: nextGroup++, name, members: members(body.members) };
+    const group = { id: nextGroup++, name, members: members(body.members), filter: filterOf(body.filter) };
     groups.push(group);
     changed();
     return group;
@@ -189,7 +190,7 @@ function answerGroups(method, path, body) {
   if (method === 'PATCH') {
     const name = body.name === undefined ? group.name : clean(body.name);
     if (taken(name, group.id)) throw new Refusal(409, 'You already have a group with this name.');
-    Object.assign(group, { name, members: body.members === undefined ? group.members : members(body.members) });
+    Object.assign(group, { name, members: body.members === undefined ? group.members : members(body.members), filter: filterOf(body.filter, group.filter) });
   } else if (method === 'DELETE') groups = groups.filter((g) => g !== group);
   changed();
   return method === 'DELETE' ? { ok: true } : group;
@@ -199,6 +200,7 @@ function answer(method, url, body) {
   const path = url.pathname.replace(/^.*?\/api\//, '');
   const params = url.searchParams;
   if (path === 'remember') return { available: false }; // Remember me is for the desktop app only
+  if (path === 'update') return { available: false }; // Update Version is for the desktop app only
   if (path === 'session') {
     if (method === 'POST') { signedIn = true; return { email: SELF }; }
     if (method === 'DELETE') { signedIn = false; return { ok: true }; }

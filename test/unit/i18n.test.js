@@ -62,7 +62,7 @@ test('translations keep the same {names}', () => {
 });
 
 test('the server’s messages have Thai too', async () => {
-  const files = ['src/server.js', 'demo/server.js', ...readdirSync(path.join(ROOT, 'src/mail')).map((f) => `src/mail/${f}`)];
+  const files = ['src/server.js', 'demo/server.js', 'desktop/updater.js', ...readdirSync(path.join(ROOT, 'src/mail')).map((f) => `src/mail/${f}`)];
   const messages = new Set();
   for (const file of files) {
     const source = read(file);

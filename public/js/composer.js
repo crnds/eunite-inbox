@@ -7,6 +7,14 @@ import { t, serverText } from './i18n.js';
 
 const SAVE_AFTER_MS = 600;
 
+/** Draft saves waiting for a pause in typing, per open composer. */
+const unsaved = new Set();
+
+/** Saves every draft now, e.g. before the app restarts for an update. */
+export async function flushDrafts() {
+  await Promise.all([...unsaved].map((save) => save()));
+}
+
 /**
  * The writing form. The message is rich text; drafts are kept by the app, so they survive a restart.
  * @param {object} o {mode:'new'|'reply'|'forward', source, to, cc, subject, draft, lastId, maxBytes, canFinish, onSent, onCancel}
@@ -101,14 +109,15 @@ export function composer(o) {
   const values = () => Object.fromEntries(['to', 'cc', 'bcc', 'subject'].map((n) => [n, form.elements[n].value]));
   function saveDraft() {
     timer = 0;
-    if (closed || !ready) return;
+    unsaved.delete(saveDraft);
+    if (closed || !ready) return Promise.resolve();
     const html = editor.html();
     const now = values();
     const keep = html || quote !== (o.mode === 'new' ? 'none' : 'kept') || now.to !== initial.to || now.cc !== initial.cc || now.bcc || (o.mode !== 'reply' && now.subject !== initial.subject);
-    (keep ? api('PUT', 'draft', { key: o.draft, data: { ...now, html, quote } }) : api('DELETE', draftPath)).catch(() => {});
+    return (keep ? api('PUT', 'draft', { key: o.draft, data: { ...now, html, quote } }) : api('DELETE', draftPath)).catch(() => {});
   }
-  function stopSaving() { closed = true; clearTimeout(timer); }
-  function changed() { dirty = true; if (ready) { clearTimeout(timer); timer = setTimeout(saveDraft, SAVE_AFTER_MS); } }
+  function stopSaving() { closed = true; clearTimeout(timer); unsaved.delete(saveDraft); }
+  function changed() { dirty = true; if (ready) { clearTimeout(timer); timer = setTimeout(saveDraft, SAVE_AFTER_MS); unsaved.add(saveDraft); } }
   form.addEventListener('input', changed);
   api('GET', draftPath).then(({ data }) => {
     if (data && !dirty && !closed) {

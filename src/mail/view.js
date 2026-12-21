@@ -1,5 +1,5 @@
 // Shapes stored conversations for the browser.
-import { classify, labelMessages, NEW, WAITING, RESPONDED, DONE, OTHER, SNOOZED } from './classify.js';
+import { classify, labelMessages, lastTurn, replyState, NEW, WAITING, RESPONDED, DONE, OTHER, SNOOZED } from './classify.js';
 import { parseQuery } from './query.js';
 import { outsideAddresses, inGroup } from './groups.js';
 
@@ -34,6 +34,7 @@ function summarize(config, mailbox, conversation, now) {
     count: labelled.length,
     unread: messages.some((m) => !m.seen && !m.mine),
     hasAttachments: messages.some((m) => m.hasAttachments),
+    lastTurn: lastTurn(labelled), // for a group's filter (replyState)
     lastAt: last.receivedAt,
     firstAt: messages[0].receivedAt,
     lastId: Math.max(...messages.map((m) => m.id)),
@@ -43,6 +44,19 @@ function summarize(config, mailbox, conversation, now) {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether a group shows a conversation: one of its addresses is a member, and the group's own filter
+ * (Waiting for Respond, Responded: by who wrote last, however old) lets it through. Neither or both ticked
+ * shows them all. Only for groups: the categories never look at it.
+ */
+export function groupShows(c, group) {
+  if (!inGroup(c.addresses, group.members)) return false;
+  const { awaiting, answered } = group.filter ?? {};
+  if (!awaiting === !answered) return true;
+  const state = replyState(c);
+  return awaiting ? state === 'waiting' : state === 'responded';
+}
 
 /** When a summary's status changes by itself, with no new mail: Responded becomes Done, a snooze ends. */
 const changesAt = (c, config) => (c.status === RESPONDED ? c.since + config.autoDoneDays * DAY : c.status === SNOOZED ? c.since : Infinity);
@@ -98,7 +112,7 @@ function summaries(config, db, mailbox, now) {
   for (const g of groups) {
     const n = { all: 0, waiting: 0 };
     for (const c of all) {
-      if (!inGroup(c.addresses, g.members)) continue;
+      if (!groupShows(c, g)) continue;
       n.all += 1;
       if (c.status === NEW || c.status === WAITING) n.waiting += 1;
     }
@@ -141,7 +155,7 @@ export function listGrouped(config, db, mailbox, groupId, limit, now = Date.now(
   const { all, counts, tagCounts, groupCounts, groups } = summaries(config, db, mailbox, now);
   const group = groups.find((g) => g.id === groupId);
   if (!group) return null;
-  const items = shape(all.filter((c) => inGroup(c.addresses, group.members)), newestFirst, filters);
+  const items = shape(all.filter((c) => groupShows(c, group)), newestFirst, filters);
   return { group: groupId, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
 }
 

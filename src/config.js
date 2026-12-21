@@ -66,18 +66,47 @@ export function loadConfig(env = process.env) {
     historyDays: number('HISTORY_DAYS', 30),
     maxAttachmentBytes: number('MAX_ATTACHMENT_MB', 25) * 1024 * 1024,
     pollSeconds: number('POLL_SECONDS', 60),
-    // The groups every agent starts with (once): domains like @abc.com or single addresses.
+    // The groups every agent starts with, each given once by name: { name, members, filter, plain }.
     defaultGroups: [],
   };
-  for (const item of list('DEFAULT_GROUPS', '')) {
-    const member = normalizeMember(item);
-    if (!member) problems.push(`DEFAULT_GROUPS: "${item}" is not a domain (@abc.com) or an email address`);
-    else if (isTeamMember(member, config.teamDomains)) problems.push(`DEFAULT_GROUPS: ${member} is the team's own domain`);
-    else if (!config.defaultGroups.includes(member)) config.defaultGroups.push(member);
-  }
+  config.defaultGroups = defaultGroups(text('DEFAULT_GROUPS', ''), config.teamDomains, problems);
   if (config.port === 0 && !(loopback && !secure)) problems.push('PORT=0 picks a free port and is only allowed with PUBLIC_URL=http://127.0.0.1');
   if (problems.length) throw new Error(`Settings need fixing:\n  - ${problems.join('\n  - ')}`);
   return config;
+}
+
+const FILTERS = { '': { awaiting: false, answered: false }, waiting: { awaiting: true, answered: false }, responded: { awaiting: false, answered: true } };
+
+/**
+ * DEFAULT_GROUPS: a comma-separated list of domains or addresses, each its own group named after it
+ * ("@abc.com,@xyz.com"), or a JSON array (desktop/settings.json) mixing those with named groups:
+ * { "name": "Payroll", "members": ["@abc.com", "ann@xyz.com"], "filter": "waiting" | "responded" }.
+ * `plain`: given as one member, the way versions before 0.12 gave every default group.
+ */
+function defaultGroups(value, teamDomains, problems) {
+  let items;
+  if (value.startsWith('[')) {
+    try { items = JSON.parse(value); } catch { problems.push('DEFAULT_GROUPS is not valid JSON'); return []; }
+    if (!Array.isArray(items)) { problems.push('DEFAULT_GROUPS must be a list'); return []; }
+  } else items = value.split(',').map((s) => s.trim()).filter(Boolean);
+  const groups = [];
+  for (const item of items) {
+    const plain = typeof item === 'string';
+    const name = String(plain ? normalizeMember(item) ?? item : item?.name ?? '').replace(/\s+/g, ' ').trim();
+    const members = [];
+    for (const text of plain ? [item] : [].concat(item?.members ?? [])) {
+      const member = normalizeMember(String(text));
+      if (!member) problems.push(`DEFAULT_GROUPS: "${text}" is not a domain (@abc.com) or an email address`);
+      else if (isTeamMember(member, teamDomains)) problems.push(`DEFAULT_GROUPS: ${member} is the team's own domain`);
+      else if (!members.includes(member)) members.push(member);
+    }
+    const filter = FILTERS[plain ? '' : String(item?.filter ?? '').toLowerCase()];
+    if (!name || name.length > 40) problems.push(`DEFAULT_GROUPS: every group needs a name of up to 40 characters ("${name}")`);
+    else if (!filter) problems.push(`DEFAULT_GROUPS: the filter of "${name}" must be "waiting" or "responded", or left out`);
+    else if (!members.length) problems.push(`DEFAULT_GROUPS: "${name}" has no domain or address`);
+    else if (!groups.some((g) => g.name.toLowerCase() === name.toLowerCase())) groups.push({ name, members, filter, plain });
+  }
+  return groups;
 }
 
 export const isAllowed = (config, address) =>

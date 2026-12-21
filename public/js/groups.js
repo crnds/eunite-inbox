@@ -18,6 +18,13 @@ export function editGroup({ group = null } = {}) {
     const name = h('input', { id: 'group-name', type: 'text', maxlength: '40', autocomplete: 'off', spellcheck: 'false', value: group?.name ?? '', placeholder: t('e.g. @abc.com or ABC Company') });
     const entry = h('input', { id: 'group-member', type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: t('@abc.com or john@abc.com'), 'aria-describedby': 'group-member-hint' });
     const chips = h('ul', { class: 'member-list', 'aria-label': t('Members') });
+    // The group's own filter, by who wrote last and however old. It never changes the 5 categories.
+    const box = (id, checked, label, hint) => {
+      const input = h('input', { type: 'checkbox', id, checked: Boolean(checked), 'aria-describedby': `${id}-hint` });
+      return { input, element: [h('label', { class: 'check-line', for: id }, input, label), h('p', { class: 'hint', id: `${id}-hint` }, hint)] };
+    };
+    const awaiting = box('group-awaiting', group?.filter?.awaiting, t('Waiting for Respond'), t('The client wrote last and is waiting for your reply.'));
+    const answered = box('group-answered', group?.filter?.answered, t('Responded'), t('You or a colleague wrote last, however long ago.'));
 
     const draw = () => chips.replaceChildren(...(members.length ? members.map((m) => h('li', { class: 'chip member' },
       h('span', { class: 'chip-name' }, m),
@@ -48,10 +55,12 @@ export function editGroup({ group = null } = {}) {
         h('div', { class: 'member-add' }, entry, h('button', { type: 'button', onclick: () => { add(); entry.focus(); } }, icon('plus'), t('Add'))),
         h('p', { class: 'hint', id: 'group-member-hint' }, t('@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with one of them shows in the group by itself.')),
         h('label', { for: 'group-name' }, t('Name')), name,
+        h('fieldset', { class: 'group-filter' }, h('legend', {}, t('Filter')), ...awaiting.element, ...answered.element,
+          h('p', { class: 'hint' }, t('Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected.'))),
       ],
       async onSubmit() {
         add(); // what is still in the field counts too
-        const body = { name: name.value, members };
+        const body = { name: name.value, members, filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
         saved = group ? await api('PATCH', `groups/${group.id}`, body) : await api('POST', 'groups', body);
       },
       onClose: () => resolve(saved),

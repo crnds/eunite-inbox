@@ -202,6 +202,9 @@ mark { padding: 0 1px; border-radius: 2px; background: #fde68a; color: #0a2540; 
 .topbar-end { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
 .last-fetch { margin-right: .25rem; color: var(--text-3); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fetch[aria-busy] .icon { opacity: .5; }
+/* "Update to 0.12.0": purple because it can be clicked, never loud. */
+.update-button { display: inline-flex; align-items: center; gap: .375rem; margin-right: .5rem; font-size: .8125rem; white-space: nowrap; }
+.update-button[aria-busy] { color: var(--text-2); text-decoration: none; cursor: progress; }
 @keyframes spin { to { rotate: 360deg; } }
 .avatar { width: 2.25rem; height: 2.25rem; min-height: 2.25rem; margin-left: .25rem; padding: 0; border: 0; border-radius: 9999px; background: var(--primary); color: #fff; font-weight: 600; font-size: .9375rem; }
 .avatar:hover { background: var(--primary-hover); }
@@ -473,6 +476,8 @@ button.discard { color: var(--danger-text); }
 .rules-also { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
 @media (max-width: 640px) { .rules li { grid-template-columns: 24px minmax(0, 1fr); } .rules li span { grid-column: 2; } }
 .backup-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.version-settings .backup-row { align-items: center; }
+.update-status { display: flex; align-items: center; gap: .375rem; }
 .button-link { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-small); background: var(--surface); color: var(--text); font-weight: 500; text-decoration: none; }
 .button-link:hover { background: var(--surface-alt); border-color: var(--border-field); }
 .reply-list { display: grid; gap: 2px; }
@@ -490,6 +495,10 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 .member-add { display: flex; gap: .5rem; }
 .member-add button { flex: none; }
 #group-member-hint + label { margin-top: .75rem; }
+.group-filter { display: grid; gap: .375rem; margin-top: .75rem; }
+.group-filter legend { margin-bottom: .375rem; font-weight: 500; }
+.group-filter .check-line + .hint { margin: -.25rem 0 .25rem 1.625rem; }
+.heading-filter { color: var(--text-2); font-weight: 400; }
 .queue h2 .icon-group { color: var(--text-2); }
 .swatches { display: flex; flex-wrap: wrap; gap: .625rem; margin-top: .75rem; }
 .swatches legend { margin-bottom: .625rem; font-weight: 500; }

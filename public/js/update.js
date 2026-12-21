@@ -1,0 +1,80 @@
+// Update Version (desktop app only): the top bar offers a newer release, Settings shows the version.
+// One click downloads it, saves open drafts, and the app restarts into it still signed in.
+import { h, api, toast, spinner } from './util.js';
+import { flushDrafts } from './composer.js';
+import { t, serverText } from './i18n.js';
+
+const CHECK_AFTER_MS = 10_000;
+const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/** /api/update: { available, current, latest, newer, page, error }. force asks GitHub again. */
+export async function checkUpdate(force = false) {
+  try { return await api('GET', `update${force ? '?check=1' : ''}`); } catch { return { available: false }; }
+}
+
+/** Installs `version`: the page is replaced by a notice, since the app quits right after. */
+export async function updateNow(version, button) {
+  const label = [...button.childNodes];
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  button.replaceChildren(spinner(), t('Downloading version {version}…', { version }));
+  try {
+    await flushDrafts();
+    const answer = await api('POST', 'update');
+    document.getElementById('app').replaceChildren(h('main', { class: 'sign-in' },
+      h('p', { class: 'resuming', role: 'status' }, spinner(), t('Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.', { version: answer.version ?? version }))));
+  } catch (error) {
+    toast(error.message);
+    button.replaceChildren(...label);
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  }
+}
+
+/** The top bar's "Update to x.y.z": hidden until a newer version is released. Checks soon after start, then daily. */
+export function updateButton() {
+  const button = h('button', { type: 'button', class: 'link update-button', hidden: true });
+  const show = (info) => {
+    if (!info.available || !info.newer) { button.hidden = true; return; }
+    button.replaceChildren(t('Update to {version}', { version: info.latest }));
+    button.title = t('Install version {version} now. eUnite Inbox restarts and you stay signed in.', { version: info.latest });
+    button.onclick = () => updateNow(info.latest, button);
+    button.hidden = false;
+  };
+  const check = async () => { if (button.isConnected && !button.disabled) show(await checkUpdate()); };
+  setTimeout(check, CHECK_AFTER_MS);
+  const every = setInterval(() => { if (button.isConnected) check(); else clearInterval(every); }, CHECK_EVERY_MS);
+  return button;
+}
+
+/** Settings → Version. Hidden on a shared server, which updates on its own schedule. */
+export async function versionSection() {
+  let info = await checkUpdate();
+  if (!info.available) return '';
+  const status = h('p', { class: 'hint update-status', role: 'status' });
+  const install = h('button', { type: 'button', class: 'primary', hidden: true });
+  const notes = h('a', { href: info.page ?? '#', target: '_blank', rel: 'noopener', hidden: true }, t('What’s new'));
+  const draw = () => {
+    status.textContent = info.error ? serverText(info.error)
+      : info.newer ? t('Version {version} is out.', { version: info.latest })
+        : t('You have the newest version.');
+    install.hidden = !info.newer;
+    install.replaceChildren(t('Update now'));
+    install.onclick = () => updateNow(info.latest, install);
+    notes.hidden = !info.newer || !info.page;
+    if (info.page) notes.href = info.page;
+  };
+  const checkButton = h('button', { type: 'button', onclick: async () => {
+    checkButton.disabled = true;
+    status.replaceChildren(spinner(), t('Checking for a new version…'));
+    info = await checkUpdate(true);
+    checkButton.disabled = false;
+    if (!info.available) info = { error: t('The update server is not reachable. Try again later.') };
+    draw();
+  } }, t('Check for update'));
+  draw();
+  return h('fieldset', { class: 'notify-settings version-settings' }, h('legend', {}, t('Version')),
+    h('p', {}, t('eUnite Inbox {version}', { version: info.current })), status,
+    h('div', { class: 'backup-row' }, install, checkButton, notes),
+    h('p', { class: 'hint' }, t('New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.')));
+}
