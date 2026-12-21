@@ -222,6 +222,14 @@ test('a pasted picture goes out as it was pasted, however big; a message over th
   }
 });
 
+test('the inbox\u2019s mail count (beside Inbox in the sidebar) is the mail server\u2019s own number', async () => {
+  const { inbox } = (await ann.get('/api/folders/counts')).body;
+  const server = (await ann.get('/api/mailbox')).body.folders.find((f) => f.path === 'INBOX');
+  assert.ok(Number.isInteger(inbox) && inbox > 0);
+  assert.equal(inbox, server.exists);
+  assert.equal((await new Agent(ann.url).get('/api/folders/counts')).status, 401, 'only when signed in');
+});
+
 test('snooze puts a conversation away until a set time; Unsnooze brings it back', async () => {
   await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Call me next week', text: 'x' });
   const c = await ann.until('new', 'Call me next week');

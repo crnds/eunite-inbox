@@ -15,6 +15,8 @@ const write = (key, value) => { try { localStorage.setItem(key, value); } catch 
 
 // Appearance: applied by theme.js (also before the page paints). Each is kept on this computer only.
 const APPEARANCE = { theme: [THEME, ['light', 'dark', 'system'], 'light'], density: ['eunite-inbox-density', ['comfortable', 'compact'], 'comfortable'], text: ['eunite-inbox-text', ['xsmall', 'small', 'normal', 'large', 'larger'], 'normal'],
+  layout: ['eunite-inbox-layout', ['two', 'one'], 'two'],
+  sidebar: ['eunite-inbox-sidebar', ['compact', 'tightest'], 'compact'],
   groupCount: ['eunite-inbox-group-count', ['all', 'waiting'], 'all'] }; // the number next to each group: all conversations, or New + Waiting
 export const appearance = (name) => { const [key, values, fallback] = APPEARANCE[name]; const v = read(key); return values.includes(v) ? v : fallback; };
 export function setAppearance(name, value) {
@@ -204,6 +206,9 @@ export async function openSettings(session = {}) {
           h('div', { class: 'appearance-row' },
             h('div', {}, h('label', { for: 'density' }, t('List density')), select('density', 'density', [['comfortable', t('Comfortable')], ['compact', t('Compact: more on screen')]])),
             h('div', {}, h('label', { for: 'text-size' }, t('Text size')), select('text-size', 'text', [['xsmall', t('Extra small')], ['small', t('Small')], ['normal', t('Normal')], ['large', t('Large')], ['larger', t('Larger')]]))),
+          h('div', { class: 'appearance-row' },
+            h('div', {}, h('label', { for: 'sidebar-spacing' }, t('Sidebar spacing')), select('sidebar-spacing', 'sidebar', [['compact', t('Compact')], ['tightest', t('Tightest')]])),
+            h('div', {}, h('label', { for: 'list-layout' }, t('List layout')), select('list-layout', 'layout', [['two', t('Two lines')], ['one', t('One line')]]))),
           h('p', { class: 'hint' }, t('Saved on this computer only.'))),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Groups')),
           h('label', { for: 'group-count' }, t('Number next to each group')),

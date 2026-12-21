@@ -97,7 +97,10 @@
   --radius-panel: 8px;        /* panes, menus, dialogs */
   --nav-w: 16rem;
   --gutter: clamp(1rem, 3vw, 2rem);
+  /* Sidebar spacing (Settings → Appearance, data-sidebar on <html>): Compact is the default, Tightest packs it closer still. */
+  --sb-compose: 2.5rem; --sb-compose-gap: .5rem; --sb-cat: 2.25rem; --sb-row: 1.75rem; --sb-rule: .25rem; --sb-head: 2rem; --sb-head-top: .5rem; --sb-gap: 2px;
 }
+[data-sidebar="tightest"] { --sb-compose: 2.125rem; --sb-compose-gap: .375rem; --sb-cat: 2rem; --sb-row: 1.625rem; --sb-rule: .125rem; --sb-head: 1.75rem; --sb-head-top: .25rem; --sb-gap: 1px; }
 
 .tag-gray { --tag: var(--tag-gray); } .tag-red { --tag: var(--tag-red); } .tag-orange { --tag: var(--tag-orange); } .tag-green { --tag: var(--tag-green); }
 .tag-teal { --tag: var(--tag-teal); } .tag-blue { --tag: var(--tag-blue); } .tag-purple { --tag: var(--tag-purple); } .tag-pink { --tag: var(--tag-pink); }
@@ -224,22 +227,22 @@ mark { padding: 0 1px; border-radius: 2px; background: #fde68a; color: #0a2540; 
 .avatar:hover { background: var(--primary-hover); }
 
 /* Sidebar */
-.sidebar { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: .25rem .75rem 1rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
-.compose { align-self: flex-start; display: inline-flex; align-items: center; gap: .75rem; min-height: 3.25rem; margin: .25rem 0 1rem; padding: 0 1.5rem 0 1.125rem; border-radius: 16px; background: var(--primary); color: #fff; font-size: .9375rem; font-weight: 500; text-decoration: none; }
+.sidebar { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; gap: var(--sb-gap); min-height: 0; padding: .25rem .75rem 1rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+.compose { align-self: flex-start; display: inline-flex; align-items: center; gap: .625rem; min-height: var(--sb-compose); margin: 0 0 var(--sb-compose-gap); padding: 0 1.125rem 0 .875rem; border-radius: 12px; background: var(--primary); color: #fff; font-size: .875rem; font-weight: 500; text-decoration: none; }
 .compose:hover { background: var(--primary-hover); box-shadow: var(--shadow-hover); }
-.compose .icon { width: 1.375rem; height: 1.375rem; }
-.categories { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }  /* long names shorten with … */
+.compose .icon { width: 1.125rem; height: 1.125rem; }
+.categories { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sb-gap); }  /* long names shorten with … */
 .nav-item { display: flex; align-items: center; gap: 1rem; min-height: 2.5rem; padding: 0 .75rem 0 .875rem; border-radius: var(--radius-item); color: var(--text-2); font-size: .875rem; text-decoration: none; }
 .nav-item:hover { background: var(--hover); color: var(--text); }
 .nav-item[aria-current] { background: var(--tint); color: var(--primary-text); }
 .nav-item:focus-visible { outline-offset: -2px; }
 .nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.category { color: var(--text); font-weight: 700; }   /* the four categories stay bold */
-.all-mail { margin-top: .375rem; }
+.category { min-height: var(--sb-cat); color: var(--text); font-weight: 700; }   /* the four categories stay bold */
+.all-mail { min-height: var(--sb-cat); margin-top: var(--sb-rule); }
 /* Snoozed and the mail server's folders: small rows, so they do not compete with the four categories. */
-.small-item { min-height: 2rem; font-size: .8125rem; }
+.small-item { min-height: var(--sb-row); font-size: .8125rem; }
 .small-item .icon { width: 1.125rem; height: 1.125rem; }
-.folder-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--border); }
+.folder-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin-top: var(--sb-rule); padding-top: var(--sb-rule); border-top: 1px solid var(--border); }
 .own-folders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .own-folders .folder-item { padding-left: 1.875rem; }
 button.more-folders { width: 100%; justify-content: flex-start; border: 0; background: none; font-weight: 400; }
@@ -251,13 +254,18 @@ button.more-folders:hover { border: 0; }
 .nav-item[aria-current] .count { color: var(--primary-text); }
 /* Waiting for Respond: white on red (4.8:1), selected or not, both themes. */
 .sidebar .nav-item .count.alert { min-width: 1.125rem; height: 1.125rem; margin: 0 -.25rem 0 auto; padding: 0 .3125rem; border-radius: 9999px; background: var(--danger); color: #fff; font-size: .6875rem; line-height: 1.125rem; text-align: center; box-sizing: border-box; } /* into the row's right padding, so the name keeps its room */
-.tags-head { display: flex; align-items: center; justify-content: space-between; min-height: 2.5rem; margin-top: 1rem; padding: 0 .25rem 0 .875rem; }
+.tags-head { display: flex; align-items: center; justify-content: space-between; min-height: var(--sb-head); margin-top: var(--sb-head-top); padding: 0 .25rem 0 .875rem; }
 .tags-head h2 { font-size: .9375rem; font-weight: 500; letter-spacing: 0; }
 .tag-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .tag-list li { position: relative; }
 .tag-list li:hover .tag-item, .tag-list li:has(.tag-more:focus-visible, .tag-more[aria-expanded="true"]) .tag-item { padding-right: 2.75rem; }
+/* Groups and tags are many, so their rows are compact (1.75rem, touching): more of a long list is in view without scrolling the sidebar. */
+.tag-list { gap: 0; }
+.tag-item { min-height: var(--sb-row); gap: .75rem; font-size: .8125rem; }
+.tag-item .icon { width: 1.125rem; height: 1.125rem; }
 .tag-item .icon-tag { color: var(--tag); mask-image: var(--i-tag-fill); }
-.tag-more { position: absolute; right: .25rem; top: .25rem; opacity: 0; }
+.tag-more { position: absolute; right: .25rem; top: 0; opacity: 0; }
+.tag-list .tag-more { width: var(--sb-row); height: var(--sb-row); min-height: var(--sb-row); }
 .tag-list li:hover .tag-more, .tag-more:focus-visible, .tag-more[aria-expanded="true"] { opacity: 1; }
 .tag-list li:hover .count, .tag-list li:has(.tag-more:focus-visible, .tag-more[aria-expanded="true"]) .count { visibility: hidden; }
 .tag-empty { padding: .25rem .875rem; color: var(--text-3); font-size: .8125rem; white-space: normal; }
@@ -267,10 +275,10 @@ button.more-folders:hover { border: 0; }
 /* Narrow sidebar: icons only, the names stay for screen readers and tooltips. */
 .slim .sidebar { padding-inline: .75rem; align-items: center; }
 .slim .sidebar .nav-label, .slim .sidebar .count, .slim .tag-more, .slim .account-line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.slim .compose { align-self: center; width: 3.5rem; height: 3.5rem; padding: 0; justify-content: center; }
+.slim .compose { align-self: center; flex: none; width: calc(var(--sb-compose) + .5rem); height: calc(var(--sb-compose) + .5rem); padding: 0; justify-content: center; }
 .slim .nav-item { width: 3.5rem; justify-content: center; padding: 0; }
 .slim .categories, .slim .tag-list { justify-items: center; }
-.slim .tags-head { justify-content: center; padding: 0; border-top: 1px solid var(--border); margin-top: .75rem; padding-top: .75rem; min-height: 3.25rem; }
+.slim .tags-head { justify-content: center; padding: 0; border-top: 1px solid var(--border); margin-top: var(--sb-head-top); padding-top: var(--sb-rule); min-height: calc(var(--sb-head) + .5rem); }
 .slim .tag-item { padding: 0; }
 .slim .category { position: relative; }
 .slim .category .count:not(:empty) { all: unset; position: absolute; top: .25rem; right: .375rem; min-width: 1rem; height: 1rem; padding: 0 .25rem; border-radius: 9999px; background: var(--primary); color: #fff; font-size: .625rem; font-weight: 600; line-height: 1rem; text-align: center; box-sizing: border-box; }
@@ -681,6 +689,25 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 [data-density="compact"] .wait { min-width: 2.125rem; height: 1.875rem; font-size: .8125rem; }
 [data-density="compact"] .lead { gap: 2px; }
 [data-density="compact"] .pick { top: .6875rem; }
+
+/* List layout (Settings → Appearance): One line puts a conversation on a single line, in five columns that line up from row to row. */
+.row-count, .row time.sent-short { display: none; }
+[data-layout="one"] .row { display: grid; grid-template-columns: clamp(5rem, 26%, 10rem) 1.75rem minmax(0, 1fr) auto auto; align-items: center; gap: 0 .5rem; min-height: 2.75rem; padding: .375rem 1rem .375rem 3.25rem; }
+[data-layout="one"][data-density="compact"] .row { min-height: 2.25rem; padding-top: .1875rem; padding-bottom: .1875rem; }
+[data-layout="one"] .row-text, [data-layout="one"] .row-top { display: contents; }
+[data-layout="one"] .row-who { grid-column: 1; grid-row: 1; font-size: .875rem; }
+[data-layout="one"] .row-count { display: block; grid-column: 2; grid-row: 1; color: var(--text-3); font-size: .75rem; font-variant-numeric: tabular-nums; }
+[data-layout="one"] .row-subject { grid-column: 3; grid-row: 1; font-size: .875rem; }
+[data-layout="one"] .row-meta { grid-column: 4; grid-row: 1; flex-wrap: nowrap; max-width: 12rem; margin-top: 0; overflow: hidden; }
+[data-layout="one"] .row-mails, [data-layout="one"] .row-excerpt { display: none; }
+[data-layout="one"] .row-top > time, [data-layout="one"] .lead { grid-column: 5; grid-row: 1; justify-self: end; }
+[data-layout="one"] .lead { display: flex; align-items: center; gap: .5rem; }
+[data-layout="one"] .row time.sent { display: none; }
+[data-layout="one"] .row time.sent-short { display: inline; color: var(--text-3); font-size: .75rem; white-space: nowrap; }
+[data-layout="one"] .wait { min-width: 1.875rem; height: 1.5rem; font-size: .75rem; }
+[data-layout="one"] .unread .row-top::before { position: absolute; left: 2.5rem; top: 50%; margin-top: -.25rem; }
+[data-layout="one"] .pick, [data-layout="one"][data-density="compact"] .pick { top: 50%; margin-top: -.5rem; }
+@media (min-width: 1180px) { [data-layout="one"] .shell { --list-w: var(--list-chosen, 38rem); } }
 /* The mail itself is the sender's page, sized in its own px: scaled as a whole to follow the text size. */
 .paper iframe { zoom: var(--text-scale); }
 

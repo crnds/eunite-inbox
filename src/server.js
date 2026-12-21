@@ -464,6 +464,8 @@ export async function createServer(config, { logger = true, remember = null, upd
   // ---- folders as they are on the mail server ----
 
   app.get('/api/folders', async (req) => ({ items: await req.mailbox.listFolders({ fresh: true }) }));
+  // How many mails the inbox holds on the mail server, as of the last round (shown beside Inbox in the sidebar). Asks the server nothing.
+  app.get('/api/folders/counts', async (req) => ({ inbox: req.mailbox.counts().find((c) => c.path === config.incomingFolders[0])?.exists ?? null }));
   app.get('/api/folder', {
     schema: { querystring: { type: 'object', required: ['path'], properties: { path: { type: 'string', minLength: 1, maxLength: 500 }, page: { type: 'integer', minimum: 0, default: 0 } } } },
   }, async (req) => req.mailbox.browse(req.query.path, req.query.page));

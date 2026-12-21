@@ -1,4 +1,4 @@
-import { h, api, toast, shortSpan, longSpan, heat, shortDate, sentDate, peopleNames, personName, subjectOf, mailRef, marked, spinner } from './util.js';
+import { h, api, toast, shortSpan, longSpan, heat, shortDate, sentDate, sentShort, peopleNames, personName, subjectOf, mailRef, marked, spinner } from './util.js';
 import { CATEGORIES, ALL_MAIL, SNOOZED, FOLDER_ROLES, MOVED, sortingRules } from './labels.js';
 import { snoozeMenu, wakeText } from './snooze.js';
 import { ThreadView } from './thread.js';
@@ -246,7 +246,7 @@ async function start() {
 
   events = new EventSource('/api/events');
   events.addEventListener('change', () => { refresh(); checkArrivals(); });
-  events.addEventListener('synced', (e) => { lastSync = Number(e.data); drawLastFetch(); });
+  events.addEventListener('synced', (e) => { lastSync = Number(e.data); drawLastFetch(); loadInboxTotal(); });
   events.addEventListener('signed-out', signedOut);
   events.addEventListener('open', () => { appReachable(true); refresh(); }); // catches up after a lost connection
   events.addEventListener('error', () => appReachable(false));
@@ -539,6 +539,7 @@ function conversationRow(c) {
   // New and Waiting: when the client wrote, and above it how long they have waited since.
   const lead = unanswered(c.status) && h('span', { class: 'lead' },
     h('time', { class: 'sent', datetime: new Date(c.since).toISOString() }, sentDate(c.since)),
+    h('time', { class: 'sent-short', 'aria-hidden': 'true', title: sentDate(c.since) }, sentShort(c.since)),
     h('span', { class: `wait heat-${heat(waited)}` }, h('span', { 'aria-hidden': 'true' }, shortSpan(waited)), h('span', { class: 'sr' }, t('Waiting {time}.', { time: longSpan(waited) }))));
   const chips = c.tags.filter((id) => !(state.category === 'tag' && id === state.tag)).map(tagById).filter(Boolean).map((tg) => tagChip(tg));
   const where = ['tag', 'group', 'all', 'search'].includes(state.category) && c.status !== 'waiting' && h('span', { class: 'badge' }, viewOf(c.status).short); // New keeps its badge, next to the wait
@@ -546,9 +547,9 @@ function conversationRow(c) {
   const when = c.status === 'snoozed' ? h('time', { class: 'wake', title: t('Comes back') }, wakeText(c.since)) : !unanswered(c.status) && h('time', {}, shortDate(c.lastAt));
   return h('li', { class: selected.has(c.id) ? 'is-picked' : '' }, pick, h('a', { href: `${base()}/${c.id}`, class: `row${c.unread ? ' unread' : ''}`, draggable: 'true', ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
     h('span', { class: 'row-text' },
-      h('span', { class: 'row-top' }, h('span', { class: 'row-who' }, marked(peopleNames(c.people), terms())), c.unread && h('span', { class: 'sr' }, t('Unread.')), when),
+      h('span', { class: 'row-top' }, h('span', { class: 'row-who' }, marked(peopleNames(c.people), terms())), h('span', { class: 'row-count' }, c.count > 1 && [h('span', { 'aria-hidden': 'true' }, String(c.count)), h('span', { class: 'sr' }, t('{n} mails', { n: c.count }))]), c.unread && h('span', { class: 'sr' }, t('Unread.')), when),
       h('span', { class: 'row-subject' }, marked(subjectOf(c.subject), terms())),
-      h('span', { class: 'row-meta' }, where, h('span', {}, t('{n} mails', { n: c.count })), c.hasAttachments && h('span', { class: 'icon icon-attach', title: t('Has attachments'), 'aria-label': t('with attachment'), role: 'img' }), chips)),
+      h('span', { class: 'row-meta' }, where, h('span', { class: 'row-mails' }, t('{n} mails', { n: c.count })), c.hasAttachments && h('span', { class: 'icon icon-attach', title: t('Has attachments'), 'aria-label': t('with attachment'), role: 'img' }), chips)),
     lead));
 }
 
@@ -570,6 +571,21 @@ const FOLDERS_OPEN = 'eunite-inbox-more-folders';
 async function loadFolders() {
   try { folders = (await api('GET', 'folders')).items; foldersLoaded = true; } catch { return; }
   drawFolders();
+  loadInboxTotal();
+}
+
+// The number of mails in the inbox, at the right of its row. Asked again after each fetch, at most every 2 seconds (a call too soon waits, never lost).
+let inboxTotal = null;
+let inboxAsked = 0;
+const showInboxTotal = () => { for (const el of document.querySelectorAll('.inbox-total')) el.textContent = inboxTotal === null ? '' : inboxTotal.toLocaleString(lang()); };
+let inboxLater = null;
+async function loadInboxTotal() {
+  if (!ui || !folders.some((f) => f.role === 'inbox')) return;
+  const wait = inboxAsked + 2000 - Date.now();
+  if (wait > 0) { inboxLater ??= setTimeout(() => { inboxLater = null; loadInboxTotal(); }, wait); return; } // too soon: once more, a little later
+  inboxAsked = Date.now();
+  try { inboxTotal = (await api('GET', 'folders/counts')).inbox; } catch { return; }
+  showInboxTotal();
 }
 
 function drawFolders() {
@@ -580,7 +596,7 @@ function drawFolders() {
   const ICONS = { inbox: 'inbox', sent: 'send', drafts: 'edit', junk: 'spam', trash: 'trash', archive: 'archive' };
   const item = (f) => {
     const link = h('a', { href: `#/folder/${encodeURIComponent(f.path)}`, class: 'nav-item small-item folder-item', title: folderName(f), onclick: closeDrawer },
-      icon(ICONS[f.role] ?? 'folder'), h('span', { class: 'nav-label' }, folderName(f)));
+      icon(ICONS[f.role] ?? 'folder'), h('span', { class: 'nav-label' }, folderName(f)), f.role === 'inbox' && h('span', { class: 'count inbox-total' }));
     if (state.category === 'folder' && state.folder === f.path) link.setAttribute('aria-current', 'page');
     return h('li', {}, link);
   };
@@ -594,6 +610,7 @@ function drawFolders() {
     try { localStorage.setItem(FOLDERS_OPEN, open ? 'open' : 'closed'); } catch { /* not remembered */ }
   } }, icon('folder'), h('span', { class: 'nav-label' }, open ? t('Fewer folders') : t('More folders ({n})', { n: own.length })));
   ui.folderList.replaceChildren(...known.map(item), toggle ? h('li', {}, toggle, ownList) : '');
+  showInboxTotal();
   if (state.category === 'folder' && list.loaded) drawList(); // the heading may now have the folder's name
 }
 

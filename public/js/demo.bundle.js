@@ -386,6 +386,12 @@
     "List density": "ความหนาแน่นของรายการ",
     "Comfortable": "สบายตา",
     "Compact: more on screen": "กระชับ: เห็นได้มากขึ้น",
+    "List layout": "รูปแบบรายการอีเมล",
+    "Two lines": "สองบรรทัด",
+    "One line": "หนึ่งบรรทัด",
+    "Sidebar spacing": "ระยะห่างของแถบด้านข้าง",
+    "Compact": "กะทัดรัด",
+    "Tightest": "แน่นที่สุด",
     "Text size": "ขนาดตัวอักษร",
     "Extra small": "เล็กมาก",
     "Small": "เล็ก",
@@ -624,6 +630,10 @@
     return d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short", ...d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" } });
   }
   var sentDate = (time) => new Date(time).toLocaleString(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  var sentShort = (time) => {
+    const d = new Date(time);
+    return d.toLocaleString(dateLocale(), { day: "numeric", month: "short", ...d.getFullYear() === (/* @__PURE__ */ new Date()).getFullYear() ? {} : { year: "numeric" }, hour: "2-digit", minute: "2-digit" });
+  };
   var fullDate = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   var fileSize = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
   var personName = (p) => p?.name || p?.address || t("Unknown sender");
@@ -2339,6 +2349,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     theme: [THEME, ["light", "dark", "system"], "light"],
     density: ["eunite-inbox-density", ["comfortable", "compact"], "comfortable"],
     text: ["eunite-inbox-text", ["xsmall", "small", "normal", "large", "larger"], "normal"],
+    layout: ["eunite-inbox-layout", ["two", "one"], "two"],
+    sidebar: ["eunite-inbox-sidebar", ["compact", "tightest"], "compact"],
     groupCount: ["eunite-inbox-group-count", ["all", "waiting"], "all"]
   };
   var appearance = (name) => {
@@ -2587,6 +2599,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
               { class: "appearance-row" },
               h("div", {}, h("label", { for: "density" }, t("List density")), select("density", "density", [["comfortable", t("Comfortable")], ["compact", t("Compact: more on screen")]])),
               h("div", {}, h("label", { for: "text-size" }, t("Text size")), select("text-size", "text", [["xsmall", t("Extra small")], ["small", t("Small")], ["normal", t("Normal")], ["large", t("Large")], ["larger", t("Larger")]]))
+            ),
+            h(
+              "div",
+              { class: "appearance-row" },
+              h("div", {}, h("label", { for: "sidebar-spacing" }, t("Sidebar spacing")), select("sidebar-spacing", "sidebar", [["compact", t("Compact")], ["tightest", t("Tightest")]])),
+              h("div", {}, h("label", { for: "list-layout" }, t("List layout")), select("list-layout", "layout", [["two", t("Two lines")], ["one", t("One line")]]))
             ),
             h("p", { class: "hint" }, t("Saved on this computer only."))
           ),
@@ -4435,6 +4453,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     events.addEventListener("synced", (e) => {
       lastSync = Number(e.data);
       drawLastFetch();
+      loadInboxTotal();
     });
     events.addEventListener("signed-out", signedOut);
     events.addEventListener("open", () => {
@@ -4776,6 +4795,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       "span",
       { class: "lead" },
       h("time", { class: "sent", datetime: new Date(c.since).toISOString() }, sentDate(c.since)),
+      h("time", { class: "sent-short", "aria-hidden": "true", title: sentDate(c.since) }, sentShort(c.since)),
       h("span", { class: `wait heat-${heat(waited)}` }, h("span", { "aria-hidden": "true" }, shortSpan(waited)), h("span", { class: "sr" }, t("Waiting {time}.", { time: longSpan(waited) })))
     );
     const chips = c.tags.filter((id) => !(state.category === "tag" && id === state.tag)).map(tagById).filter(Boolean).map((tg) => tagChip(tg));
@@ -4788,9 +4808,9 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       h(
         "span",
         { class: "row-text" },
-        h("span", { class: "row-top" }, h("span", { class: "row-who" }, marked(peopleNames(c.people), terms())), c.unread && h("span", { class: "sr" }, t("Unread.")), when),
+        h("span", { class: "row-top" }, h("span", { class: "row-who" }, marked(peopleNames(c.people), terms())), h("span", { class: "row-count" }, c.count > 1 && [h("span", { "aria-hidden": "true" }, String(c.count)), h("span", { class: "sr" }, t("{n} mails", { n: c.count }))]), c.unread && h("span", { class: "sr" }, t("Unread.")), when),
         h("span", { class: "row-subject" }, marked(subjectOf(c.subject), terms())),
-        h("span", { class: "row-meta" }, where, h("span", {}, t("{n} mails", { n: c.count })), c.hasAttachments && h("span", { class: "icon icon-attach", title: t("Has attachments"), "aria-label": t("with attachment"), role: "img" }), chips)
+        h("span", { class: "row-meta" }, where, h("span", { class: "row-mails" }, t("{n} mails", { n: c.count })), c.hasAttachments && h("span", { class: "icon icon-attach", title: t("Has attachments"), "aria-label": t("with attachment"), role: "img" }), chips)
       ),
       lead
     ));
@@ -4817,6 +4837,31 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       return;
     }
     drawFolders();
+    loadInboxTotal();
+  }
+  var inboxTotal = null;
+  var inboxAsked = 0;
+  var showInboxTotal = () => {
+    for (const el of document.querySelectorAll(".inbox-total")) el.textContent = inboxTotal === null ? "" : inboxTotal.toLocaleString(lang());
+  };
+  var inboxLater = null;
+  async function loadInboxTotal() {
+    if (!ui || !folders.some((f) => f.role === "inbox")) return;
+    const wait = inboxAsked + 2e3 - Date.now();
+    if (wait > 0) {
+      inboxLater ??= setTimeout(() => {
+        inboxLater = null;
+        loadInboxTotal();
+      }, wait);
+      return;
+    }
+    inboxAsked = Date.now();
+    try {
+      inboxTotal = (await api("GET", "folders/counts")).inbox;
+    } catch {
+      return;
+    }
+    showInboxTotal();
   }
   function drawFolders() {
     if (!ui) return;
@@ -4829,7 +4874,8 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
         "a",
         { href: `#/folder/${encodeURIComponent(f.path)}`, class: "nav-item small-item folder-item", title: folderName(f), onclick: closeDrawer },
         icon(ICONS[f.role] ?? "folder"),
-        h("span", { class: "nav-label" }, folderName(f))
+        h("span", { class: "nav-label" }, folderName(f)),
+        f.role === "inbox" && h("span", { class: "count inbox-total" })
       );
       if (state.category === "folder" && state.folder === f.path) link.setAttribute("aria-current", "page");
       return h("li", {}, link);
@@ -4847,6 +4893,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       }
     } }, icon("folder"), h("span", { class: "nav-label" }, open ? t("Fewer folders") : t("More folders ({n})", { n: own.length })));
     ui.folderList.replaceChildren(...known.map(item), toggle ? h("li", {}, toggle, ownList) : "");
+    showInboxTotal();
     if (state.category === "folder" && list.loaded) drawList();
   }
   var appDown = false;

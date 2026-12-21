@@ -50,6 +50,11 @@ export function shortDate(time) {
 }
 /** 17 Dec 2026, 21:05: the date a waiting client wrote, always in full. */
 export const sentDate = (time) => new Date(time).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+/** 21 Dec, 14:57: the same moment in a short form for the one-line list (the year only when it is not this year). */
+export const sentShort = (time) => {
+  const d = new Date(time);
+  return d.toLocaleString(dateLocale(), { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' });
+};
 export const fullDate = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const fileSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 export const personName = (p) => p?.name || p?.address || t('Unknown sender');

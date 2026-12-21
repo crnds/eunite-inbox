@@ -340,7 +340,7 @@ test('filters and sorting above the list; search marks what it found', async () 
 test('the mail server\'s folders are listed small under the categories; delete goes to Trash', async () => {
   await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Throw away', text: 'x', attachments: [{ filename: 'a.txt', content: 'first file' }, { filename: 'b.txt', content: 'second' }] });
   await page.getByRole('button', { name: 'Fetch new mail' }).click();
-  await page.locator('nav').getByRole('link', { name: 'Inbox', exact: true }).waitFor();
+  await page.locator('nav').getByRole('link', { name: /^Inbox( \d|$)/ }).waitFor();
   await page.getByRole('link', { name: /Throw away/ }).click();
 
   await page.getByRole('button', { name: 'Preview a.txt' }).click();
@@ -353,7 +353,7 @@ test('the mail server\'s folders are listed small under the categories; delete g
   await page.getByText('Moved to Trash').waitFor();
   await page.locator('nav').getByRole('link', { name: 'Trash' }).click();
   await page.getByRole('link', { name: /Throw away/ }).waitFor();
-  await page.locator('nav').getByRole('link', { name: 'Inbox', exact: true }).click();
+  await page.locator('nav').getByRole('link', { name: /^Inbox( \d|$)/ }).click();
   await page.getByRole('heading', { name: 'Inbox' }).waitFor();
   assert.equal(await page.getByRole('link', { name: /Throw away/ }).count(), 0);
   await page.evaluate(() => { location.hash = '#/all'; });
@@ -426,6 +426,27 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
   const compose = page.locator('nav .compose');
   const size = async () => { const box = await compose.boundingBox(); return [box.height, await compose.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))]; };
   const normal = await size();
+  // Sidebar spacing: Compact is the default; Tightest packs the sidebar closer, and the choice is on <html>.
+  const category = page.locator('nav .category').first();
+  const compactRows = [normal[0], (await category.boundingBox()).height];
+  assert.ok(compactRows[0] < 44 && compactRows[1] < 40, `Compact is the default: Compose ${compactRows[0]}px, a category ${compactRows[1]}px`);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.sidebar), 'compact');
+  await page.getByRole('combobox', { name: 'Sidebar spacing' }).selectOption('tightest');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.sidebar), 'tightest');
+  assert.ok((await size())[0] < compactRows[0] && (await category.boundingBox()).height < compactRows[1], 'Tightest is shorter still');
+  await page.getByRole('combobox', { name: 'Sidebar spacing' }).selectOption('compact');
+  // List layout: One line puts sender, subject and date on a single line.
+  const row = page.locator('.rows a.row').first();
+  const twoLines = (await row.boundingBox()).height;
+  await page.getByRole('combobox', { name: 'List layout' }).selectOption('one');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.layout), 'one');
+  const oneLine = await row.evaluate((el) => {
+    const mid = (q) => { const r = el.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; };
+    return { height: el.getBoundingClientRect().height, who: mid('.row-who'), subject: mid('.row-subject') };
+  });
+  assert.ok(oneLine.height < 48 && oneLine.height < twoLines, `One line is shorter: ${oneLine.height}px, was ${twoLines}px`);
+  assert.ok(Math.abs(oneLine.who - oneLine.subject) < 2, 'sender and subject share a line');
+  await page.getByRole('combobox', { name: 'List layout' }).selectOption('two');
   await page.getByRole('combobox', { name: 'Text size' }).selectOption('xsmall');
   const xsmall = await size();
   assert.ok(xsmall[0] < normal[0] && xsmall[1] < normal[1], `extra small text makes the buttons smaller too: ${xsmall} vs ${normal}`);
@@ -433,12 +454,12 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
   const large = await size();
   assert.ok(large[0] > normal[0] && large[1] > normal[1], `large text makes the buttons bigger too: ${large} vs ${normal}`);
   const look = () => page.evaluate(() => ({ ...document.documentElement.dataset }));
-  assert.deepEqual(await look(), { theme: 'dark', density: 'compact', text: 'large' });
+  assert.deepEqual(await look(), { theme: 'dark', density: 'compact', layout: 'two', sidebar: 'compact', text: 'large' });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light'); // follows the system while the app is open
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.waitForFunction(() => document.documentElement.dataset.density === 'comfortable');
-  assert.deepEqual(await look(), { theme: 'light', density: 'comfortable', text: 'normal' }, 'Cancel puts it all back');
+  assert.deepEqual(await look(), { theme: 'light', density: 'comfortable', layout: 'two', sidebar: 'compact', text: 'normal' }, 'Cancel puts it all back');
 });
 
 test('the dark theme is chosen in Settings and kept after a reload', async () => {
