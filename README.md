@@ -34,7 +34,7 @@ The app (Electron, [`desktop/main.js`](desktop/main.js)) starts the server from 
 
    `EUNITE_INBOX_APP="dist/mac-arm64/eUnite Inbox.app/Contents/MacOS/eUnite Inbox" node --test test/e2e/desktop.test.js` runs the desktop tests against the built Mac app.
 4. Release: commit the version bump, then `npm run release`. It pushes `main` and publishes the installers as the GitHub Release `v<version>` on github.com/crnds/eunite-inbox (needs `gh`, signed in). The repository is public, so anyone can download them, team settings included.
-5. Agents update with one click: **Update to <version>** appears in the top bar within a day (or at once with **Settings → Version → Check for update**). The app downloads the file for their PC, checks it against the sha256 GitHub lists, installs it and restarts, still signed in. New agents install from the release page.
+5. Agents update with one click: **Update to <version>** appears in the top bar within half an hour (or at once when the agent opens **Settings → Version**). The app downloads the file for their PC, checks it against the sha256 GitHub lists, installs it and restarts, still signed in. New agents install from the release page.
 
 `npm run desktop` opens the app with `desktop/settings.json`. `npm run desktop:dev` opens it against a throwaway local mail server with sample mail (needs Java and `greenmail.jar`, see "Try it on this computer").
 

@@ -27,4 +27,4 @@ if (run('git', ['ls-remote', '--tags', 'origin', tag]).trim()) stop(`${tag} is a
 run('git', ['push', 'origin', 'HEAD:main'], { stdio: 'inherit' });
 const commit = run('git', ['rev-parse', 'HEAD']).trim();
 run('gh', ['release', 'create', tag, ...files, '--repo', REPOSITORY, '--target', commit, '--title', `eUnite Inbox ${version}`, '--generate-notes'], { stdio: 'inherit' });
-console.log(`Released ${tag}: agents see "Update to ${version}" within a day, or at once with Settings → Check for update.`);
+console.log(`Released ${tag}: agents see "Update to ${version}" within half an hour, or at once in Settings → Version.`);

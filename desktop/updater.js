@@ -12,7 +12,9 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 export const REPOSITORY = 'crnds/eunite-inbox';
-const CHECK_EVERY = 60 * 60 * 1000; // GitHub allows 60 unsigned requests an hour from one address
+// An answer is reused for 15 minutes. Asking again sends the last ETag: GitHub answers 304 when nothing changed, and
+// a 304 does not count against its 60 unsigned requests an hour per address (one office may share an address).
+const CHECK_EVERY = 15 * 60 * 1000;
 
 /** '0.12.0' or 'v0.12.0' -> [0, 12, 0]. */
 const parts = (version) => String(version).replace(/^v/, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
@@ -73,7 +75,7 @@ export function createUpdater({
   fetch = globalThis.fetch, now = Date.now, execPath = process.execPath, pid = process.pid,
   packaged = true, dry = false, spawn = spawnProcess, quit = () => {}, openPage = () => {},
 }) {
-  let cached = null; // { at, release }
+  let cached = null; // { at, release, etag }
 
   /** The latest published release (drafts and pre-releases are skipped by GitHub). */
   async function latestRelease(force) {
@@ -81,14 +83,15 @@ export function createUpdater({
     let response;
     try {
       response = await fetch(`${feed}/repos/${REPOSITORY}/releases/latest`, {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': `eUnite-Inbox/${current}` },
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': `eUnite-Inbox/${current}`, ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}) },
         signal: AbortSignal.timeout(15_000),
       });
     } catch { throw new Error('The update server is not reachable. Try again later.'); }
+    if (response.status === 304 && cached) { cached = { ...cached, at: now() }; return cached.release; } // the same release
     if (response.status === 404) { cached = { at: now(), release: null }; return null; } // nothing released yet
     if (!response.ok) throw new Error('The update server is not reachable. Try again later.');
     const release = await response.json();
-    cached = { at: now(), release };
+    cached = { at: now(), release, etag: response.headers.get('etag') };
     return release;
   }
 
@@ -144,7 +147,7 @@ export function createUpdater({
    */
   async function install() {
     if (!packaged && !dry) throw new Error('Updates work only in the installed app.');
-    const info = await check(false);
+    const info = await check(true); // always the newest release, even if a newer one came out since the button showed
     if (!info.newer) throw new Error('You already have the newest version.');
     const bundle = platform === 'darwin' && !dry ? macBundle(info.page) : null;
     const file = path.join(dir, info.asset.name);

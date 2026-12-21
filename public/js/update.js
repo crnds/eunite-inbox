@@ -5,7 +5,7 @@ import { flushDrafts } from './composer.js';
 import { t, serverText } from './i18n.js';
 
 const CHECK_AFTER_MS = 10_000;
-const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
+const CHECK_EVERY_MS = 30 * 60 * 1000; // a release published during the day shows within half an hour
 
 /** /api/update: { available, current, latest, newer, page, error }. force asks GitHub again. */
 export async function checkUpdate(force = false) {
@@ -31,7 +31,7 @@ export async function updateNow(version, button) {
   }
 }
 
-/** The top bar's "Update to x.y.z": hidden until a newer version is released. Checks soon after start, then daily. */
+/** The top bar's "Update to x.y.z": hidden until a newer version is released. Checks soon after start, then every half hour. */
 export function updateButton() {
   const button = h('button', { type: 'button', class: 'link update-button', hidden: true });
   const show = (info) => {
@@ -49,7 +49,7 @@ export function updateButton() {
 
 /** Settings → Version. Hidden on a shared server, which updates on its own schedule. */
 export async function versionSection() {
-  let info = await checkUpdate();
+  let info = await checkUpdate(true); // opening Settings asks GitHub, never an old answer
   if (!info.available) return '';
   const status = h('p', { class: 'hint update-status', role: 'status' });
   const install = h('button', { type: 'button', class: 'primary', hidden: true });

@@ -60,20 +60,48 @@ test('the file for each PC, and the Mac app folder', () => {
   assert.equal(appBundle('/usr/local/bin/electron'), null);
 });
 
-test('a newer release with a file for this PC is offered; the answer is kept for an hour', async () => {
+test('a newer release with a file for this PC is offered; the answer is kept for 15 minutes', async () => {
   const { fetch, calls } = github(release('0.12.0', ['eUnite-Inbox-Setup-0.12.0.exe', 'eUnite-Inbox-0.12.0-arm64-mac.zip']));
   const { updater, clock, done } = setup({ fetch });
   const info = await updater.check();
   assert.deepEqual(info, { current: '0.11.0', latest: '0.12.0', newer: true, notes: 'Notes', page: 'https://github.com/crnds/eunite-inbox/releases/tag/v0.12.0' });
   await updater.check();
-  clock.now += 59 * 60 * 1000;
+  clock.now += 14 * 60 * 1000;
   await updater.check();
   assert.equal(calls.release, 1, 'asked GitHub once');
   await updater.check(true);
   assert.equal(calls.release, 2, 'Check for update asks again');
-  clock.now += 61 * 60 * 1000;
+  clock.now += 16 * 60 * 1000;
   await updater.check();
   assert.equal(calls.release, 3);
+  done();
+});
+
+test('asking again sends the ETag; 304 keeps the release known (it does not count against GitHub’s limit)', async () => {
+  const sent = [];
+  let answer = release('0.12.1', ['eUnite-Inbox-Setup-0.12.1.exe']);
+  let tag = '"one"';
+  const fetch = async (url, options) => {
+    sent.push(options.headers['If-None-Match'] ?? null);
+    if (options.headers['If-None-Match'] === tag) return new Response(null, { status: 304 });
+    return Response.json(answer, { headers: { ETag: tag } });
+  };
+  const { updater, done } = setup({ fetch });
+  assert.equal((await updater.check(true)).latest, '0.12.1');
+  assert.equal((await updater.check(true)).latest, '0.12.1', 'unchanged: 304');
+  answer = release('0.12.2', ['eUnite-Inbox-Setup-0.12.2.exe']); tag = '"two"';
+  assert.equal((await updater.check(true)).latest, '0.12.2', 'a new release: the new answer');
+  assert.deepEqual(sent, [null, '"one"', '"one"']);
+  done();
+});
+
+test('Update installs the newest release, even one published after the button showed an older one', async () => {
+  let answer = release('0.12.1', ['eUnite-Inbox-Setup-0.12.1.exe']);
+  const fetch = async (url) => (url.includes('/releases/latest') ? Response.json(answer) : new Response(FILE));
+  const { updater, done } = setup({ fetch });
+  assert.equal((await updater.check()).latest, '0.12.1'); // what the top bar shows
+  answer = release('0.12.2', ['eUnite-Inbox-Setup-0.12.2.exe']); // released a minute later
+  assert.equal((await updater.install()).version, '0.12.2');
   done();
 });
 

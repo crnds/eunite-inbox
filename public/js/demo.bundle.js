@@ -2010,7 +2010,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 
   // public/js/update.js
   var CHECK_AFTER_MS = 1e4;
-  var CHECK_EVERY_MS = 24 * 60 * 60 * 1e3;
+  var CHECK_EVERY_MS = 30 * 60 * 1e3;
   async function checkUpdate(force = false) {
     try {
       return await api("GET", `update${force ? "?check=1" : ""}`);
@@ -2061,7 +2061,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     return button;
   }
   async function versionSection() {
-    let info = await checkUpdate();
+    let info = await checkUpdate(true);
     if (!info.available) return "";
     const status = h("p", { class: "hint update-status", role: "status" });
     const install = h("button", { type: "button", class: "primary", hidden: true });
