@@ -104,3 +104,22 @@ test('a group’s own filter: Waiting for Respond and Responded by who wrote las
   assert.deepEqual(listGrouped(config, db, mailbox, group.id, 100, at).items.map((c) => c.subject), ['S2', 'S4', 'S1'], 'newest first: the latest mail on top');
   assert.deepEqual(categories(), before, 'the five categories are not touched');
 });
+
+test('in a group, unanswered mail is unanswered however old: history Done shows there as Waiting for Respond', () => {
+  const db = openDatabase(':memory:');
+  const account = db.account(SELF, T0 + 10 * DAY); // first sign-in minus HISTORY_DAYS: mail before it is history
+  const mailbox = { address: SELF, account };
+  db.applySync(account.id, SELF, { folders: [], removed: [], seen: [], added: [
+    mail(1, { from: 'alice@abc.com' }), mail(2, { from: 'alice@abc.com', links: ['<1>'], subject: 'Re: S1', receivedAt: T0 + DAY }), // old, unanswered
+    mail(3, { from: 'bob@abc.com', receivedAt: T0 + 20 * DAY }), // recent, unanswered
+  ] });
+  const group = db.createGroup(account.id, 'ABC', ['@abc.com']);
+  db.updateGroup(account.id, group.id, { filter: { awaiting: true } });
+  const at = T0 + 30 * DAY;
+  const listed = listConversations(config, db, mailbox, 'new', 100, at);
+  assert.deepEqual(listed.counts, { new: 1, waiting: 0, responded: 0, done: 1, other: 0, snoozed: 0 }, 'the categories keep the history rule');
+  const alice = listGrouped(config, db, mailbox, group.id, 100, at).items.find((c) => c.subject === 'S1');
+  assert.equal(alice.status, 'waiting');
+  assert.equal(alice.since, T0 + DAY, 'the wait counts from the client’s latest mail');
+  assert.deepEqual(listed.groupCounts[group.id], { all: 2, waiting: 2 }, 'and the group’s New + Waiting number counts it');
+});

@@ -837,6 +837,8 @@
       hasAttachments: messages.some((m) => m.hasAttachments),
       lastTurn: lastTurn(labelled),
       // for a group's filter (replyState)
+      clientAt: labelled.findLast((m) => m.label === "client")?.receivedAt ?? null,
+      // for old unanswered mail in a group (asInGroup)
       lastAt: last.receivedAt,
       firstAt: messages[0].receivedAt,
       lastId: Math.max(...messages.map((m) => m.id)),
@@ -853,6 +855,7 @@
     const state2 = replyState(c);
     return awaiting ? state2 === "waiting" : state2 === "responded";
   }
+  var asInGroup = (c) => c.status === DONE && c.reason === "history" && c.lastTurn === "client" ? { ...c, status: WAITING, since: c.clientAt ?? c.since } : c;
   var changesAt = (c, config2) => c.status === RESPONDED ? c.since + config2.autoDoneDays * DAY4 : c.status === SNOOZED ? c.since : Infinity;
   var caches = /* @__PURE__ */ new WeakMap();
   function cachedSummaries(config2, db2, mailbox2, now) {
@@ -905,7 +908,7 @@
       for (const c of all) {
         if (!groupShows(c, g)) continue;
         n.all += 1;
-        if (c.status === NEW || c.status === WAITING) n.waiting += 1;
+        if ([NEW, WAITING].includes(asInGroup(c).status)) n.waiting += 1;
       }
       groupCounts[g.id] = n;
     }
@@ -932,7 +935,7 @@
     const { all, counts, tagCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now);
     const group = groups3.find((g) => g.id === groupId);
     if (!group) return null;
-    const items = shape(all.filter((c) => groupShows(c, group)), newestFirst, filters);
+    const items = shape(all.filter((c) => groupShows(c, group)).map(asInGroup), newestFirst, filters);
     return { group: groupId, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
   }
   function searchConversations(config2, db2, mailbox2, text, limit, now = Date.now()) {

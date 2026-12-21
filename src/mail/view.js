@@ -35,6 +35,7 @@ function summarize(config, mailbox, conversation, now) {
     unread: messages.some((m) => !m.seen && !m.mine),
     hasAttachments: messages.some((m) => m.hasAttachments),
     lastTurn: lastTurn(labelled), // for a group's filter (replyState)
+    clientAt: labelled.findLast((m) => m.label === 'client')?.receivedAt ?? null, // for old unanswered mail in a group (asInGroup)
     lastAt: last.receivedAt,
     firstAt: messages[0].receivedAt,
     lastId: Math.max(...messages.map((m) => m.id)),
@@ -57,6 +58,13 @@ export function groupShows(c, group) {
   const state = replyState(c);
   return awaiting ? state === 'waiting' : state === 'responded';
 }
+
+/**
+ * In a group, unanswered mail is unanswered however old: mail from before the first sign-in that the client wrote last
+ * (Done, reason 'history', in the categories) shows there as Waiting for Respond, waiting since the client's latest mail.
+ * Only for groups: the categories and their counts keep the history rule.
+ */
+const asInGroup = (c) => (c.status === DONE && c.reason === 'history' && c.lastTurn === 'client' ? { ...c, status: WAITING, since: c.clientAt ?? c.since } : c);
 
 /** When a summary's status changes by itself, with no new mail: Responded becomes Done, a snooze ends. */
 const changesAt = (c, config) => (c.status === RESPONDED ? c.since + config.autoDoneDays * DAY : c.status === SNOOZED ? c.since : Infinity);
@@ -114,7 +122,7 @@ function summaries(config, db, mailbox, now) {
     for (const c of all) {
       if (!groupShows(c, g)) continue;
       n.all += 1;
-      if (c.status === NEW || c.status === WAITING) n.waiting += 1;
+      if ([NEW, WAITING].includes(asInGroup(c).status)) n.waiting += 1;
     }
     groupCounts[g.id] = n;
   }
@@ -155,7 +163,7 @@ export function listGrouped(config, db, mailbox, groupId, limit, now = Date.now(
   const { all, counts, tagCounts, groupCounts, groups } = summaries(config, db, mailbox, now);
   const group = groups.find((g) => g.id === groupId);
   if (!group) return null;
-  const items = shape(all.filter((c) => groupShows(c, group)), newestFirst, filters);
+  const items = shape(all.filter((c) => groupShows(c, group)).map(asInGroup), newestFirst, filters);
   return { group: groupId, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
 }
 
