@@ -10,6 +10,44 @@ import { imageViewer } from './image-viewer.js';
 import { fileKind } from './file-kind.js';
 
 const DAY = 86_400_000;
+
+const IMAGE_TYPE = /^data:(image\/(?:png|jpe?g|gif|webp));base64,/i;
+
+/**
+ * Right-click on a picture inside a mail: a small menu to save it. The frame is sandboxed without scripts,
+ * so the page listens from outside. Pictures that came inside the mail (data:) are saved from here; one still
+ * on a web server opens in the browser, because the page may not fetch from other sites.
+ */
+function pictureMenu(frame, event, img) {
+  const src = img.getAttribute('src') || '';
+  const inline = IMAGE_TYPE.exec(src);
+  const remote = /^https?:\/\//i.test(src);
+  if (!inline && !remote) return;
+  event.preventDefault();
+  const zoom = parseFloat(getComputedStyle(frame).zoom) || 1;
+  const box = frame.getBoundingClientRect();
+  const anchor = h('span', { class: 'menu-anchor', 'aria-hidden': 'true' });
+  anchor.style.left = `${box.left + event.clientX * zoom}px`;
+  anchor.style.top = `${box.top + event.clientY * zoom}px`;
+  document.body.append(anchor);
+  const save = () => {
+    const bytes = Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (c) => c.charCodeAt(0)); // fetch() of a data: address is not allowed by the page policy
+    const blob = new Blob([bytes], { type: inline[1] });
+    const url = URL.createObjectURL(blob);
+    const name = (img.getAttribute('alt') || img.getAttribute('title') || t('Picture')).replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 60) || t('Picture');
+    const ext = inline[1].split('/')[1].replace('jpeg', 'jpg');
+    const link = h('a', { href: url, download: /\.(png|jpe?g|gif|webp)$/i.test(name) ? name : `${name}.${ext}` });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+  const items = inline
+    ? [{ icon: 'download', label: t('Save image'), run: () => { try { save(); } catch { toast(t('The picture could not be saved.')); } } }]
+    : [{ icon: 'download', label: t('Open image in browser'), run: () => { frame.contentWindow?.open(src, '_blank', 'noopener,noreferrer'); } }];
+  const menu = openMenu(anchor, t('Picture'), items);
+  menu.element.addEventListener('toggle', (e) => { if (e.newState === 'closed') anchor.remove(); });
+}
 const PREVIEW_TEXT_BYTES = 512 * 1024;
 
 function standing(c, autoDoneDays) {
@@ -228,6 +266,7 @@ class MessageView {
           resolve();
           const root = frame.contentDocument?.documentElement;
           if (!root) return;
+          frame.contentDocument.addEventListener('contextmenu', (e) => { const img = e.target?.closest?.('img'); if (img) pictureMenu(frame, e, img); });
           const fit = () => { frame.style.height = `${Math.ceil(frame.contentDocument.body.getBoundingClientRect().height) + 20}px`; };
           fit();
           new ResizeObserver(fit).observe(frame.contentDocument.body);

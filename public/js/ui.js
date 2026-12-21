@@ -21,7 +21,7 @@ function place(box, anchor) {
  */
 export function openPopover(anchor, content, { label, className = '' } = {}) {
   const box = h('div', { class: `popover ${className}`, popover: 'auto', role: 'dialog', 'aria-label': label }, content);
-  document.body.append(box);
+  (anchor.closest('dialog[open]') ?? document.body).append(box); // inside a modal dialog it must be inside it, or the page behind (and so the popover) is inert
   anchor.setAttribute('aria-expanded', 'true');
   box.addEventListener('toggle', (event) => {
     if (event.newState !== 'closed') return;

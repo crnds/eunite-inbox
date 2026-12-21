@@ -98,9 +98,9 @@
   --nav-w: 16rem;
   --gutter: clamp(1rem, 3vw, 2rem);
   /* Sidebar spacing (Settings → Appearance, data-sidebar on <html>): Compact is the default, Tightest packs it closer still. */
-  --sb-compose: 2.5rem; --sb-compose-gap: .5rem; --sb-cat: 2.25rem; --sb-row: 1.75rem; --sb-rule: .25rem; --sb-head: 2rem; --sb-head-top: .5rem; --sb-gap: 2px;
+  --sb-cat: 2.25rem; --sb-row: 1.75rem; --sb-rule: .25rem; --sb-head: 2rem; --sb-head-top: .5rem; --sb-gap: 2px;
 }
-[data-sidebar="tightest"] { --sb-compose: 2.125rem; --sb-compose-gap: .375rem; --sb-cat: 2rem; --sb-row: 1.625rem; --sb-rule: .125rem; --sb-head: 1.75rem; --sb-head-top: .25rem; --sb-gap: 1px; }
+[data-sidebar="tightest"] { --sb-cat: 2rem; --sb-row: 1.625rem; --sb-rule: .125rem; --sb-head: 1.75rem; --sb-head-top: .25rem; --sb-gap: 1px; }
 
 .tag-gray { --tag: var(--tag-gray); } .tag-red { --tag: var(--tag-red); } .tag-orange { --tag: var(--tag-orange); } .tag-green { --tag: var(--tag-green); }
 .tag-teal { --tag: var(--tag-teal); } .tag-blue { --tag: var(--tag-blue); } .tag-purple { --tag: var(--tag-purple); } .tag-pink { --tag: var(--tag-pink); }
@@ -228,7 +228,7 @@ mark { padding: 0 1px; border-radius: 2px; background: #fde68a; color: #0a2540; 
 
 /* Sidebar */
 .sidebar { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; gap: var(--sb-gap); min-height: 0; padding: .25rem .75rem 1rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
-.compose { align-self: flex-start; display: inline-flex; align-items: center; gap: .625rem; min-height: var(--sb-compose); margin: 0 0 var(--sb-compose-gap); padding: 0 1.125rem 0 .875rem; border-radius: 12px; background: var(--primary); color: #fff; font-size: .875rem; font-weight: 500; text-decoration: none; }
+.compose { flex: none; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; padding: 0 1.25rem 0 1rem; border-radius: 9999px; background: var(--primary); color: #fff; font-size: .875rem; font-weight: 500; text-decoration: none; white-space: nowrap; }  /* in the top bar, after the search */
 .compose:hover { background: var(--primary-hover); box-shadow: var(--shadow-hover); }
 .compose .icon { width: 1.125rem; height: 1.125rem; }
 .categories { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sb-gap); }  /* long names shorten with … */
@@ -275,11 +275,10 @@ button.more-folders:hover { border: 0; }
 /* Narrow sidebar: icons only, the names stay for screen readers and tooltips. */
 .slim .sidebar { padding-inline: .75rem; align-items: center; }
 .slim .sidebar .nav-label, .slim .sidebar .count, .slim .tag-more, .slim .account-line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.slim .compose { align-self: center; flex: none; width: calc(var(--sb-compose) + .5rem); height: calc(var(--sb-compose) + .5rem); padding: 0; justify-content: center; }
 .slim .nav-item { width: 3.5rem; justify-content: center; padding: 0; }
 .slim .categories, .slim .tag-list { justify-items: center; }
 .slim .tags-head { justify-content: center; padding: 0; border-top: 1px solid var(--border); margin-top: var(--sb-head-top); padding-top: var(--sb-rule); min-height: calc(var(--sb-head) + .5rem); }
-.slim .tag-item { padding: 0; }
+.slim .tag-item, .slim .tag-list li:hover .tag-item, .slim .tag-list li:has(.tag-more:focus-visible, .tag-more[aria-expanded="true"]) .tag-item { padding: 0; } /* no room is kept for the hidden ⋮ button, so the icon stays put on hover */
 .slim .category { position: relative; }
 .slim .category .count:not(:empty) { all: unset; position: absolute; top: .25rem; right: .375rem; min-width: 1rem; height: 1rem; padding: 0 .25rem; border-radius: 9999px; background: var(--primary); color: #fff; font-size: .625rem; font-weight: 600; line-height: 1rem; text-align: center; box-sizing: border-box; }
 .slim .category .count.alert:not(:empty) { background: var(--danger); }
@@ -437,6 +436,10 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .answer.offer { position: sticky; bottom: 0; z-index: 1; margin: 1.5rem calc(-1 * var(--gutter)) 0; padding: .75rem var(--gutter) .75rem calc(var(--gutter) + clamp(0px, 5vw, 4rem)); border-top: 1px solid var(--border); background: var(--reading-bg); }
 .thread:has(.answer.offer) { padding-bottom: 0; }
 .answer-row, .send-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.menu-anchor { position: fixed; width: 0; height: 0; }
+.dialog.compose-dialog { width: min(46rem, calc(100vw - 2rem)); }
+.compose-head { display: flex; align-items: center; justify-content: space-between; }
+.compose-dialog .composer { padding: 0; border: 0; box-shadow: none; }
 .composer { display: grid; gap: .75rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); box-shadow: var(--shadow-md); }
 .field { display: grid; grid-template-columns: 4rem minmax(0, 1fr); align-items: center; }
 .field label { color: var(--text-2); font-weight: 400; }
@@ -656,6 +659,8 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 
 /* Phone and small tablet: one pane at a time; the sidebar is a drawer. */
 @media (max-width: 899px) {
+  .compose { width: 2.5rem; padding: 0; justify-content: center; }
+  .compose-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .shell { grid-template: 3.5rem minmax(0, 1fr) / minmax(0, 1fr); background: var(--surface); }
   .topbar { padding: 0 .5rem; border-bottom: 1px solid var(--border); background: var(--surface); }
   .topbar .brand, .last-fetch, .resizer { display: none; }
@@ -692,19 +697,19 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 
 /* List layout (Settings → Appearance): One line puts a conversation on a single line, in five columns that line up from row to row. */
 .row-count, .row time.sent-short { display: none; }
-[data-layout="one"] .row { display: grid; grid-template-columns: clamp(5rem, 26%, 10rem) 1.75rem minmax(0, 1fr) auto auto; align-items: center; gap: 0 .5rem; min-height: 2.75rem; padding: .375rem 1rem .375rem 3.25rem; }
-[data-layout="one"][data-density="compact"] .row { min-height: 2.25rem; padding-top: .1875rem; padding-bottom: .1875rem; }
+[data-layout="one"] .row { display: grid; grid-template-columns: clamp(5rem, 26%, 10rem) 1.75rem minmax(0, 1fr) auto auto; align-items: center; gap: 0 .5rem; min-height: 2.125rem; padding: .125rem 1rem .125rem 3.25rem; }
+[data-layout="one"][data-density="compact"] .row { min-height: 1.75rem; padding-top: 0; padding-bottom: 0; }
 [data-layout="one"] .row-text, [data-layout="one"] .row-top { display: contents; }
-[data-layout="one"] .row-who { grid-column: 1; grid-row: 1; font-size: .875rem; }
+[data-layout="one"] .row-who { grid-column: 1; grid-row: 1; font-size: .8125rem; }
 [data-layout="one"] .row-count { display: block; grid-column: 2; grid-row: 1; color: var(--text-3); font-size: .75rem; font-variant-numeric: tabular-nums; }
-[data-layout="one"] .row-subject { grid-column: 3; grid-row: 1; font-size: .875rem; }
+[data-layout="one"] .row-subject { grid-column: 3; grid-row: 1; font-size: .8125rem; }
 [data-layout="one"] .row-meta { grid-column: 4; grid-row: 1; flex-wrap: nowrap; max-width: 12rem; margin-top: 0; overflow: hidden; }
 [data-layout="one"] .row-mails, [data-layout="one"] .row-excerpt { display: none; }
 [data-layout="one"] .row-top > time, [data-layout="one"] .lead { grid-column: 5; grid-row: 1; justify-self: end; }
 [data-layout="one"] .lead { display: flex; align-items: center; gap: .5rem; }
 [data-layout="one"] .row time.sent { display: none; }
 [data-layout="one"] .row time.sent-short { display: inline; color: var(--text-3); font-size: .75rem; white-space: nowrap; }
-[data-layout="one"] .wait { min-width: 1.875rem; height: 1.5rem; font-size: .75rem; }
+[data-layout="one"] .wait { min-width: 1.75rem; height: 1.25rem; padding: 0 .25rem; font-size: .6875rem; }
 [data-layout="one"] .unread .row-top::before { position: absolute; left: 2.5rem; top: 50%; margin-top: -.25rem; }
 [data-layout="one"] .pick, [data-layout="one"][data-density="compact"] .pick { top: 50%; margin-top: -.5rem; }
 @media (min-width: 1180px) { [data-layout="one"] .shell { --list-w: var(--list-chosen, 38rem); } }

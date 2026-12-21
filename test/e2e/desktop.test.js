@@ -18,7 +18,7 @@ before(async () => {
   mail = await startMailServer({ users: [ANN, KIM], offset: 14000 });
   await deliver(mail, ANN, 'INBOX', {
     from: `Kim Lee <${KIM}>`, to: ANN, subject: 'Report is blank', messageId: '<blank@client.test>',
-    html: '<p>The report is blank. See <a href="https://help.client.test/page">this page</a>.</p>',
+    html: '<p>The report is blank. See <a href="https://help.client.test/page">this page</a>.</p><img alt="Chart" width="40" height="40" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==">',
   }, { hoursAgo: 3 });
   dir = desktopDataDir(mail, ANN);
   await launch();
@@ -98,6 +98,17 @@ test('a link in a mail opens in the default browser, not in a new app window', a
   });
   assert.deepEqual(await electronApp.evaluate(() => globalThis.opened), ['https://help.client.test/page']);
   assert.equal(electronApp.windows().length, 1);
+});
+
+test('right-click a picture in a mail: a menu to save it', async () => {
+  const first = page.locator('.turns > .turn').last();
+  const picture = first.frameLocator('iframe[title^="Mail from"]').getByRole('img', { name: 'Chart' });
+  await picture.waitFor();
+  await page.evaluate(() => { HTMLAnchorElement.prototype.click = function save() { globalThis.saved = [this.download, this.href.slice(0, 5)]; }; });
+  await picture.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Save image' }).or(page.getByRole('button', { name: 'Save image' })).click();
+  assert.deepEqual(await page.evaluate(() => globalThis.saved), ['Chart.png', 'blob:']);
+  await page.keyboard.press('Escape');
 });
 
 test('make a tag, put it on a conversation, find it in the sidebar, take it off', async () => {
@@ -251,7 +262,19 @@ test('tick conversations and act on all of them at once', async () => {
 });
 
 test('new mail: suggested recipients, a draft that survives a reload, and saved replies', async () => {
-  await page.locator('nav').getByRole('link', { name: 'Compose mail' }).click();
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  // Compose mail is a window of its own, not the reading pane: closing it keeps the draft and leaves the list as it was.
+  const dialog = page.getByRole('dialog', { name: 'Compose mail' });
+  await dialog.waitFor();
+  assert.equal(await page.locator('.reading .composer').count(), 0, 'not in the reading pane');
+  await page.getByLabel('Subject').fill('Kept when closed');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => !/\/new$/.test(location.hash)); // closing leaves the compose address
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  await dialog.waitFor();
+  await page.waitForFunction(() => document.querySelector('.compose-dialog [name=subject]')?.value === 'Kept when closed');
+  await page.getByLabel('Subject').fill('');
   await page.getByRole('combobox', { name: 'To' }).fill('kim');
   await page.getByRole('option', { name: /kim@client\.test/ }).waitFor();
   await page.keyboard.press('Enter');
@@ -261,7 +284,7 @@ test('new mail: suggested recipients, a draft that survives a reload, and saved 
   await page.waitForTimeout(1200); // the draft is kept after a short pause
 
   await page.reload();
-  await page.locator('nav').getByRole('link', { name: 'Compose mail' }).click();
+  await dialog.waitFor(); // the address still says compose, so the window opens again with the draft
   await page.getByRole('textbox', { name: 'Message' }).getByText('Thanks for your patience.').waitFor();
   assert.equal(await page.getByLabel('Subject').inputValue(), 'Your report');
 
@@ -272,7 +295,7 @@ test('new mail: suggested recipients, a draft that survives a reload, and saved 
   await page.getByText('Saved reply added').waitFor();
   await page.getByRole('button', { name: 'Discard' }).click();
 
-  await page.locator('nav').getByRole('link', { name: 'Compose mail' }).click();
+  await page.getByRole('link', { name: 'Compose mail' }).click();
   const message = page.getByRole('textbox', { name: 'Message' });
   await page.waitForTimeout(300);
   assert.equal((await message.innerText()).trim(), '', 'a discarded draft is gone');
@@ -296,7 +319,7 @@ test('a new client mail shows a desktop notice while the window is in the backgr
 });
 
 test('Undo send: the mail waits a few seconds, and Undo keeps it in the composer', async () => {
-  await page.locator('nav').getByRole('link', { name: 'Compose mail' }).click();
+  await page.getByRole('link', { name: 'Compose mail' }).click();
   await page.getByRole('combobox', { name: 'To' }).fill(KIM);
   await page.getByLabel('Subject').fill('Not yet');
   await page.getByRole('textbox', { name: 'Message' }).fill('Wrong one');
@@ -410,7 +433,7 @@ test('a signature with a pasted logo is made in Settings and shown in new mail',
   assert.equal(await pasted.getAttribute('width'), '120');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
-  await page.locator('nav').getByRole('link', { name: 'Compose mail' }).click();
+  await page.getByRole('link', { name: 'Compose mail' }).click();
   const preview = page.locator('.signature-preview');
   await preview.getByText('Ann Support').waitFor();
   assert.equal(await preview.locator('img').getAttribute('width'), '120');
@@ -423,8 +446,11 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
   await openSettings('Appearance');
   await page.getByRole('radio', { name: /Same as (Windows|macOS)/ }).check();
   await page.getByRole('combobox', { name: 'List density' }).selectOption('compact');
-  const compose = page.locator('nav .compose');
-  const size = async () => { const box = await compose.boundingBox(); return [box.height, await compose.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))]; };
+  const compose = page.locator('.topbar .compose');
+  assert.equal(await page.locator('nav .compose').count(), 0, 'Compose mail is in the top bar, not the sidebar');
+  assert.ok((await compose.boundingBox()).height <= 44 && await compose.evaluate((e) => getComputedStyle(e).borderRadius) === '9999px', 'Compose is a pill');
+  const first = page.locator('nav .small-item').first();
+  const size = async () => [(await first.boundingBox()).height, await first.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))];
   const normal = await size();
   // Sidebar spacing: Compact is the default; Tightest packs the sidebar closer, and the choice is on <html>.
   const category = page.locator('nav .category').first();

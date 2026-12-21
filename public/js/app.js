@@ -2,7 +2,7 @@ import { h, api, toast, shortSpan, longSpan, heat, shortDate, sentDate, sentShor
 import { CATEGORIES, ALL_MAIL, SNOOZED, FOLDER_ROLES, MOVED, sortingRules } from './labels.js';
 import { snoozeMenu, wakeText } from './snooze.js';
 import { ThreadView } from './thread.js';
-import { composer } from './composer.js';
+import { composer, flushDrafts } from './composer.js';
 import { icon, openMenu, openDialog } from './ui.js';
 import { tagChip, tagDot, editTag, deleteTag, pickTags } from './tags.js';
 import { editGroup, deleteGroup } from './groups.js';
@@ -205,7 +205,7 @@ async function start() {
   for (const [key, { element }] of Object.entries(links)) {
     if (DROP_TARGETS.includes(key)) acceptDrops(element, key); else element.classList.add('no-drop');
   }
-  const compose = h('a', { href: '#', class: 'compose', title: t('Compose mail'), onclick: (e) => { e.preventDefault(); closeDrawer(); newMail(); } }, icon('compose'), h('span', { class: 'nav-label' }, t('Compose mail')));
+  const compose = h('a', { href: '#', class: 'compose', title: t('Compose mail'), onclick: (e) => { e.preventDefault(); closeDrawer(); newMail(); } }, icon('compose'), h('span', { class: 'compose-label' }, t('Compose mail')));
   const addGroup = h('button', { type: 'button', class: 'icon-button small', title: t('New group'), 'aria-label': t('New group'), onclick: () => newGroup() }, icon('plus'));
   const addTag = h('button', { type: 'button', class: 'icon-button small', title: t('New tag'), 'aria-label': t('New tag'), onclick: () => newTag() }, icon('plus'));
   let searchForm;
@@ -217,12 +217,12 @@ async function start() {
         h('button', { type: 'button', class: 'icon-button small clear-search', title: t('Clear search'), 'aria-label': t('Clear search'), onclick: () => { search.value = ''; search.focus(); if (state.category === 'search') go('#/new'); } }, icon('close')),
         h('button', { type: 'button', class: 'icon-button small search-options-button', title: t('Search options'), 'aria-label': t('Search options'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
           onclick: (e) => openSearchOptions(e.currentTarget, searchForm, scoped(search.value.trim()), searchLists(), (q) => { search.value = q; if (q) go(`#/search/${encodeURIComponent(q)}`); }) }, icon('filter'))),
+      compose,
       h('div', { class: 'topbar-end' },
         updateButton(), ui.lastFetch, ui.fetch,
         h('button', { type: 'button', class: 'icon-button', title: t('Settings'), 'aria-label': t('Settings'), onclick: () => openSettings(settings) }, icon('settings')),
         h('button', { type: 'button', class: 'avatar', title: settings.email, 'aria-label': t('Account: {email}', { email: settings.email }), 'aria-haspopup': 'true', onclick: (e) => accountMenu(e.currentTarget) }, initial))),
     h('nav', { class: 'sidebar', id: 'sidebar', 'aria-label': t('Mail') },
-      compose,
       h('div', { class: 'categories' }, Object.values(links).map((l) => l.element)),
       ui.folderList,
       h('div', { class: 'tags-head' }, h('h2', { class: 'nav-label' }, t('Groups')), addGroup),
@@ -990,8 +990,9 @@ const placeholder = (text) => h('p', { class: 'placeholder' }, text);
 async function showOpen() {
   thread = null;
   const { open } = state;
-  if (!open) { ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); return; }
-  if (open.compose) { showNewMail(); return; }
+  if (!open) { closeNewMail(); ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); return; }
+  if (open.compose) { ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); showNewMail(); return; }
+  closeNewMail();
   const view = new ThreadView({ settings, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
   thread = view;
   ui.reading.replaceChildren(placeholder(t('Loading…')));
@@ -1013,13 +1014,40 @@ async function loadSingle(ref) {
   return { subject: mail.subject, people: [mail.from], messages: [{ ...ref, label: mine ? 'reply' : 'client', mine, seen: true, from: mail.from, to: mail.to, receivedAt: mail.date ?? Date.now() }] };
 }
 
+/** Compose mail is a window of its own (a modal dialog), never the reading pane. The draft is kept when it is closed. */
+let newMailDialog = null;
+function closeNewMail() {
+  if (!newMailDialog) return;
+  const dialog = newMailDialog;
+  newMailDialog = null;
+  dialog.close();
+}
 function showNewMail() {
+  if (newMailDialog) return; // already open: a refresh must not wipe what was typed
+  let leaving = false;
+  const finish = (hash) => { leaving = true; newMailDialog = null; dialog.close(); go(hash); };
   const form = composer({
     mode: 'new', draft: 'new', maxBytes: settings.maxAttachmentBytes, canFinish: false,
-    onCancel: () => go(base()),
-    onSent: (result) => { report(t('Sent'), result.warnings); go(result.conversationId ? `#/responded/${result.conversationId}` : base()); },
+    onCancel: () => finish(base()),
+    onSent: (result) => { report(t('Sent'), result.warnings); finish(result.conversationId ? `#/responded/${result.conversationId}` : base()); },
   });
-  ui.reading.replaceChildren(h('div', { class: 'thread new-mail' }, h('header', {}, h('button', { type: 'button', class: 'back', onclick: () => go(base()) }, icon('back'), t('Back to list')), h('h1', {}, t('Compose mail'))), form.element));
+  const titleId = 'compose-title';
+  const dialog = h('dialog', { class: 'dialog compose-dialog', 'aria-labelledby': titleId },
+    h('div', { class: 'dialog-form' },
+      h('header', { class: 'compose-head' }, h('h2', { id: titleId }, t('Compose mail')),
+        h('button', { type: 'button', class: 'icon-button small', title: t('Close'), 'aria-label': t('Close'), onclick: () => dialog.close() }, icon('close'))),
+      form.element));
+  dialog.addEventListener('close', async () => {
+    dialog.remove();
+    if (newMailDialog === dialog) newMailDialog = null;
+    if (leaving) return;
+    leaving = true;
+    await flushDrafts(); // closing keeps the draft
+    if (state.open?.compose) go(base());
+  });
+  newMailDialog = dialog;
+  document.body.append(dialog);
+  dialog.showModal();
   form.focus();
 }
 

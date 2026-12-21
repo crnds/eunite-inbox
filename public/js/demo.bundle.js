@@ -389,6 +389,10 @@
     "List layout": "รูปแบบรายการอีเมล",
     "Two lines": "สองบรรทัด",
     "One line": "หนึ่งบรรทัด",
+    "Save image": "บันทึกรูปภาพ",
+    "Open image in browser": "เปิดรูปภาพในเบราว์เซอร์",
+    "The picture could not be saved.": "บันทึกรูปภาพไม่ได้",
+    "Picture": "รูปภาพ",
     "Sidebar spacing": "ระยะห่างของแถบด้านข้าง",
     "Compact": "กะทัดรัด",
     "Tightest": "แน่นที่สุด",
@@ -1700,7 +1704,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   function openPopover(anchor, content, { label, className = "" } = {}) {
     const box = h("div", { class: `popover ${className}`, popover: "auto", role: "dialog", "aria-label": label }, content);
-    document.body.append(box);
+    (anchor.closest("dialog[open]") ?? document.body).append(box);
     anchor.setAttribute("aria-expanded", "true");
     box.addEventListener("toggle", (event) => {
       if (event.newState !== "closed") return;
@@ -3406,6 +3410,45 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 
   // public/js/thread.js
   var DAY6 = 864e5;
+  var IMAGE_TYPE = /^data:(image\/(?:png|jpe?g|gif|webp));base64,/i;
+  function pictureMenu(frame, event, img) {
+    const src = img.getAttribute("src") || "";
+    const inline = IMAGE_TYPE.exec(src);
+    const remote = /^https?:\/\//i.test(src);
+    if (!inline && !remote) return;
+    event.preventDefault();
+    const zoom = parseFloat(getComputedStyle(frame).zoom) || 1;
+    const box = frame.getBoundingClientRect();
+    const anchor = h("span", { class: "menu-anchor", "aria-hidden": "true" });
+    anchor.style.left = `${box.left + event.clientX * zoom}px`;
+    anchor.style.top = `${box.top + event.clientY * zoom}px`;
+    document.body.append(anchor);
+    const save2 = () => {
+      const bytes = Uint8Array.from(atob(src.slice(src.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+      const blob = new Blob([bytes], { type: inline[1] });
+      const url = URL.createObjectURL(blob);
+      const name = (img.getAttribute("alt") || img.getAttribute("title") || t("Picture")).replace(/[\\/:*?"<>|\s]+/g, " ").trim().slice(0, 60) || t("Picture");
+      const ext = inline[1].split("/")[1].replace("jpeg", "jpg");
+      const link = h("a", { href: url, download: /\.(png|jpe?g|gif|webp)$/i.test(name) ? name : `${name}.${ext}` });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1e4);
+    };
+    const items = inline ? [{ icon: "download", label: t("Save image"), run: () => {
+      try {
+        save2();
+      } catch {
+        toast(t("The picture could not be saved."));
+      }
+    } }] : [{ icon: "download", label: t("Open image in browser"), run: () => {
+      frame.contentWindow?.open(src, "_blank", "noopener,noreferrer");
+    } }];
+    const menu = openMenu(anchor, t("Picture"), items);
+    menu.element.addEventListener("toggle", (e) => {
+      if (e.newState === "closed") anchor.remove();
+    });
+  }
   var PREVIEW_TEXT_BYTES = 512 * 1024;
   function standing(c, autoDoneDays) {
     const ago = Math.max(0, Date.now() - c.since);
@@ -3641,6 +3684,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             resolve();
             const root2 = frame.contentDocument?.documentElement;
             if (!root2) return;
+            frame.contentDocument.addEventListener("contextmenu", (e) => {
+              const img = e.target?.closest?.("img");
+              if (img) pictureMenu(frame, e, img);
+            });
             const fit = () => {
               frame.style.height = `${Math.ceil(frame.contentDocument.body.getBoundingClientRect().height) + 20}px`;
             };
@@ -4367,7 +4414,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       e.preventDefault();
       closeDrawer();
       newMail();
-    } }, icon("compose"), h("span", { class: "nav-label" }, t("Compose mail")));
+    } }, icon("compose"), h("span", { class: "compose-label" }, t("Compose mail")));
     const addGroup = h("button", { type: "button", class: "icon-button small", title: t("New group"), "aria-label": t("New group"), onclick: () => newGroup() }, icon("plus"));
     const addTag = h("button", { type: "button", class: "icon-button small", title: t("New tag"), "aria-label": t("New tag"), onclick: () => newTag() }, icon("plus"));
     let searchForm;
@@ -4407,6 +4454,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
             })
           }, icon("filter"))
         ),
+        compose,
         h(
           "div",
           { class: "topbar-end" },
@@ -4420,7 +4468,6 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       h(
         "nav",
         { class: "sidebar", id: "sidebar", "aria-label": t("Mail") },
-        compose,
         h("div", { class: "categories" }, Object.values(links).map((l) => l.element)),
         ui.folderList,
         h("div", { class: "tags-head" }, h("h2", { class: "nav-label" }, t("Groups")), addGroup),
@@ -5302,13 +5349,16 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     thread = null;
     const { open } = state;
     if (!open) {
+      closeNewMail();
       ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
       return;
     }
     if (open.compose) {
+      ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
       showNewMail();
       return;
     }
+    closeNewMail();
     const view = new ThreadView({ settings, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
     thread = view;
     ui.reading.replaceChildren(placeholder(t("Loading…")));
@@ -5328,19 +5378,60 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const mine = mail.from.address === settings.email;
     return { subject: mail.subject, people: [mail.from], messages: [{ ...ref, label: mine ? "reply" : "client", mine, seen: true, from: mail.from, to: mail.to, receivedAt: mail.date ?? Date.now() }] };
   }
+  var newMailDialog = null;
+  function closeNewMail() {
+    if (!newMailDialog) return;
+    const dialog = newMailDialog;
+    newMailDialog = null;
+    dialog.close();
+  }
   function showNewMail() {
+    if (newMailDialog) return;
+    let leaving = false;
+    const finish = (hash) => {
+      leaving = true;
+      newMailDialog = null;
+      dialog.close();
+      go(hash);
+    };
     const form = composer({
       mode: "new",
       draft: "new",
       maxBytes: settings.maxAttachmentBytes,
       canFinish: false,
-      onCancel: () => go(base()),
+      onCancel: () => finish(base()),
       onSent: (result) => {
         report(t("Sent"), result.warnings);
-        go(result.conversationId ? `#/responded/${result.conversationId}` : base());
+        finish(result.conversationId ? `#/responded/${result.conversationId}` : base());
       }
     });
-    ui.reading.replaceChildren(h("div", { class: "thread new-mail" }, h("header", {}, h("button", { type: "button", class: "back", onclick: () => go(base()) }, icon("back"), t("Back to list")), h("h1", {}, t("Compose mail"))), form.element));
+    const titleId = "compose-title";
+    const dialog = h(
+      "dialog",
+      { class: "dialog compose-dialog", "aria-labelledby": titleId },
+      h(
+        "div",
+        { class: "dialog-form" },
+        h(
+          "header",
+          { class: "compose-head" },
+          h("h2", { id: titleId }, t("Compose mail")),
+          h("button", { type: "button", class: "icon-button small", title: t("Close"), "aria-label": t("Close"), onclick: () => dialog.close() }, icon("close"))
+        ),
+        form.element
+      )
+    );
+    dialog.addEventListener("close", async () => {
+      dialog.remove();
+      if (newMailDialog === dialog) newMailDialog = null;
+      if (leaving) return;
+      leaving = true;
+      await flushDrafts();
+      if (state.open?.compose) go(base());
+    });
+    newMailDialog = dialog;
+    document.body.append(dialog);
+    dialog.showModal();
     form.focus();
   }
   var report = (text, warnings) => toast(warnings.length ? warnings.map(serverText).join(" ") : text);
