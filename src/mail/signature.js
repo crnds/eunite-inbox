@@ -1,0 +1,41 @@
+// The agent's own signature: rich text with pasted images, added below what they write.
+import { randomUUID } from 'node:crypto';
+import sanitizeHtml from 'sanitize-html';
+import { convert } from 'html-to-text';
+
+export const MAX_SIGNATURE_BYTES = 2 * 1024 * 1024;
+const IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
+
+/** Keeps formatting, links and pasted images (data: URLs only). Nothing that could run or load from elsewhere. */
+export function cleanSignature(html) {
+  return sanitizeHtml(html ?? '', {
+    allowedTags: ['a', 'b', 'blockquote', 'br', 'div', 'em', 'font', 'i', 'img', 'li', 'ol', 'p', 'span', 'strong', 'u', 'ul', 'table', 'tbody', 'tr', 'td'],
+    allowedAttributes: {
+      a: ['href'], img: ['src', 'alt', 'width', 'height'], font: ['color', 'size', 'face'],
+      table: ['border', 'cellpadding', 'cellspacing'], td: ['align', 'valign', 'width', 'colspan', 'rowspan'], p: ['align'], div: ['align'],
+    },
+    allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+    allowedSchemesByTag: { img: ['data'] },
+    allowProtocolRelative: false,
+    exclusiveFilter: (frame) => frame.tag === 'img' && !IMAGE.test(frame.attribs.src ?? ''),
+  }).trim();
+}
+
+/** A signature with nothing to read or see is no signature. */
+export const isEmptySignature = (html) => !/<img\b/i.test(html) && !convert(html ?? '', { wordwrap: false }).trim();
+
+/**
+ * Turns a stored signature into mail parts. Images become inline attachments (cid:),
+ * because many mail programs do not show data: images.
+ */
+export function signatureParts(html, domain, name = 'signature') {
+  const attachments = [];
+  const withCids = html.replace(/(<img\b[^>]*?\bsrc=")data:image\/(png|jpe?g|gif|webp);base64,([^"]+)"/gi, (match, start, type, data) => {
+    const cid = `${name}-${attachments.length + 1}-${randomUUID()}@${domain}`;
+    const ext = type.toLowerCase() === 'jpg' ? 'jpeg' : type.toLowerCase();
+    attachments.push({ cid, filename: `${name}-${attachments.length + 1}.${ext === 'jpeg' ? 'jpg' : ext}`, content: Buffer.from(data.replace(/\s+/g, ''), 'base64'), contentType: `image/${ext}`, contentDisposition: 'inline' });
+    return `${start}cid:${cid}"`;
+  });
+  const text = convert(html, { wordwrap: false, selectors: [{ selector: 'img', format: 'skip' }, { selector: 'a', options: { hideLinkHrefIfSameAsText: true } }] }).trim();
+  return { html: withCids, text, attachments };
+}

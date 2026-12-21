@@ -1,0 +1,12 @@
+/* Inside an opened mail. The server puts this into the reading frame; the demo links to it.
+   The frame may not load fonts, so it uses the system font. The sender's own styles win. */
+html { color-scheme: light; }
+body { margin: 0; padding: 2px 0; font: 15px/1.6 system-ui, sans-serif; color: #0a2540; background: #fff; overflow-wrap: anywhere; }
+p { margin: 0 0 .6em; }
+a { color: #533afd; }
+img { max-width: 100%; height: auto; }
+/* A remote image that is still hidden: a grey box in the image's own size. */
+img:not([src]) { min-width: 24px; min-height: 24px; background: #e8e8ec; }
+table { max-width: 100%; }
+pre, .plain { margin: 0; white-space: pre-wrap; font: inherit; }
+blockquote { margin: .6em 0; padding-left: 12px; border-left: 2px solid #e8e8ec; color: #6b6b6b; }

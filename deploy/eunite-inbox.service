@@ -1,0 +1,34 @@
+[Unit]
+Description=eUnite Inbox
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=eunite-inbox
+Group=eunite-inbox
+WorkingDirectory=/opt/eunite-inbox
+EnvironmentFile=/etc/eunite-inbox.env
+Environment=NODE_ENV=production
+ExecStart=/opt/node24/bin/node src/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+StateDirectory=eunite-inbox
+StateDirectoryMode=0700
+
+# Agents' passwords are in this process's memory: no core dumps, little access to the machine.
+LimitCORE=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

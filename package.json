@@ -1,0 +1,87 @@
+{
+  "name": "eunite-inbox",
+  "productName": "eUnite Inbox",
+  "version": "0.11.0",
+  "private": true,
+  "description": "Web mail client for client support that sorts conversations by reply status",
+  "author": "eUnite",
+  "type": "module",
+  "main": "desktop/main.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:e2e": "node --test \"test/e2e/*.test.js\"",
+    "dev": "node test/tools/dev.js",
+    "build:demo": "node demo/build.js",
+    "desktop": "electron .",
+    "desktop:dev": "node test/tools/desktop-dev.js",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:mac": "electron-builder --mac dmg --arm64 --x64"
+  },
+  "dependencies": {
+    "@fastify/multipart": "^10.1.10",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.10",
+    "html-to-text": "^10.0.1",
+    "imapflow": "^2.15.0",
+    "mailparser": "^3.15.5",
+    "nodemailer": "^10.6.7",
+    "sanitize-html": "^2.19.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
+  },
+  "build": {
+    "appId": "com.eunite.inbox",
+    "productName": "eUnite Inbox",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "package.json",
+      "src/**",
+      "desktop/main.js",
+      "desktop/remember.js",
+      "desktop/settings.json",
+      "build/icon.png",
+      "public/**",
+      "!public/demo.html",
+      "!public/js/demo.bundle.js",
+      "!public/css/demo.css"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "eUnite Inbox",
+      "artifactName": "eUnite-Inbox-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "build/icon-mac.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false
+    },
+    "dmg": {
+      "artifactName": "eUnite-Inbox-${version}-${arch}.${ext}",
+      "title": "eUnite Inbox ${version}"
+    },
+    "toolsets": {
+      "nsis": "1.2.1"
+    }
+  }
+}

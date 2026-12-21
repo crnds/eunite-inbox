@@ -1,0 +1,19 @@
+{
+  "//": "Team settings built into the installer. Keys starting with // are ignored. See README.md, 'Team settings'.",
+  "IMAP_HOST": "mail.eunite.com",
+  "IMAP_PORT": 143,
+  "IMAP_SECURITY": "starttls",
+  "SMTP_HOST": "mail.eunite.com",
+  "SMTP_PORT": 465,
+  "SMTP_SECURITY": "tls",
+  "LOGIN_NAME": "full",
+  "ALLOWED_USERS": "*@eunite.com",
+  "TEAM_DOMAINS": "eunite.com",
+  "DEFAULT_GROUPS": "@crg.co.th,@greenfoodfactory.com,@somtamnua.com",
+  "INCOMING_FOLDERS": "INBOX",
+  "SENT_FOLDER": "",
+  "SAVE_SENT": true,
+  "AUTO_DONE_DAYS": 14,
+  "HISTORY_DAYS": 30,
+  "MAX_ATTACHMENT_MB": 25
+}

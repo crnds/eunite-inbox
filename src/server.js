@@ -1,0 +1,632 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import Fastify from 'fastify';
+import fastifyStatic from '@fastify/static';
+import fastifyMultipart from '@fastify/multipart';
+import { loadConfig, isAllowed } from './config.js';
+import { openDatabase, DuplicateTag, DuplicateGroup, TAG_COLORS } from './db.js';
+import { normalizeMember, isTeamMember } from './mail/groups.js';
+import { AttemptLimiter, Sessions } from './auth.js';
+import { Mailbox, NotFound } from './mail/sync.js';
+import { ALL, VIEWS, listConversations, listTagged, listGrouped, searchConversations, showConversation } from './mail/view.js';
+import { parseQuery, localOnly } from './mail/query.js';
+import { zip } from './mail/zip.js';
+import { frameDocument, framePolicy, listAttachments, quoteOriginal } from './mail/render.js';
+import { buildMail, transmit } from './mail/send.js';
+import { cleanSignature, isEmptySignature, MAX_SIGNATURE_BYTES } from './mail/signature.js';
+import { replyRecipients } from './mail/recipients.js';
+
+const APP_POLICY = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:", "font-src 'self'", "connect-src 'self'",
+  "frame-src 'self'", "manifest-src 'self'", "frame-ancestors 'none'", "form-action 'self'", "base-uri 'none'",
+].join('; ');
+const SESSION_SECONDS = 7 * 24 * 60 * 60;
+const QUARTER_HOUR = 15 * 60 * 1000;
+
+class HttpError extends Error {
+  constructor(statusCode, message) { super(message); this.statusCode = statusCode; }
+}
+
+const LOG_DEFAULTS = { redact: ['req.headers.cookie'], serializers: { req: (r) => ({ method: r.method, path: r.url.split('?')[0], ip: r.ip }) } };
+
+/** logger: true, false, or pino options such as { file } added to the defaults. */
+/** remember: the desktop app's Remember me store (desktop/remember.js); none on a shared server. */
+export async function createServer(config, { logger = true, remember = null } = {}) {
+  const app = Fastify({
+    logger: logger && { ...LOG_DEFAULTS, ...(logger === true ? {} : logger) },
+    trustProxy: ['127.0.0.1', '::1'],
+    bodyLimit: 64 * 1024,
+  });
+  const db = openDatabase(config.dataDir);
+  const mailboxes = new Map(); // address -> Mailbox shared by all of an agent's devices
+  const sessions = new Sessions({
+    onEmpty: (mailbox) => {
+      if (mailboxes.get(mailbox.address) === mailbox) mailboxes.delete(mailbox.address);
+      mailbox.close();
+    },
+  });
+  const byIp = new AttemptLimiter({ limit: 20, windowMs: QUARTER_HOUR });
+  const byAccount = new AttemptLimiter({ limit: 8, windowMs: QUARTER_HOUR });
+  const sweeper = setInterval(() => {
+    sessions.sweep(); byIp.sweep(); byAccount.sweep();
+    if (mailboxes.size) remember?.touch(); // the app is running signed in: Remember me's 7 days start again
+  }, 60_000);
+  sweeper.unref();
+
+  const cookieName = config.secureCookie ? '__Host-inbox' : 'inbox';
+  const cookie = (value, maxAge) => `${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${config.secureCookie ? '; Secure' : ''}`;
+  const sessionId = (req) => (req.headers.cookie ?? '').split(/;\s*/).find((c) => c.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
+
+  await app.register(fastifyMultipart, {
+    limits: { fileSize: config.maxAttachmentBytes, files: 30, fields: 20, fieldSize: 8 * 1024 * 1024 },
+  });
+  await app.register(fastifyStatic, { root: path.join(import.meta.dirname, '../public'), cacheControl: false });
+
+  app.decorateRequest('mailbox', null);
+
+  app.addHook('onRequest', async (req, reply) => {
+    reply.headers({
+      'Content-Security-Policy': APP_POLICY, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+      'Cross-Origin-Opener-Policy': 'same-origin', 'Cache-Control': req.url.startsWith('/api/') ? 'no-store' : 'no-cache',
+    });
+    if (config.hostCheck && req.headers.host !== new URL(config.origin).host) throw new HttpError(421, 'This address does not belong to eUnite Inbox.');
+    if (config.secureCookie) reply.header('Strict-Transport-Security', 'max-age=31536000');
+    if (!req.url.startsWith('/api/')) return;
+    if (req.method !== 'GET' && req.headers.origin !== config.origin) throw new HttpError(403, 'This request did not come from eUnite Inbox.');
+    if (req.routeOptions.config.open) return;
+    const session = sessions.get(sessionId(req));
+    if (!session) throw new HttpError(401, 'Sign in to continue.');
+    req.mailbox = session.mailbox;
+  });
+
+  app.setErrorHandler((error, req, reply) => {
+    const status = error instanceof NotFound ? 404 : error.validation ? 400 : error.statusCode ?? 500;
+    if (status >= 500) req.log.error({ code: error.code, reason: error.message, stack: status === 500 ? error.stack : undefined }, 'request failed');
+    const tooBig = error.code === 'FST_REQ_FILE_TOO_LARGE';
+    reply.code(status).send({
+      error: tooBig ? `Attachments can be up to ${config.maxAttachmentBytes / 1024 / 1024} MB in total.`
+        : status === 500 ? 'Something went wrong on the server. Try again.' : error.message,
+    });
+  });
+
+  // ---- sign-in ----
+
+  const tooMany = () => new HttpError(429, 'Too many sign-in attempts. Wait 15 minutes, then try again.');
+  const refuse = (req) => {
+    // Written for fail2ban; see deploy/INSTALL.md.
+    req.log.warn({ ip: req.ip }, 'sign-in refused');
+    return Object.assign(new HttpError(401, 'Email or password is wrong, or this account has no access to eUnite Inbox.'), { refused: true });
+  };
+
+  /** Opens (or reuses) the agent's mailbox and starts a session. The password is never logged. */
+  async function signIn(req, reply, address, password) {
+    if (!byIp.take(req.ip)) throw tooMany();
+    if (!byAccount.take(address)) throw tooMany();
+    if (!/^[^\s@]+@[^\s@]+$/.test(address) || !isAllowed(config, address)) throw refuse(req);
+
+    let mailbox = mailboxes.get(address);
+    try {
+      if (mailbox) await Mailbox.verify(config, address, password);
+      else {
+        const opened = new Mailbox({ config, db, address, password, log: app.log });
+        try { await opened.open(); } catch (error) { opened.close(); throw error; }
+        mailbox = mailboxes.get(address);
+        if (mailbox) opened.close(); // signed in on two devices at the same moment
+        else {
+          mailbox = opened;
+          mailboxes.set(address, mailbox);
+          mailbox.on('locked-out', () => sessions.removeMailbox(opened));
+        }
+      }
+    } catch (error) {
+      if (error.authenticationFailed) throw refuse(req);
+      byIp.refund(req.ip);
+      byAccount.refund(address);
+      req.log.error({ code: error.code, reason: error.message }, 'mail server not reachable');
+      throw new HttpError(502, 'The mail server is not reachable. Try again in a minute.');
+    }
+    byIp.refund(req.ip);
+    byAccount.clear(address);
+    const id = sessions.create(mailbox);
+    mailbox.sync().catch((error) => app.log.warn({ reason: error.message }, 'first sync failed'));
+    reply.header('Set-Cookie', cookie(id, SESSION_SECONDS));
+    return { email: address };
+  }
+
+  app.post('/api/session', {
+    config: { open: true },
+    schema: { body: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string', maxLength: 254 }, password: { type: 'string', minLength: 1, maxLength: 1024 }, remember: { type: 'boolean' } } } },
+  }, async (req, reply) => {
+    const address = req.body.email.trim().toLowerCase();
+    const result = await signIn(req, reply, address, req.body.password);
+    // Remember me (desktop app only): ticked keeps the password encrypted on this PC, unticked forgets it.
+    if (remember?.available()) {
+      if (req.body.remember) remember.save(address, req.body.password);
+      else remember.forget();
+    }
+    return result;
+  });
+
+  // Remember me: signs in with the password kept on this PC.
+  app.post('/api/session/resume', { config: { open: true } }, async (req, reply) => {
+    const saved = remember?.available() ? remember.load() : null;
+    if (!saved) throw new HttpError(404, 'No password is remembered on this PC.');
+    try { return await signIn(req, reply, saved.address, saved.password); } catch (error) {
+      if (error.refused) remember.forget(); // the password was changed on the mail server
+      throw error;
+    }
+  });
+
+  app.delete('/api/session', { config: { open: true } }, async (req, reply) => {
+    sessions.remove(sessionId(req));
+    remember?.forget();
+    reply.header('Set-Cookie', cookie('', 0));
+    return { ok: true };
+  });
+
+  app.get('/api/remember', { config: { open: true } }, async () => (remember?.available() ? { available: true, ...remember.status() } : { available: false }));
+
+  app.put('/api/remember', { schema: { body: { type: 'object', required: ['autoRevoke'], properties: { autoRevoke: { type: 'boolean' } } } } }, async (req) => {
+    if (!remember?.available() || !remember.setAutoRevoke(req.body.autoRevoke)) throw new HttpError(404, 'No password is remembered on this PC.');
+    return remember.status();
+  });
+
+  app.delete('/api/remember', async () => {
+    remember?.forget();
+    return { available: Boolean(remember?.available()), ...(remember?.available() ? remember.status() : {}) };
+  });
+
+  app.get('/api/session', async (req) => ({
+    email: req.mailbox.address,
+    name: db.senderName(req.mailbox.account.id),
+    autoDoneDays: config.autoDoneDays,
+    historyDays: config.historyDays,
+    maxAttachmentBytes: config.maxAttachmentBytes,
+    lastSync: req.mailbox.lastSync,
+    online: req.mailbox.online,
+  }));
+
+  // The agent's Fetch button: read the mail server now instead of waiting for the next round.
+  app.post('/api/sync', async (req) => {
+    await req.mailbox.sync();
+    return { lastSync: req.mailbox.lastSync };
+  });
+
+  // ---- conversations ----
+
+  const idParams = { type: 'object', properties: { id: { type: 'integer' } } };
+  const mailQuery = { type: 'object', required: ['folder', 'uid'], properties: { folder: { type: 'string' }, uid: { type: 'integer', minimum: 1 }, images: { type: 'boolean' }, index: { type: 'integer', minimum: 0 } } };
+
+  app.get('/api/conversations', {
+    schema: { querystring: { type: 'object', properties: {
+      category: { enum: [...VIEWS, ALL] }, tag: { type: 'integer' }, group: { type: 'integer' }, limit: { type: 'integer', minimum: 1, maximum: 5000, default: 100 },
+      unread: { type: 'boolean' }, attachments: { type: 'boolean' }, reverse: { type: 'boolean' },
+    } } },
+  }, async (req) => {
+    const { category, tag, group, limit, unread, attachments, reverse } = req.query;
+    const filters = { unread, attachments, reverse };
+    if (!category && tag === undefined && group === undefined) throw new HttpError(400, 'Choose a category, a tag or a group.');
+    // On the very first visit, wait for the newest mail instead of showing an empty list.
+    if (!db.folder(req.mailbox.account.id, config.incomingFolders[0])) await req.mailbox.sync();
+    const found = group !== undefined ? listGrouped(config, db, req.mailbox, group, limit, Date.now(), filters)
+      : tag !== undefined ? listTagged(config, db, req.mailbox, tag, limit, Date.now(), filters)
+        : listConversations(config, db, req.mailbox, category, limit, Date.now(), filters);
+    if (!found) throw new NotFound('This group no longer exists.');
+    return { ...found, loadingOlder: req.mailbox.loadingOlder };
+  });
+
+  app.get('/api/conversations/:id', { schema: { params: idParams } }, async (req) => {
+    const found = showConversation(config, db, req.mailbox, req.params.id);
+    if (!found) throw new NotFound('This conversation is no longer in the mailbox.');
+    return found;
+  });
+
+  app.post('/api/conversations/:id/move', {
+    schema: { params: idParams, body: { type: 'object', required: ['to', 'lastId'], properties: { to: { enum: ['waiting', 'done', 'other', 'snoozed', 'auto'] }, lastId: { type: 'integer' }, until: { type: 'integer' } } } },
+  }, async (req) => {
+    const state = req.body.to === 'auto' ? null : req.body.to; // auto: forget the manual move, sort by the rules
+    const until = state === 'snoozed' ? req.body.until : null;
+    if (state === 'snoozed' && !(until > Date.now())) throw new HttpError(400, 'Choose a time in the future.');
+    if (!db.move(req.mailbox.account.id, req.params.id, state, req.body.lastId, Date.now(), until)) throw new NotFound('This conversation is no longer in the mailbox.');
+    req.mailbox.emit('change');
+    return { status: showConversation(config, db, req.mailbox, req.params.id).status };
+  });
+
+  // Mark conversations read or unread: on the mail server too, so Outlook and phones agree.
+  app.post('/api/conversations/read', {
+    schema: { body: { type: 'object', required: ['ids', 'seen'], properties: { ids: { type: 'array', maxItems: 5000, items: { type: 'integer' } }, seen: { type: 'boolean' } } } },
+  }, async (req) => {
+    const accountId = req.mailbox.account.id;
+    const items = req.body.ids.flatMap((id) => db.conversation(accountId, id)?.messages ?? []).filter((m) => !m.mine && m.uid != null && m.seen !== req.body.seen)
+      .map((m) => ({ folder: m.folder, uid: m.uid }));
+    if (items.length) await req.mailbox.setSeen(items, req.body.seen);
+    return { changed: items.length };
+  });
+
+  app.put('/api/conversations/:id/tags', {
+    schema: { params: idParams, body: { type: 'object', required: ['tags'], properties: { tags: { type: 'array', maxItems: 100, items: { type: 'integer' } } } } },
+  }, async (req) => {
+    const tags = db.setTags(req.mailbox.account.id, req.params.id, req.body.tags);
+    if (!tags) throw new NotFound('This conversation is no longer in the mailbox.');
+    req.mailbox.emit('change');
+    return { tags };
+  });
+
+  // ---- tags ----
+
+  const tagName = { type: 'string', minLength: 1, maxLength: 200 };
+  const tagColor = { enum: TAG_COLORS };
+  const cleanName = (name, kind = 'tag') => {
+    const clean = name.replace(/\s+/g, ' ').trim();
+    if (!clean) throw new HttpError(400, `Give the ${kind} a name.`);
+    if (clean.length > 40) throw new HttpError(400, `${kind === 'tag' ? 'Tag' : 'Group'} names can be up to 40 characters.`);
+    return clean;
+  };
+  const tagWork = (work) => {
+    try { return work(); } catch (error) {
+      if (error instanceof DuplicateTag) throw new HttpError(409, 'You already have a tag with this name.');
+      throw error;
+    }
+  };
+
+  app.get('/api/tags', async (req) => ({ items: db.tags(req.mailbox.account.id), colors: TAG_COLORS }));
+
+  app.post('/api/tags', {
+    schema: { body: { type: 'object', required: ['name', 'color'], properties: { name: tagName, color: tagColor } } },
+  }, async (req) => {
+    const tag = tagWork(() => db.createTag(req.mailbox.account.id, cleanName(req.body.name), req.body.color));
+    req.mailbox.emit('change');
+    return tag;
+  });
+
+  app.patch('/api/tags/:id', {
+    schema: { params: idParams, body: { type: 'object', properties: { name: tagName, color: tagColor } } },
+  }, async (req) => {
+    const { name, color } = req.body;
+    const tag = tagWork(() => db.updateTag(req.mailbox.account.id, req.params.id, { name: name === undefined ? undefined : cleanName(name), color }));
+    if (!tag) throw new NotFound('This tag no longer exists.');
+    req.mailbox.emit('change');
+    return tag;
+  });
+
+  app.delete('/api/tags/:id', { schema: { params: idParams } }, async (req) => {
+    if (!db.deleteTag(req.mailbox.account.id, req.params.id)) throw new NotFound('This tag no longer exists.');
+    req.mailbox.emit('change');
+    return { ok: true };
+  });
+
+  // ---- groups: conversations by client domain or address, matched on every read (src/mail/groups.js) ----
+
+  const groupBody = { type: 'object', properties: { name: tagName, members: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 320 } } } };
+  const cleanMembers = (members) => {
+    const clean = [];
+    for (const text of members) {
+      const member = normalizeMember(text);
+      if (!member) throw new HttpError(400, `“${text.trim()}” is not a domain like @abc.com or an email address like john@abc.com.`);
+      if (isTeamMember(member, config.teamDomains)) throw new HttpError(400, `${member} is your team’s own address, so it would match almost every conversation.`);
+      if (!clean.includes(member)) clean.push(member);
+    }
+    return clean;
+  };
+  const groupWork = (work) => {
+    try { return work(); } catch (error) {
+      if (error instanceof DuplicateGroup) throw new HttpError(409, 'You already have a group with this name.');
+      throw error;
+    }
+  };
+
+  app.get('/api/groups', async (req) => ({ items: db.groups(req.mailbox.account.id) }));
+
+  app.post('/api/groups', { schema: { body: { ...groupBody, required: ['name'] } } }, async (req) => {
+    const group = groupWork(() => db.createGroup(req.mailbox.account.id, cleanName(req.body.name, 'group'), cleanMembers(req.body.members ?? [])));
+    req.mailbox.emit('change');
+    return group;
+  });
+
+  app.patch('/api/groups/:id', { schema: { params: idParams, body: groupBody } }, async (req) => {
+    const { name, members } = req.body;
+    const group = groupWork(() => db.updateGroup(req.mailbox.account.id, req.params.id, {
+      name: name === undefined ? undefined : cleanName(name, 'group'), members: members === undefined ? undefined : cleanMembers(members),
+    }));
+    if (!group) throw new NotFound('This group no longer exists.');
+    req.mailbox.emit('change');
+    return group;
+  });
+
+  app.delete('/api/groups/:id', { schema: { params: idParams } }, async (req) => {
+    if (!db.deleteGroup(req.mailbox.account.id, req.params.id)) throw new NotFound('This group no longer exists.');
+    req.mailbox.emit('change');
+    return { ok: true };
+  });
+
+  // ---- single mails ----
+
+  const addresses = (field) => [].concat(field ?? []).flatMap((f) => f.value).flatMap((v) => v.group ?? [v]).filter((v) => v.address)
+    .map((v) => ({ name: v.name ?? '', address: v.address.toLowerCase() }));
+
+  app.get('/api/mail', { schema: { querystring: mailQuery } }, async (req) => {
+    const { folder, uid } = req.query;
+    const parsed = await req.mailbox.read(folder, uid);
+    req.mailbox.markSeen(folder, uid).catch(() => {});
+    const self = req.mailbox.address;
+    const from = addresses(parsed.from)[0] ?? { name: '', address: '' };
+    const to = addresses(parsed.to);
+    const cc = addresses(parsed.cc);
+    const plain = (list) => list.map((p) => p.address);
+    return {
+      folder, uid, from, to, cc, bcc: addresses(parsed.bcc),
+      subject: parsed.subject ?? '',
+      date: parsed.date?.getTime() ?? null,
+      attachments: listAttachments(parsed).map((a) => ({ ...a, preview: !!previewType(parsed.attachments[a.index]) })),
+      hasBlockedImages: frameDocument(parsed).blocked,
+      reply: replyRecipients({ mine: folder === req.mailbox.sentPath || from.address === self, from: from.address, replyTo: plain(addresses(parsed.replyTo)), to: plain(to), cc: plain(cc) }, self),
+    };
+  });
+
+  app.get('/api/mail/body', { schema: { querystring: mailQuery } }, async (req, reply) => {
+    const { folder, uid, images = false } = req.query;
+    const parsed = await req.mailbox.read(folder, uid);
+    reply.header('Content-Security-Policy', framePolicy(images)).type('text/html; charset=utf-8');
+    return frameDocument(parsed, { allowImages: images }).html;
+  });
+
+  const attachmentQuery = { querystring: { ...mailQuery, required: ['folder', 'uid', 'index'], properties: { ...mailQuery.properties, view: { type: 'boolean' } } } };
+  const fileName = (name) => encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+  app.get('/api/mail/attachment', { schema: attachmentQuery }, async (req, reply) => {
+    const { folder, uid, index, view = false } = req.query;
+    const file = (await req.mailbox.read(folder, uid)).attachments[index];
+    if (!file) throw new NotFound('Attachment not found.');
+    const name = fileName(file.filename || `attachment-${index + 1}`);
+    reply.header('Content-Security-Policy', "default-src 'none'; sandbox");
+    // A preview only for pictures and plain text. Everything else is a download: opening a client's HTML or SVG
+    // file on our address could run its scripts.
+    const preview = view && previewType(file);
+    if (preview) return reply.headers({ 'Content-Disposition': `inline; filename*=UTF-8''${name}` }).type(preview).send(file.content);
+    reply.header('Content-Disposition', `attachment; filename*=UTF-8''${name}`).type('application/octet-stream');
+    return file.content;
+  });
+
+  app.get('/api/mail/attachments', { schema: { querystring: mailQuery } }, async (req, reply) => {
+    const parsed = await req.mailbox.read(req.query.folder, req.query.uid);
+    const files = listAttachments(parsed).map((a) => ({ name: a.name, content: parsed.attachments[a.index].content }));
+    if (!files.length) throw new NotFound('This mail has no attachments.');
+    const base = (parsed.subject ?? '').replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'attachments';
+    reply.headers({ 'Content-Disposition': `attachment; filename*=UTF-8''${fileName(`${base} - attachments.zip`)}`, 'Content-Security-Policy': "default-src 'none'; sandbox" }).type('application/zip');
+    return zip(files);
+  });
+
+  // The quoted original, so the agent can see and change it in the message before sending.
+  app.get('/api/mail/quote', {
+    schema: { querystring: { ...mailQuery, properties: { ...mailQuery.properties, mode: { enum: ['reply', 'forward'] } } } },
+  }, async (req) => {
+    const { html } = quoteOriginal(await req.mailbox.read(req.query.folder, req.query.uid), req.query.mode ?? 'reply');
+    return { html: cleanSignature(html) };
+  });
+
+  const searchQuery = { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', minLength: 2, maxLength: 200 } } } };
+  // Instant: the headers already in the app, with tags and categories.
+  app.get('/api/search/local', { schema: searchQuery }, async (req) => searchConversations(config, db, req.mailbox, req.query.q, 200));
+  // Slower: the mail text, on the mail server.
+  app.get('/api/search', { schema: searchQuery }, async (req) => {
+    const q = parseQuery(req.query.q);
+    return { items: localOnly(q) ? [] : await req.mailbox.search(q), terms: q.terms };
+  });
+
+  // ---- folders as they are on the mail server ----
+
+  app.get('/api/folders', async (req) => ({ items: await req.mailbox.listFolders({ fresh: true }) }));
+  app.get('/api/folder', {
+    schema: { querystring: { type: 'object', required: ['path'], properties: { path: { type: 'string', minLength: 1, maxLength: 500 }, page: { type: 'integer', minimum: 0, default: 0 } } } },
+  }, async (req) => req.mailbox.browse(req.query.path, req.query.page));
+
+  // Delete (to Trash), report spam (to Junk), back to the inbox, or delete for good. By mail or by whole conversation.
+  app.post('/api/mail/move', {
+    schema: { body: { type: 'object', required: ['to'], properties: {
+      to: { type: 'string', minLength: 1, maxLength: 500 },
+      ids: { type: 'array', maxItems: 5000, items: { type: 'integer' } },
+      items: { type: 'array', maxItems: 5000, items: { type: 'object', required: ['folder', 'uid'], properties: { folder: { type: 'string' }, uid: { type: 'integer', minimum: 1 } } } },
+    } } },
+  }, async (req) => {
+    const { to } = req.body;
+    // Spam: the client's mail only; the agent's own replies are not spam.
+    const fromConversations = (req.body.ids ?? []).flatMap((id) => db.conversation(req.mailbox.account.id, id)?.messages ?? [])
+      .filter((m) => m.uid != null && (to !== 'junk' || !m.mine)).map((m) => ({ folder: m.folder, uid: m.uid }));
+    const items = [...fromConversations, ...(req.body.items ?? [])];
+    if (!items.length) throw new NotFound('These mails are no longer in the mailbox.');
+    return req.mailbox.moveMail(items, to);
+  });
+
+  // ---- saved replies, drafts, people to suggest ----
+
+  const replyBody = { type: 'object', required: ['name', 'body'], properties: { name: { type: 'string', minLength: 1, maxLength: 200 }, body: { type: 'string', minLength: 1, maxLength: 5000 } } };
+  const replyName = (name) => {
+    const clean = name.replace(/\s+/g, ' ').trim();
+    if (!clean) throw new HttpError(400, 'Give the reply a name.');
+    return clean.slice(0, 80);
+  };
+  app.get('/api/replies', async (req) => ({ items: db.replies(req.mailbox.account.id) }));
+  app.post('/api/replies', { schema: { body: replyBody } }, async (req) => db.addReply(req.mailbox.account.id, replyName(req.body.name), req.body.body));
+  app.put('/api/replies/:id', { schema: { params: idParams, body: replyBody } }, async (req) => {
+    const saved = db.updateReply(req.mailbox.account.id, req.params.id, replyName(req.body.name), req.body.body);
+    if (!saved) throw new NotFound('This saved reply no longer exists.');
+    return saved;
+  });
+  app.delete('/api/replies/:id', { schema: { params: idParams } }, async (req) => {
+    if (!db.deleteReply(req.mailbox.account.id, req.params.id)) throw new NotFound('This saved reply no longer exists.');
+    return { ok: true };
+  });
+
+  const draftKey = { type: 'object', required: ['key'], properties: { key: { type: 'string', minLength: 1, maxLength: 500 } } };
+  const field = (value, max) => String(value ?? '').slice(0, max);
+  app.get('/api/draft', { schema: { querystring: draftKey } }, async (req) => ({ data: db.draft(req.mailbox.account.id, req.query.key) }));
+  app.put('/api/draft', {
+    bodyLimit: 8 * 1024 * 1024,
+    schema: { body: { type: 'object', required: ['key', 'data'], properties: { key: draftKey.properties.key, data: { type: 'object' } } } },
+  }, async (req) => {
+    const { data } = req.body;
+    // The page's own text, cleaned like a signature when saved and cleaned again when sent.
+    const clean = { to: field(data.to, 2000), cc: field(data.cc, 2000), bcc: field(data.bcc, 2000), subject: field(data.subject, 1000), quote: ['kept', 'edited', 'none'].includes(data.quote) ? data.quote : 'kept', html: cleanSignature(field(data.html, 6 * 1024 * 1024)) };
+    db.saveDraft(req.mailbox.account.id, req.body.key, clean, Date.now());
+    return { ok: true };
+  });
+  app.delete('/api/draft', { schema: { querystring: draftKey } }, async (req) => ({ ok: db.deleteDraft(req.mailbox.account.id, req.query.key) }));
+
+  app.get('/api/contacts', {
+    schema: { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', minLength: 1, maxLength: 100 } } } },
+  }, async (req) => ({ items: db.contacts(req.mailbox.account.id, req.query.q.trim(), req.mailbox.address) }));
+
+  // ---- backup: tags, hand moves, saved replies and the signature, to take to another PC ----
+
+  app.get('/api/backup', async (req, reply) => {
+    const day = new Date().toISOString().slice(0, 10);
+    reply.header('Content-Disposition', `attachment; filename="eunite-inbox-backup-${day}.json"`).type('application/json; charset=utf-8');
+    return JSON.stringify({ app: 'eUnite Inbox', version: 1, account: req.mailbox.address, exportedAt: Date.now(), ...db.backup(req.mailbox.account.id) }, null, 1);
+  });
+
+  app.post('/api/backup', { bodyLimit: 40 * 1024 * 1024, schema: { body: { type: 'object', required: ['version'], properties: { version: { const: 1 } } } } }, async (req) => {
+    if (req.mailbox.loadingOlder) throw new HttpError(409, 'Older mail is still loading. Restore when “Loading older mail” is gone, so every conversation can be found.');
+    const body = req.body;
+    const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
+    const list = (value, max) => (Array.isArray(value) ? value.slice(0, max) : []);
+    const STATES = ['waiting', 'responded', 'done', 'other', 'snoozed'];
+    const data = {
+      tags: list(body.tags, 500).map((t) => ({ name: text(t?.name, 200).replace(/\s+/g, ' ').trim().slice(0, 40), color: TAG_COLORS.includes(t?.color) ? t.color : 'gray' })).filter((t) => t.name),
+      groups: list(body.groups, 500).map((g) => ({
+        name: text(g?.name, 200).replace(/\s+/g, ' ').trim().slice(0, 40),
+        members: list(g?.members, 200).map(normalizeMember).filter((m) => m && !isTeamMember(m, config.teamDomains)),
+      })).filter((g) => g.name),
+      replies: list(body.replies, 1000).map((r) => ({ name: text(r?.name, 200).replace(/\s+/g, ' ').trim().slice(0, 80), body: text(r?.body, 5000) })).filter((r) => r.name && r.body.trim()),
+      signature: '',
+      conversations: list(body.conversations, 200_000).map((c) => {
+        const ids = (value) => list(value, 1000).filter((id) => typeof id === 'string' && id.length <= 1000);
+        const m = c?.manual;
+        const manual = m && STATES.includes(m.state) && Number.isFinite(m.at) && (m.state !== 'snoozed' || Number.isFinite(m.until))
+          ? { state: m.state, at: m.at, until: m.state === 'snoozed' ? m.until : null, through: ids(m.through) } : null;
+        return { messages: ids(c?.messages), tags: list(c?.tags, 100).filter((n) => typeof n === 'string').map((n) => n.slice(0, 40)), manual };
+      }).filter((c) => c.messages.length),
+    };
+    const signature = cleanSignature(text(body.signature, MAX_SIGNATURE_BYTES));
+    if (!isEmptySignature(signature) && Buffer.byteLength(signature) <= MAX_SIGNATURE_BYTES) data.signature = signature;
+    const result = db.restore(req.mailbox.account.id, data);
+    req.mailbox.emit('change');
+    return result;
+  });
+
+  // ---- signature ----
+
+  app.get('/api/signature', async (req) => ({ html: db.signature(req.mailbox.account.id) }));
+
+  app.put('/api/signature', {
+    bodyLimit: MAX_SIGNATURE_BYTES * 1.5,
+    schema: { body: { type: 'object', required: ['html'], properties: { html: { type: 'string' } } } },
+  }, async (req) => {
+    const html = cleanSignature(req.body.html);
+    if (Buffer.byteLength(html) > MAX_SIGNATURE_BYTES) throw new HttpError(413, 'The signature is too big. Use a smaller image.');
+    db.setSignature(req.mailbox.account.id, isEmptySignature(html) ? '' : html);
+    return { html: db.signature(req.mailbox.account.id) };
+  });
+
+  // ---- sending ----
+
+  app.post('/api/send', { bodyLimit: config.maxAttachmentBytes + 12 * 1024 * 1024 }, async (req) => {
+    const fields = {};
+    const files = [];
+    let size = 0;
+    for await (const part of req.parts()) {
+      if (part.type !== 'file') { fields[part.fieldname] = String(part.value); continue; }
+      const content = await part.toBuffer();
+      size += content.length;
+      if (size > config.maxAttachmentBytes) throw new HttpError(413, `Attachments can be up to ${config.maxAttachmentBytes / 1024 / 1024} MB in total.`);
+      files.push({ name: part.filename, type: part.mimetype, content });
+    }
+    const mode = ['reply', 'forward'].includes(fields.mode) ? fields.mode : 'new';
+    const { mailbox } = req;
+    const accountId = mailbox.account.id;
+    const original = mode === 'new' ? null : await mailbox.read(fields.folder, Number(fields.uid));
+    // The stored signature, never one sent by the page: it was cleaned when it was saved.
+    const signature = fields.signature === 'true' ? db.signature(accountId) : '';
+    const built = await buildMail({ address: mailbox.address, senderName: db.senderName(accountId) }, { ...fields, html: fields.html ? cleanSignature(fields.html) : '', mode, files, signature }, original);
+    const rejected = await transmit(config, mailbox.credentials, built);
+
+    // From here on the mail is out. Problems become warnings, never an error that invites sending twice.
+    const warnings = [];
+    if (rejected.length) warnings.push(`The mail server refused these recipients: ${rejected.join(', ')}.`);
+    let saved = true;
+    try {
+      if (config.saveSent) await mailbox.saveSent(built.copy);
+      await mailbox.sync();
+      for (let i = 0; !config.saveSent && i < 5 && !db.findMessage(accountId, built.messageId); i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        await mailbox.sync();
+      }
+    } catch (error) {
+      req.log.error({ reason: error.message }, 'saving to Sent failed');
+      saved = false;
+      warnings.push('Sent, but no copy was saved in the Sent folder.');
+    }
+
+    const sent = db.findMessage(accountId, built.messageId);
+    const source = original?.messageId ? db.findMessage(accountId, original.messageId) : null;
+    const conversationId = sent?.conversationId ?? source?.conversationId ?? null;
+    const markDone = fields.markDone === 'true';
+    if (conversationId && (markDone || (!saved && mode === 'reply'))) {
+      const through = sent?.id ?? Math.max(Number(fields.lastId) || 0, source?.id ?? 0);
+      db.move(accountId, conversationId, markDone ? 'done' : 'responded', through, Date.now());
+      mailbox.emit('change');
+    }
+    return { conversationId, warnings };
+  });
+
+  // ---- live updates ----
+
+  app.get('/api/events', (req, reply) => {
+    reply.hijack();
+    const out = reply.raw;
+    out.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+    out.write('retry: 3000\n\n');
+    let pending = null;
+    // While older mail loads, a round ends every second or so: tell the page at most every 2 s, not after each one.
+    const change = () => { pending ??= setTimeout(() => { pending = null; out.write('event: change\ndata: 1\n\n'); }, req.mailbox.loadingOlder ? 2000 : 100); };
+    const closed = () => { out.write('event: signed-out\ndata: 1\n\n'); out.end(); };
+    const synced = (at) => out.write(`event: synced\ndata: ${at}\n\n`);
+    const connection = (online) => out.write(`event: connection\ndata: ${online ? 'online' : 'offline'}\n\n`);
+    const heartbeat = setInterval(() => out.write(': \n\n'), 25_000);
+    req.mailbox.on('change', change);
+    req.mailbox.on('closed', closed);
+    req.mailbox.on('synced', synced);
+    req.mailbox.on('connection', connection);
+    const { mailbox } = req;
+    req.raw.on('close', () => { clearInterval(heartbeat); clearTimeout(pending); mailbox.off('change', change); mailbox.off('closed', closed); mailbox.off('synced', synced); mailbox.off('connection', connection); });
+  });
+
+  app.get('/api/health', { config: { open: true } }, async () => ({ ok: true }));
+
+  app.addHook('preClose', async () => { for (const m of mailboxes.values()) m.close(); mailboxes.clear(); });
+  app.addHook('onClose', async () => { clearInterval(sweeper); db.close(); });
+  return app;
+}
+
+const PREVIEW = { 'image/png': 'image/png', 'image/jpeg': 'image/jpeg', 'image/gif': 'image/gif', 'image/webp': 'image/webp', 'text/plain': 'text/plain; charset=utf-8', 'text/csv': 'text/plain; charset=utf-8' };
+const PREVIEW_EXT = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', txt: 'text/plain', csv: 'text/csv', log: 'text/plain' };
+/** The type a preview may be served as: the declared type and the file name must agree, so an HTML file called x.png stays a download. */
+function previewType(file) {
+  const ext = PREVIEW_EXT[(file.filename ?? '').toLowerCase().split('.').pop()];
+  const declared = (file.contentType ?? '').toLowerCase();
+  const same = ext && (declared === ext || declared === 'application/octet-stream' || (ext === 'text/csv' && declared === 'text/plain'));
+  return same ? PREVIEW[ext] : null;
+}
+
+/** Creates and starts the app. With PORT=0 it takes a free port and points config.origin at it. */
+export async function startServer(config, options) {
+  const app = await createServer(config, options);
+  await app.listen({ host: config.host, port: config.port });
+  if (config.port === 0) config.origin = `http://${config.host}:${app.server.address().port}`;
+  return { app, url: config.origin };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  let config;
+  try { config = loadConfig(); } catch (error) { console.error(error.message); process.exit(1); }
+  const { app } = await startServer(config);
+  for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => app.close().then(() => process.exit(0)));
+}

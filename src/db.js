@@ -1,0 +1,560 @@
+// All storage. Holds headers and manual moves only; mail bodies are never written here.
+// Every query is scoped by account id.
+import { DatabaseSync } from 'node:sqlite';
+import { chmodSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { baseSubject, isReplySubject, matchBySubject } from './mail/threads.js';
+
+const SCHEMA = `
+-- since: mail older than this was in the mailbox long before the agent started using the app.
+CREATE TABLE IF NOT EXISTS accounts (
+  id INTEGER PRIMARY KEY, address TEXT NOT NULL UNIQUE, since INTEGER NOT NULL
+);
+-- older_than: uids below it are still to be loaded, newest first; 0 when the whole folder is in.
+CREATE TABLE IF NOT EXISTS folders (
+  account_id INTEGER NOT NULL REFERENCES accounts(id), path TEXT NOT NULL,
+  uidvalidity TEXT NOT NULL, last_uid INTEGER NOT NULL, older_than INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, path)
+);
+CREATE TABLE IF NOT EXISTS conversations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id),
+  manual_state TEXT, manual_through INTEGER, manual_at INTEGER, manual_until INTEGER -- until: when a snooze ends
+);
+-- AUTOINCREMENT matters: manual_through compares ids, so an id must never be reused.
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id),
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+  folder TEXT NOT NULL, uid INTEGER, message_id TEXT NOT NULL, mine INTEGER NOT NULL,
+  from_name TEXT NOT NULL, from_address TEXT NOT NULL, reply_to TEXT NOT NULL, recipients TEXT NOT NULL,
+  subject TEXT NOT NULL, subject_key TEXT NOT NULL, received_at INTEGER NOT NULL,
+  auto INTEGER NOT NULL, seen INTEGER NOT NULL, has_attachments INTEGER NOT NULL,
+  backfilled INTEGER NOT NULL DEFAULT 0, -- older mail loaded after newer: it never ends a manual move
+  UNIQUE (account_id, folder, uid)
+);
+CREATE INDEX IF NOT EXISTS messages_conversation ON messages (account_id, conversation_id);
+CREATE INDEX IF NOT EXISTS messages_subject ON messages (account_id, subject_key, received_at);
+CREATE INDEX IF NOT EXISTS messages_message_id ON messages (account_id, message_id);
+CREATE TABLE IF NOT EXISTS links (
+  account_id INTEGER NOT NULL, ref TEXT NOT NULL,
+  message_row INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  PRIMARY KEY (account_id, ref, message_row)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS links_message ON links (message_row);
+-- Tags the agent made. Like manual moves, they live only in this app.
+CREATE TABLE IF NOT EXISTS tags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id),
+  name TEXT NOT NULL, color TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS tags_name ON tags (account_id, name COLLATE NOCASE);
+CREATE TABLE IF NOT EXISTS conversation_tags (
+  account_id INTEGER NOT NULL,
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  PRIMARY KEY (conversation_id, tag_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS conversation_tags_tag ON conversation_tags (tag_id);
+-- Groups the agent made: a name and its members, each a domain ('@abc.com') or one address. Matched on every read
+-- (src/mail/groups.js), never stored per conversation.
+CREATE TABLE IF NOT EXISTS groups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id), name TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS groups_name ON groups (account_id, name COLLATE NOCASE);
+CREATE TABLE IF NOT EXISTS group_members (
+  account_id INTEGER NOT NULL,
+  group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  member TEXT NOT NULL,
+  PRIMARY KEY (group_id, member)
+) WITHOUT ROWID;
+-- The agent's signature, cleaned HTML with pasted images as data: URLs. Not mail: nothing from the server.
+CREATE TABLE IF NOT EXISTS signatures (
+  account_id INTEGER PRIMARY KEY REFERENCES accounts(id), html TEXT NOT NULL
+);
+-- The agent's own texts: saved replies and unsent drafts. Not mail from the server.
+CREATE TABLE IF NOT EXISTS replies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id),
+  name TEXT NOT NULL, body TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS drafts (
+  account_id INTEGER NOT NULL REFERENCES accounts(id), key TEXT NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, key)
+) WITHOUT ROWID;
+`;
+
+export const TAG_COLORS = ['gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'];
+
+export class DuplicateTag extends Error {}
+export class DuplicateGroup extends Error {}
+const duplicateGroup = (error) => (/UNIQUE constraint failed: groups/.test(error.message) ? new DuplicateGroup('A group with this name already exists.') : error);
+const duplicate = (error) => (/UNIQUE constraint failed: tags/.test(error.message) ? new DuplicateTag('A tag with this name already exists.') : error);
+
+const toMessage = (r) => ({
+  id: r.id,
+  conversationId: r.conversation_id,
+  folder: r.folder,
+  uid: r.uid,
+  messageId: r.message_id,
+  mine: !!r.mine,
+  fromName: r.from_name,
+  from: r.from_address,
+  replyTo: JSON.parse(r.reply_to),
+  recipients: JSON.parse(r.recipients),
+  get to() { return this.recipients.map((p) => p.address); },
+  subject: r.subject,
+  receivedAt: r.received_at,
+  auto: r.auto,
+  seen: !!r.seen,
+  hasAttachments: !!r.has_attachments,
+  backfilled: !!r.backfilled,
+});
+
+/** Brings a database made by an older version up to date. */
+function upgrade(db) {
+  const has = (table, column) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+  if (!has('conversations', 'manual_until')) db.exec('ALTER TABLE conversations ADD COLUMN manual_until INTEGER');
+  // groups_seeded: the team's default groups were given once; one the agent deleted does not come back.
+  if (!has('accounts', 'groups_seeded')) db.exec('ALTER TABLE accounts ADD COLUMN groups_seeded INTEGER NOT NULL DEFAULT 0');
+  if (!has('messages', 'backfilled')) db.exec('ALTER TABLE messages ADD COLUMN backfilled INTEGER NOT NULL DEFAULT 0');
+  if (!has('folders', 'older_than')) {
+    // Versions before 0.3 loaded only the last 30 days. Go through each folder again for the older mail.
+    db.exec('ALTER TABLE folders ADD COLUMN older_than INTEGER NOT NULL DEFAULT 0; UPDATE folders SET older_than = last_uid + 1');
+  }
+}
+
+const toManual = (r) => (r?.manual_state ? { state: r.manual_state, through: r.manual_through, at: r.manual_at, ...(r.manual_until ? { until: r.manual_until } : {}) } : null);
+
+export function openDatabase(dataDir) {
+  const memory = dataDir === ':memory:';
+  if (!memory) mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  const file = memory ? ':memory:' : path.join(dataDir, 'inbox.db');
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  db.exec(SCHEMA);
+  upgrade(db);
+  if (!memory) chmodSync(file, 0o600);
+
+  const cache = new Map();
+  const q = (sql) => cache.get(sql) ?? cache.set(sql, db.prepare(sql)).get(sql);
+
+  // Conversations changed since the view last asked (takeTouched), so it re-sorts only those. 'all' after a rebuild.
+  const touched = new Map();
+  const touch = (accountId, ...ids) => {
+    const set = touched.get(accountId);
+    if (set === 'all') return;
+    if (!set) touched.set(accountId, new Set(ids.filter((id) => id != null)));
+    else for (const id of ids) if (id != null) set.add(id);
+  };
+  const touchAll = (accountId) => touched.set(accountId, 'all');
+  const conversationOf = (accountId, messageRow) => q('SELECT conversation_id AS id FROM messages WHERE id = ? AND account_id = ?').get(messageRow, accountId)?.id;
+  const marks = (items) => items.map(() => '?').join(',');
+
+  /** The account's groups by name, each with its members in alphabetical order (domains first). */
+  function groupsOf(accountId) {
+    const groups = q('SELECT id, name FROM groups WHERE account_id = ? ORDER BY name COLLATE NOCASE, id').all(accountId).map((g) => ({ id: g.id, name: g.name, members: [] }));
+    const byId = new Map(groups.map((g) => [g.id, g]));
+    for (const r of q('SELECT group_id, member FROM group_members WHERE account_id = ? ORDER BY member').all(accountId)) byId.get(r.group_id)?.members.push(r.member);
+    return groups;
+  }
+  const setMembers = (accountId, groupId, members) => {
+    q('DELETE FROM group_members WHERE group_id = ? AND account_id = ?').run(groupId, accountId);
+    for (const m of new Set(members)) q('INSERT INTO group_members (account_id, group_id, member) VALUES (?, ?, ?)').run(accountId, groupId, m);
+  };
+
+  function transaction(work) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = work();
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  function findConversation(accountId, self, m) {
+    const refs = [m.messageId, ...m.links].slice(0, 200);
+    const linked = db.prepare(
+      `SELECT DISTINCT m.conversation_id AS id FROM links l JOIN messages m ON m.id = l.message_row
+       WHERE l.account_id = ? AND l.ref IN (${marks(refs)}) ORDER BY id`).all(accountId, ...refs).map((r) => r.id);
+    if (linked.length) return linked;
+    const candidates = q(`SELECT * FROM messages WHERE account_id = ? AND subject_key = ? ORDER BY received_at DESC LIMIT 50`)
+      .all(accountId, baseSubject(m.subject)).map(toMessage)
+      .map((c) => ({ conversationId: c.conversationId, subjectKey: baseSubject(c.subject), reply: isReplySubject(c.subject), addresses: [c.from, ...c.to], receivedAt: c.receivedAt }));
+    const match = matchBySubject({ ...m, to: m.recipients.map((p) => p.address) }, candidates, self);
+    return match ? [match] : [];
+  }
+
+  /** A late mail can prove that two conversations are one. A manual move survives only if both agree. */
+  function merge(accountId, [keep, ...rest]) {
+    touch(accountId, keep, ...rest);
+    const manual = (id) => toManual(q('SELECT * FROM conversations WHERE id = ? AND account_id = ?').get(id, accountId));
+    for (const id of rest) {
+      if (manual(id)?.state !== manual(keep)?.state) {
+        q('UPDATE conversations SET manual_state = NULL WHERE id = ? AND account_id = ?').run(keep, accountId);
+      }
+      q('UPDATE messages SET conversation_id = ? WHERE conversation_id = ? AND account_id = ?').run(keep, id, accountId);
+      // Tags add up: the merged conversation keeps every tag either part had.
+      q(`INSERT OR IGNORE INTO conversation_tags (account_id, conversation_id, tag_id)
+         SELECT account_id, ?, tag_id FROM conversation_tags WHERE conversation_id = ? AND account_id = ?`).run(keep, id, accountId);
+      q('DELETE FROM conversations WHERE id = ? AND account_id = ?').run(id, accountId);
+    }
+    return keep;
+  }
+
+  function addMessage(accountId, self, m) {
+    // Already here: after an upgrade a folder is read again from the top.
+    if (q('SELECT 1 FROM messages WHERE account_id = ? AND folder = ? AND uid = ?').get(accountId, m.folder, m.uid)) return;
+    // After a folder rebuild the same mail returns with a new uid: keep its row, so manual moves survive.
+    const known = q('SELECT id, conversation_id FROM messages WHERE account_id = ? AND folder = ? AND message_id = ? AND uid IS NULL').get(accountId, m.folder, m.messageId);
+    if (known) {
+      touch(accountId, known.conversation_id);
+      q('UPDATE messages SET uid = ?, seen = ? WHERE id = ?').run(m.uid, +m.seen, known.id);
+      return;
+    }
+    const found = findConversation(accountId, self, m);
+    const conversationId = found.length
+      ? merge(accountId, found)
+      : Number(q('INSERT INTO conversations (account_id) VALUES (?)').run(accountId).lastInsertRowid);
+    touch(accountId, conversationId);
+    const row = q(`INSERT OR IGNORE INTO messages
+      (account_id, conversation_id, folder, uid, message_id, mine, from_name, from_address, reply_to, recipients,
+       subject, subject_key, received_at, auto, seen, has_attachments, backfilled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(accountId, conversationId, m.folder, m.uid, m.messageId, +m.mine, m.fromName, m.from, JSON.stringify(m.replyTo),
+        JSON.stringify(m.recipients), m.subject, baseSubject(m.subject), m.receivedAt, m.auto, +m.seen, +m.hasAttachments, +!!m.backfilled);
+    if (!row.changes) return;
+    for (const ref of new Set([m.messageId, ...m.links])) {
+      q('INSERT OR IGNORE INTO links (account_id, ref, message_row) VALUES (?,?,?)').run(accountId, ref, row.lastInsertRowid);
+    }
+  }
+
+  return {
+    close: () => db.close(),
+
+    account(address, since) {
+      q('INSERT OR IGNORE INTO accounts (address, since) VALUES (?, ?)').run(address, since);
+      return { ...q('SELECT * FROM accounts WHERE address = ?').get(address) };
+    },
+
+    folder: (accountId, folder) => q('SELECT uidvalidity, last_uid AS lastUid, older_than AS olderThan FROM folders WHERE account_id = ? AND path = ?').get(accountId, folder),
+
+    /** Whether older mail is still being loaded into any folder. */
+    loadingOlder: (accountId) => !!q('SELECT 1 FROM folders WHERE account_id = ? AND older_than > 0').get(accountId),
+
+    knownUids: (accountId, folder) =>
+      q('SELECT id, uid, seen FROM messages WHERE account_id = ? AND folder = ? AND uid IS NOT NULL ORDER BY uid').all(accountId, folder),
+
+    /** Applies one sync round atomically. Returns whether anything visible changed. */
+    applySync(accountId, self, { folders, added, removed, seen }) {
+      return transaction(() => {
+        const emptied = new Set();
+        if (folders.some((f) => f.reset)) touchAll(accountId);
+        for (const f of folders) if (f.reset) q('UPDATE messages SET uid = NULL WHERE account_id = ? AND folder = ?').run(accountId, f.path);
+        for (const m of [...added].sort((a, b) => a.receivedAt - b.receivedAt)) addMessage(accountId, self, m);
+        for (const id of removed) {
+          const conversation = conversationOf(accountId, id);
+          if (conversation === undefined) continue;
+          touch(accountId, conversation);
+          emptied.add(conversation);
+          q('DELETE FROM messages WHERE id = ? AND account_id = ?').run(id, accountId);
+        }
+        for (const s of seen) {
+          touch(accountId, conversationOf(accountId, s.id));
+          q('UPDATE messages SET seen = ? WHERE id = ? AND account_id = ?').run(+s.seen, s.id, accountId);
+        }
+        for (const f of folders) {
+          if (f.reset) {
+            for (const r of q('SELECT DISTINCT conversation_id AS id FROM messages WHERE account_id = ? AND folder = ? AND uid IS NULL').all(accountId, f.path)) emptied.add(r.id);
+            q('DELETE FROM messages WHERE account_id = ? AND folder = ? AND uid IS NULL').run(accountId, f.path);
+          }
+          q(`INSERT INTO folders (account_id, path, uidvalidity, last_uid, older_than) VALUES (?,?,?,?,?)
+             ON CONFLICT (account_id, path) DO UPDATE SET uidvalidity = excluded.uidvalidity, last_uid = excluded.last_uid, older_than = excluded.older_than`)
+            .run(accountId, f.path, f.uidvalidity, f.lastUid, f.olderThan ?? 0);
+        }
+        // Only conversations that lost mail can be empty; the account id lets the check use the index.
+        for (const id of emptied) {
+          q('DELETE FROM conversations WHERE id = ? AND account_id = ? AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.account_id = ? AND m.conversation_id = ?)').run(id, accountId, accountId, id);
+        }
+        return added.length + removed.length + seen.length > 0 || folders.some((f) => f.reset);
+      });
+    },
+
+    /** @returns {Array<{id:number, manual:object|null, tags:number[], messages:object[]}>} */
+    conversations(accountId) {
+      const byId = new Map(q('SELECT * FROM conversations WHERE account_id = ?').all(accountId)
+        .map((c) => [c.id, { id: c.id, manual: toManual(c), tags: [], messages: [] }]));
+      for (const row of q('SELECT * FROM messages WHERE account_id = ? ORDER BY received_at, id').all(accountId)) {
+        byId.get(row.conversation_id)?.messages.push(toMessage(row));
+      }
+      for (const row of q('SELECT conversation_id, tag_id FROM conversation_tags WHERE account_id = ? ORDER BY tag_id').all(accountId)) {
+        byId.get(row.conversation_id)?.tags.push(row.tag_id);
+      }
+      return [...byId.values()].filter((c) => c.messages.length);
+    },
+
+    conversation(accountId, id) {
+      const row = q('SELECT * FROM conversations WHERE account_id = ? AND id = ?').get(accountId, id);
+      if (!row) return null;
+      const messages = q('SELECT * FROM messages WHERE account_id = ? AND conversation_id = ? ORDER BY received_at, id').all(accountId, id).map(toMessage);
+      const tags = q('SELECT tag_id FROM conversation_tags WHERE account_id = ? AND conversation_id = ? ORDER BY tag_id').all(accountId, id).map((r) => r.tag_id);
+      return { id, manual: toManual(row), tags, messages };
+    },
+
+    /** Which conversations changed since the last call: a Set of ids, or 'all'. The first call is always 'all'. */
+    takeTouched(accountId) {
+      const set = touched.has(accountId) ? touched.get(accountId) : 'all';
+      touched.set(accountId, new Set());
+      return set;
+    },
+
+    /** Conversations with a mail whose subject, sender or recipients contain `text` (lower case). */
+    conversationsMatching(accountId, text) {
+      return new Set(q(`SELECT DISTINCT conversation_id AS id FROM messages WHERE account_id = ? AND (instr(lower(subject), ?) > 0
+        OR instr(lower(from_address), ?) > 0 OR instr(lower(from_name), ?) > 0 OR instr(lower(recipients), ?) > 0)`).all(accountId, text, text, text, text).map((r) => r.id));
+    },
+
+    // ---- backup: what only this app knows, matched to mail by Message-ID so it fits another PC's database ----
+
+    backup(accountId) {
+      const tagNames = new Map(q('SELECT id, name FROM tags WHERE account_id = ?').all(accountId).map((t) => [t.id, t.name]));
+      const conversations = [];
+      for (const c of q(`SELECT * FROM conversations WHERE account_id = ? AND (manual_state IS NOT NULL
+        OR EXISTS (SELECT 1 FROM conversation_tags t WHERE t.conversation_id = conversations.id AND t.account_id = conversations.account_id))`).all(accountId)) {
+        const messages = q('SELECT id, message_id FROM messages WHERE account_id = ? AND conversation_id = ? ORDER BY id').all(accountId, c.id);
+        if (!messages.length) continue;
+        const manual = toManual(c);
+        conversations.push({
+          messages: [...new Set(messages.map((m) => m.message_id))],
+          tags: q('SELECT tag_id FROM conversation_tags WHERE account_id = ? AND conversation_id = ?').all(accountId, c.id).map((r) => tagNames.get(r.tag_id)).filter(Boolean),
+          // `through` as the mails that existed at the click, since row ids differ on another PC.
+          manual: manual && { state: manual.state, at: manual.at, until: manual.until ?? null, through: [...new Set(messages.filter((m) => m.id <= manual.through).map((m) => m.message_id))] },
+        });
+      }
+      return {
+        tags: q('SELECT name, color FROM tags WHERE account_id = ? ORDER BY name').all(accountId).map((r) => ({ ...r })),
+        groups: groupsOf(accountId).map(({ name, members }) => ({ name, members })),
+        replies: q('SELECT name, body FROM replies WHERE account_id = ? ORDER BY name').all(accountId).map((r) => ({ ...r })),
+        signature: q('SELECT html FROM signatures WHERE account_id = ?').get(accountId)?.html ?? '',
+        conversations,
+      };
+    },
+
+    /**
+     * Adds a backup to what is here; nothing here is removed. Values are already checked by the caller.
+     * A hand move replaces this PC's only if it is newer. Returns what was added.
+     */
+    restore(accountId, data) {
+      return transaction(() => {
+        const result = { tags: 0, groups: 0, replies: 0, signature: false, conversations: 0, unmatched: 0 };
+        const tagIds = new Map(q('SELECT id, name FROM tags WHERE account_id = ?').all(accountId).map((t) => [t.name.toLowerCase(), t.id]));
+        for (const t of data.tags) {
+          if (tagIds.has(t.name.toLowerCase())) continue;
+          tagIds.set(t.name.toLowerCase(), Number(q('INSERT INTO tags (account_id, name, color) VALUES (?, ?, ?)').run(accountId, t.name, t.color).lastInsertRowid));
+          result.tags += 1;
+        }
+        // Groups by name: a missing one is added, one that is here gets the members it lacks.
+        const groupIds = new Map(q('SELECT id, name FROM groups WHERE account_id = ?').all(accountId).map((g) => [g.name.toLowerCase(), g.id]));
+        for (const g of data.groups ?? []) {
+          let id = groupIds.get(g.name.toLowerCase());
+          if (!id) {
+            id = Number(q('INSERT INTO groups (account_id, name) VALUES (?, ?)').run(accountId, g.name).lastInsertRowid);
+            groupIds.set(g.name.toLowerCase(), id);
+            result.groups += 1;
+          }
+          for (const m of g.members) q('INSERT OR IGNORE INTO group_members (account_id, group_id, member) VALUES (?, ?, ?)').run(accountId, id, m);
+        }
+        for (const r of data.replies) {
+          if (q('SELECT 1 FROM replies WHERE account_id = ? AND name = ? AND body = ?').get(accountId, r.name, r.body)) continue;
+          q('INSERT INTO replies (account_id, name, body) VALUES (?, ?, ?)').run(accountId, r.name, r.body);
+          result.replies += 1;
+        }
+        if (data.signature && !q('SELECT 1 FROM signatures WHERE account_id = ? AND html <> ?').get(accountId, '')) {
+          q('INSERT INTO signatures (account_id, html) VALUES (?, ?) ON CONFLICT (account_id) DO UPDATE SET html = excluded.html').run(accountId, data.signature);
+          result.signature = true;
+        }
+        const find = (ids) => (ids.length ? db.prepare(`SELECT id, conversation_id FROM messages WHERE account_id = ? AND message_id IN (${marks(ids)})`).all(accountId, ...ids) : []);
+        for (const c of data.conversations) {
+          const rows = find(c.messages);
+          const here = [...new Set(rows.map((r) => r.conversation_id))];
+          if (!here.length) { result.unmatched += 1; continue; }
+          result.conversations += 1;
+          const through = c.manual ? Math.max(0, ...find(c.manual.through).map((r) => r.id)) : 0;
+          for (const id of here) {
+            touch(accountId, id);
+            for (const name of c.tags) {
+              const tagId = tagIds.get(name.toLowerCase());
+              if (tagId) q('INSERT OR IGNORE INTO conversation_tags (account_id, conversation_id, tag_id) VALUES (?, ?, ?)').run(accountId, id, tagId);
+            }
+            if (!c.manual || !through) continue;
+            const mine = q('SELECT manual_at FROM conversations WHERE id = ? AND account_id = ?').get(id, accountId);
+            if (mine?.manual_at && mine.manual_at >= c.manual.at) continue;
+            q('UPDATE conversations SET manual_state = ?, manual_through = ?, manual_at = ?, manual_until = ? WHERE id = ? AND account_id = ?')
+              .run(c.manual.state, through, c.manual.at, c.manual.until, id, accountId);
+          }
+        }
+        return result;
+      });
+    },
+
+    // ---- signature ----
+
+    signature: (accountId) => q('SELECT html FROM signatures WHERE account_id = ?').get(accountId)?.html ?? '',
+    setSignature(accountId, html) {
+      q('INSERT INTO signatures (account_id, html) VALUES (?, ?) ON CONFLICT (account_id) DO UPDATE SET html = excluded.html').run(accountId, html);
+    },
+
+    // ---- saved replies and drafts ----
+
+    replies: (accountId) => q('SELECT id, name, body FROM replies WHERE account_id = ? ORDER BY name COLLATE NOCASE, id').all(accountId).map((r) => ({ ...r })),
+    addReply(accountId, name, body) {
+      const id = Number(q('INSERT INTO replies (account_id, name, body) VALUES (?, ?, ?)').run(accountId, name, body).lastInsertRowid);
+      return { id, name, body };
+    },
+    updateReply(accountId, id, name, body) {
+      q('UPDATE replies SET name = ?, body = ? WHERE id = ? AND account_id = ?').run(name, body, id, accountId);
+      const row = q('SELECT id, name, body FROM replies WHERE id = ? AND account_id = ?').get(id, accountId);
+      return row ? { ...row } : null;
+    },
+    deleteReply: (accountId, id) => q('DELETE FROM replies WHERE id = ? AND account_id = ?').run(id, accountId).changes > 0,
+
+    draft: (accountId, key) => { const row = q('SELECT data FROM drafts WHERE account_id = ? AND key = ?').get(accountId, key); return row ? JSON.parse(row.data) : null; },
+    saveDraft(accountId, key, data, at) {
+      q('INSERT INTO drafts (account_id, key, data, updated_at) VALUES (?,?,?,?) ON CONFLICT (account_id, key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')
+        .run(accountId, key, JSON.stringify(data), at);
+    },
+    deleteDraft: (accountId, key) => q('DELETE FROM drafts WHERE account_id = ? AND key = ?').run(accountId, key).changes > 0,
+
+    /** People this agent has written to or heard from whose name or address contains `text`, most used first. */
+    contacts(accountId, text, self, limit = 8) {
+      const needle = text.toLowerCase();
+      const found = new Map();
+      const rows = q(`SELECT from_name, from_address, recipients FROM messages
+        WHERE account_id = ? AND (instr(lower(from_address), ?) > 0 OR instr(lower(from_name), ?) > 0 OR instr(lower(recipients), ?) > 0)
+        ORDER BY received_at DESC LIMIT 500`).all(accountId, needle, needle, needle);
+      for (const r of rows) {
+        for (const p of [{ name: r.from_name, address: r.from_address }, ...JSON.parse(r.recipients)]) {
+          const address = p.address?.toLowerCase();
+          if (!address || address === self) continue;
+          if (!address.includes(needle) && !(p.name ?? '').toLowerCase().includes(needle)) continue;
+          const hit = found.get(address) ?? { name: '', address, uses: 0 };
+          hit.uses += 1;
+          hit.name ||= p.name ?? '';
+          found.set(address, hit);
+        }
+      }
+      return [...found.values()].sort((a, b) => b.uses - a.uses).slice(0, limit).map(({ name, address }) => ({ name, address }));
+    },
+
+    setSeen(accountId, folder, uid, seen) {
+      const row = q('SELECT conversation_id AS id FROM messages WHERE account_id = ? AND folder = ? AND uid = ?').get(accountId, folder, uid);
+      if (row) touch(accountId, row.id);
+      return q('UPDATE messages SET seen = ? WHERE account_id = ? AND folder = ? AND uid = ?').run(+seen, accountId, folder, uid).changes > 0;
+    },
+
+    // ---- groups: no touch(), since which conversations are in a group is worked out on every read ----
+
+    groups: (accountId) => groupsOf(accountId),
+
+    /** @throws DuplicateGroup */
+    createGroup(accountId, name, members) {
+      return transaction(() => {
+        let id;
+        try { id = Number(q('INSERT INTO groups (account_id, name) VALUES (?, ?)').run(accountId, name).lastInsertRowid); } catch (error) { throw duplicateGroup(error); }
+        setMembers(accountId, id, members);
+        return groupsOf(accountId).find((g) => g.id === id);
+      });
+    },
+
+    /** @returns the changed group, or null when this account has no such group. @throws DuplicateGroup */
+    updateGroup(accountId, id, { name, members }) {
+      return transaction(() => {
+        if (!q('SELECT 1 FROM groups WHERE id = ? AND account_id = ?').get(id, accountId)) return null;
+        try { if (name !== undefined) q('UPDATE groups SET name = ? WHERE id = ? AND account_id = ?').run(name, id, accountId); } catch (error) { throw duplicateGroup(error); }
+        if (members !== undefined) setMembers(accountId, id, members);
+        return groupsOf(accountId).find((g) => g.id === id);
+      });
+    },
+
+    deleteGroup: (accountId, id) => q('DELETE FROM groups WHERE id = ? AND account_id = ?').run(id, accountId).changes > 0,
+
+    /** The team's default groups, once per account: one the agent deleted or renamed stays that way. Each is named after its member. */
+    seedGroups(accountId, members) {
+      transaction(() => {
+        if (q('SELECT groups_seeded FROM accounts WHERE id = ?').get(accountId)?.groups_seeded) return;
+        q('UPDATE accounts SET groups_seeded = 1 WHERE id = ?').run(accountId);
+        for (const member of members) {
+          if (q('SELECT 1 FROM groups WHERE account_id = ? AND name = ? COLLATE NOCASE').get(accountId, member)) continue;
+          const id = Number(q('INSERT INTO groups (account_id, name) VALUES (?, ?)').run(accountId, member).lastInsertRowid);
+          setMembers(accountId, id, [member]);
+        }
+      });
+    },
+
+    // ---- tags ----
+
+    tags: (accountId) => q('SELECT id, name, color FROM tags WHERE account_id = ? ORDER BY name COLLATE NOCASE, id').all(accountId).map((r) => ({ ...r })),
+
+    /** @throws DuplicateTag */
+    createTag(accountId, name, color) {
+      try {
+        const id = Number(q('INSERT INTO tags (account_id, name, color) VALUES (?, ?, ?)').run(accountId, name, color).lastInsertRowid);
+        return { id, name, color };
+      } catch (error) { throw duplicate(error); }
+    },
+
+    /** @returns the changed tag, or null when this account has no such tag. @throws DuplicateTag */
+    updateTag(accountId, id, { name, color }) {
+      try {
+        q('UPDATE tags SET name = coalesce(?, name), color = coalesce(?, color) WHERE id = ? AND account_id = ?').run(name ?? null, color ?? null, id, accountId);
+      } catch (error) { throw duplicate(error); }
+      const row = q('SELECT id, name, color FROM tags WHERE id = ? AND account_id = ?').get(id, accountId);
+      return row ? { ...row } : null;
+    },
+
+    deleteTag(accountId, id) {
+      touch(accountId, ...q('SELECT conversation_id AS id FROM conversation_tags WHERE tag_id = ? AND account_id = ?').all(id, accountId).map((r) => r.id));
+      return q('DELETE FROM tags WHERE id = ? AND account_id = ?').run(id, accountId).changes > 0;
+    },
+
+    /** Replaces a conversation's tags. Ids of other accounts' tags are ignored. Returns null when the conversation is gone. */
+    setTags(accountId, conversationId, tagIds) {
+      return transaction(() => {
+        if (!q('SELECT 1 FROM conversations WHERE id = ? AND account_id = ?').get(conversationId, accountId)) return null;
+        touch(accountId, conversationId);
+        q('DELETE FROM conversation_tags WHERE conversation_id = ? AND account_id = ?').run(conversationId, accountId);
+        for (const tagId of new Set(tagIds)) {
+          q(`INSERT INTO conversation_tags (account_id, conversation_id, tag_id)
+             SELECT account_id, ?, id FROM tags WHERE id = ? AND account_id = ?`).run(conversationId, tagId, accountId);
+        }
+        return q('SELECT tag_id FROM conversation_tags WHERE account_id = ? AND conversation_id = ? ORDER BY tag_id').all(accountId, conversationId).map((r) => r.tag_id);
+      });
+    },
+
+    /** `through` is the newest message the agent could see when they clicked. */
+    move(accountId, id, state, through, at, until = null) {
+      touch(accountId, id);
+      return q('UPDATE conversations SET manual_state = ?, manual_through = ?, manual_at = ?, manual_until = ? WHERE id = ? AND account_id = ?')
+        .run(state, through, at, until, id, accountId).changes > 0;
+    },
+
+    findMessage(accountId, messageId) {
+      const row = q('SELECT * FROM messages WHERE account_id = ? AND message_id = ? ORDER BY mine DESC LIMIT 1').get(accountId, messageId);
+      return row ? toMessage(row) : null;
+    },
+
+    conversationsByUid(accountId, folder, uids) {
+      if (!uids.length) return new Map();
+      return new Map(db.prepare(`SELECT uid, conversation_id AS id FROM messages WHERE account_id = ? AND folder = ? AND uid IN (${marks(uids)})`)
+        .all(accountId, folder, ...uids).map((r) => [r.uid, r.id]));
+    },
+
+    markSeen(accountId, folder, uid) {
+      const changed = q('UPDATE messages SET seen = 1 WHERE account_id = ? AND folder = ? AND uid = ? AND seen = 0').run(accountId, folder, uid).changes > 0;
+      if (changed) touch(accountId, q('SELECT conversation_id AS id FROM messages WHERE account_id = ? AND folder = ? AND uid = ?').get(accountId, folder, uid)?.id);
+      return changed;
+    },
+
+    /** The display name this agent last used, e.g. from Outlook. */
+    senderName: (accountId) =>
+      q(`SELECT from_name AS name FROM messages WHERE account_id = ? AND mine = 1 AND from_name <> '' ORDER BY received_at DESC LIMIT 1`).get(accountId)?.name ?? '',
+  };
+}

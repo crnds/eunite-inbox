@@ -1,0 +1,200 @@
+import { h, api, fileSize, mailRef, toast, MOD } from './util.js';
+import { sendDelay } from './settings.js';
+import { signaturePreview, signatureEditor } from './signature.js';
+import { suggestRecipients } from './contacts.js';
+import { repliesMenu } from './replies.js';
+import { t, serverText } from './i18n.js';
+
+const SAVE_AFTER_MS = 600;
+
+/**
+ * The writing form. The message is rich text; drafts are kept by the app, so they survive a restart.
+ * @param {object} o {mode:'new'|'reply'|'forward', source, to, cc, subject, draft, lastId, maxBytes, canFinish, onSent, onCancel}
+ */
+export function composer(o) {
+  let files = [];
+  const initial = { to: (o.to ?? []).join(', '), cc: (o.cc ?? []).join(', '), subject: o.subject ?? '' };
+  const withSuggestions = (label, name, value) => {
+    const input = h('input', { name, type: 'text', value, autocomplete: 'off', spellcheck: 'false', id: `field-${name}-${o.draft.replace(/\W/g, '')}` });
+    const wrap = h('div', { class: `field${name === 'subject' ? '' : ' has-suggest'}` }, h('label', { for: input.id }, label), input);
+    if (name !== 'subject') suggestRecipients(input);
+    return wrap;
+  };
+  const copies = h('div', { class: 'copies' }, withSuggestions(t('Cc'), 'cc', initial.cc), withSuggestions(t('Bcc'), 'bcc', ''));
+  copies.hidden = !o.cc?.length;
+  const showCopies = h('button', { type: 'button', class: 'link', onclick: () => { copies.hidden = false; showCopies.hidden = true; copies.querySelector('input').focus(); } }, t('Add Cc or Bcc'));
+  showCopies.hidden = !copies.hidden;
+
+  const editor = signatureEditor('', { label: t('Message'), compose: true, onFiles: (dropped) => { files.push(...dropped); drawFiles(); } });
+  const signature = signaturePreview();
+  const fileList = h('ul', { class: 'files' });
+  const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { files.push(...picker.files); picker.value = ''; drawFiles(); } });
+  const problem = h('p', { class: 'problem', role: 'alert' });
+  const total = () => files.reduce((sum, f) => sum + f.size, 0);
+  function drawFiles() {
+    fileList.replaceChildren(...files.map((f) => h('li', {}, h('span', {}, `${f.name} (${fileSize(f.size)})`),
+      h('button', { type: 'button', class: 'link', 'aria-label': t('Remove {name}', { name: f.name }), onclick: () => { files = files.filter((x) => x !== f); drawFiles(); } }, t('Remove')))));
+    problem.textContent = total() > o.maxBytes ? t('Attachments are {size}. The limit is {limit} in total.', { size: fileSize(total()), limit: fileSize(o.maxBytes) }) : '';
+  }
+
+  // The original mail: quoted by the server below the message, edited into the message by the agent, or left out.
+  let quote = o.mode === 'new' ? 'none' : 'kept';
+  const quoteLine = o.mode !== 'new' ? h('p', { class: 'hint quote-line' }) : null;
+  function drawQuote() {
+    if (!quoteLine) return;
+    const action = (label, run) => h('button', { type: 'button', class: 'link', onclick: run }, label);
+    const forward = o.mode === 'forward';
+    if (quote === 'kept') {
+      quoteLine.replaceChildren(`${forward ? t('The original mail and its attachments are included below.') : t('The original mail is quoted below your reply.')} `,
+        action(t('Edit quoted text'), editQuote), ' · ', action(t('Leave it out'), () => { quote = 'none'; drawQuote(); changed(); }));
+    } else if (quote === 'edited') quoteLine.replaceChildren(`${t('The quoted text is in your message above, to change as you like.')}${forward ? ` ${t('Attachments are still included.')}` : ''}`);
+    else quoteLine.replaceChildren(`${forward ? t('The original text is left out; its attachments are still included.') : t('The original mail is left out.')} `, action(t('Put it back'), () => { quote = 'kept'; drawQuote(); changed(); }));
+  }
+  async function editQuote() {
+    try {
+      const { html } = await api('GET', `mail/quote?${mailRef(o.source)}&mode=${o.mode}`);
+      editor.appendHtml(html);
+      quote = 'edited';
+      drawQuote();
+      changed();
+    } catch (error) { toast(error.message); }
+  }
+
+  const repliesButton = h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.text }) }, t('Saved replies'));
+  const undoButton = h('button', { type: 'button', class: 'undo-send', hidden: true }, t('Undo'));
+  const buttons = h('div', { class: 'send-row' },
+    h('button', { type: 'submit', class: 'primary', title: `${MOD}+Enter` }, t('Send')), undoButton,
+    o.canFinish && h('button', { type: 'submit', value: 'done' }, t('Send and mark done')),
+    h('button', { type: 'button', onclick: () => picker.click() }, t('Attach files')),
+    repliesButton,
+    h('button', { type: 'button', class: 'link discard', onclick: () => { stopSaving(); api('DELETE', `draft?key=${encodeURIComponent(o.draft)}`).catch(() => {}); o.onCancel(); } }, t('Discard')));
+
+  const form = h('form', { class: 'composer', novalidate: true, 'aria-label': { new: t('Compose mail'), reply: t('Reply'), forward: t('Forward') }[o.mode] },
+    withSuggestions(t('To'), 'to', initial.to), copies, showCopies,
+    o.mode === 'reply' ? h('input', { type: 'hidden', name: 'subject', value: o.subject }) : withSuggestions(t('Subject'), 'subject', initial.subject),
+    editor.element, signature.element,
+    quoteLine,
+    h('p', { class: 'hint drop-hint' }, t('Drop files here to attach them. Paste a screenshot into the message to show it in the mail.')),
+    fileList, picker, problem, buttons);
+
+  // ---- files dropped anywhere on the form ----
+  const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+  form.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); form.classList.add('dropping'); } });
+  form.addEventListener('dragleave', (e) => { if (!form.contains(e.relatedTarget)) form.classList.remove('dropping'); });
+  form.addEventListener('drop', (e) => {
+    form.classList.remove('dropping');
+    if (!hasFiles(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    files.push(...e.dataTransfer.files);
+    drawFiles();
+  });
+  form.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); form.requestSubmit(form.querySelector('button[type="submit"].primary')); }
+  });
+
+  // ---- the draft: kept by the app after a short pause in typing ----
+  const draftPath = `draft?key=${encodeURIComponent(o.draft)}`;
+  let timer = 0;
+  let dirty = false;
+  let ready = false;
+  let closed = false;
+  const values = () => Object.fromEntries(['to', 'cc', 'bcc', 'subject'].map((n) => [n, form.elements[n].value]));
+  function saveDraft() {
+    timer = 0;
+    if (closed || !ready) return;
+    const html = editor.html();
+    const now = values();
+    const keep = html || quote !== (o.mode === 'new' ? 'none' : 'kept') || now.to !== initial.to || now.cc !== initial.cc || now.bcc || (o.mode !== 'reply' && now.subject !== initial.subject);
+    (keep ? api('PUT', 'draft', { key: o.draft, data: { ...now, html, quote } }) : api('DELETE', draftPath)).catch(() => {});
+  }
+  function stopSaving() { closed = true; clearTimeout(timer); }
+  function changed() { dirty = true; if (ready) { clearTimeout(timer); timer = setTimeout(saveDraft, SAVE_AFTER_MS); } }
+  form.addEventListener('input', changed);
+  api('GET', draftPath).then(({ data }) => {
+    if (data && !dirty && !closed) {
+      for (const name of ['to', 'cc', 'bcc', 'subject']) if (data[name] !== undefined) form.elements[name].value = data[name];
+      editor.setHtml(data.html ?? '');
+      if (data.cc || data.bcc) { copies.hidden = false; showCopies.hidden = true; }
+      if (quoteLine && ['kept', 'edited', 'none'].includes(data.quote)) { quote = data.quote; drawQuote(); }
+    }
+  }, () => {}).finally(() => { ready = true; if (dirty) saveDraft(); });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (total() > o.maxBytes) return;
+    const data = new FormData();
+    for (const name of ['to', 'cc', 'bcc', 'subject']) data.append(name, form.elements[name].value);
+    data.append('text', editor.text());
+    data.append('html', editor.html());
+    data.append('quote', String(quote === 'kept'));
+    data.append('mode', o.mode);
+    if (o.source) { data.append('folder', o.source.folder); data.append('uid', o.source.uid); }
+    if (o.lastId) data.append('lastId', o.lastId);
+    const finish = event.submitter?.value === 'done';
+    data.append('markDone', String(finish));
+    data.append('signature', String(signature.included()));
+    for (const f of files) data.append('files', f, f.name);
+    problem.textContent = '';
+    const controls = [...form.querySelectorAll('button')];
+    controls.forEach((b) => { b.disabled = true; });
+    const label = event.submitter?.textContent;
+    if (event.submitter) event.submitter.textContent = t('Sending…');
+    if (timer) { clearTimeout(timer); saveDraft(); } // kept if the agent undoes the send after leaving this mail
+    stopSaving();
+    const restore = () => {
+      closed = false;
+      controls.forEach((b) => { b.disabled = false; });
+      if (event.submitter) event.submitter.textContent = label;
+    };
+    if (!(await waitToSend(sendDelay(), undoButton))) {
+      restore();
+      toast(form.isConnected ? t('Not sent. You can go on writing.') : t('Not sent. Your draft is kept: open the mail again to go on writing.'));
+      return;
+    }
+    try {
+      const result = await api('POST', 'send', data);
+      api('DELETE', draftPath).catch(() => {});
+      if (form.isConnected) o.onSent(result, finish);
+      else toast(result.warnings.length ? result.warnings.map(serverText).join(' ') : t('Sent'));
+    } catch (error) {
+      restore();
+      problem.textContent = error.message;
+      if (!form.isConnected) toast(t('Not sent: {reason} Your draft is kept.', { reason: error.message }));
+    }
+  });
+  drawQuote();
+  return { element: form, focus: () => (form.elements.to.value ? editor.area : form.elements.to).focus() };
+}
+
+/**
+ * Undo send: waits `seconds` before the mail goes to the server. Resolves false when the agent clicks Undo
+ * (in the composer or in the notice at the bottom), true when the time is up.
+ */
+function waitToSend(seconds, undoButton) {
+  if (!seconds) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let left = seconds;
+    let over = false;
+    const finish = (send) => { if (over) return; over = true; undoButton.hidden = true; resolve(send); };
+    undoButton.onclick = () => { finish(false); };
+    undoButton.hidden = false;
+    undoButton.disabled = false;
+    const tick = () => {
+      if (over) return;
+      if (left === 0) { toast(t('Sending…')); finish(true); return; }
+      toast(t('Sending in {n} s', { n: left }), { label: t('Undo'), run: () => finish(false) }, 1500);
+      left -= 1;
+      setTimeout(tick, 1000);
+    };
+    tick();
+  });
+}
+
+/** Builds a reply, reply-all or forward for one opened mail. */
+export function answer(kind, mail, rest) {
+  const prefixed = (prefix, test) => (test.test(mail.subject) ? mail.subject : `${prefix}: ${mail.subject}`);
+  const common = { ...rest, source: mail, draft: `${kind === 'forward' ? 'forward' : 'reply'}:${mailRef(mail)}` };
+  if (kind === 'forward') return composer({ ...common, mode: 'forward', subject: prefixed('Fwd', /^\s*(fwd?|ส่งต่อ)\s*:/i), canFinish: false });
+  const { to, cc } = kind === 'all' ? mail.reply.all : { to: mail.reply.to, cc: [] };
+  return composer({ ...common, mode: 'reply', to, cc, subject: prefixed('Re', /^\s*(re|ตอบ)\s*:/i) });
+}

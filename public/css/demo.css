@@ -1,0 +1,13 @@
+/* Only for demo.html: the strip above the real interface. Always deep navy, in both themes. */
+body { display: flex; flex-direction: column; }
+#app { flex: 1; min-height: 0; height: auto; }
+#demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 16px; background: #0a2540; color: #ffffff; font-size: 13px; }
+#demo-bar strong { margin-right: 8px; font-weight: 600; color: #ffffff; }
+#demo-bar p { color: #adbdcc; }
+#demo-bar div { display: flex; flex-wrap: wrap; gap: 8px; }
+#demo-bar button { min-height: 32px; padding: 4px 12px; border-color: #2c4b6c; background: none; color: #ffffff; font-size: 13px; }
+#demo-bar button:hover { background: #152d47; border-color: #6b829c; }
+@media (max-width: 899px) {
+  #demo-bar div { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+  #demo-bar button { flex: none; }
+}

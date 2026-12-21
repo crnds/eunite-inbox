@@ -1,0 +1,84 @@
+# eUnite Inbox for Windows and Mac
+
+eUnite Inbox is an app on each agent's PC or Mac. It connects to the mail server the same way Outlook does, so nothing is installed or changed on the mail server.
+
+## For agents
+
+On Windows:
+
+1. Open `eUnite-Inbox-Setup-<version>.exe`. You do not need administrator rights.
+2. If Windows shows **"Windows protected your PC"**, choose **More info**, then **Run anyway**. This appears because the installer is not signed yet.
+3. Open **eUnite Inbox** from the Start menu or the desktop.
+
+On a Mac:
+
+1. Choose the file for your Mac. To check, open the Apple menu → **About This Mac**. If it says **Chip Apple M…**, use `eUnite-Inbox-<version>-arm64.dmg`. If it says **Processor Intel**, use `eUnite-Inbox-<version>-x64.dmg`.
+2. Open the file and drag **eUnite Inbox** onto **Applications**.
+3. Open **eUnite Inbox** from Applications. The first time, macOS says it cannot check the app, because it is not signed with an Apple certificate yet. Choose **Done**, open **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway** next to "eUnite Inbox". Then enter your Mac's password. This is needed only once.
+
+Then, on either:
+
+1. Sign in with your work email and its password. The newest mail appears at once, and the rest of your inbox follows within a minute or two. **All mail** shows every mail, newest first. Mail from more than 30 days before your first sign-in counts as Done, so New and Waiting start with recent clients only; open it from All mail or Done and choose **Reopen** if it still needs a reply.
+
+Good to know:
+
+- Mail is sorted only while the app is open. Keep it open during work hours. New mail usually appears by itself within seconds; **Fetch** (the round arrow next to Settings) checks at once, and "Last fetch" beside it says when the app last checked.
+- **ไทย / English**: switch the app's language on the sign-in screen or in **Settings → Language and dates**, where you also choose Buddhist (2569) or Gregorian (2026) years.
+- Set up your signature in **Settings** (the sliders icon at the top). Paste your company logo straight into it. It is added to every new mail, reply and forward; untick **Add my signature** to leave it out of one mail.
+- Drag the border between the sidebar, the list and the mail to make them wider or narrower. Double-click a border to put it back.
+- **Groups** in the sidebar collect every conversation with a client by itself, by their domain (`@abc.com`) or single addresses (`john@smith.com`). Choose **+** next to Groups to add one, or **⋯** on a group to rename it or change its domains and addresses. In **Settings** you choose whether the number next to a group counts all its conversations or only those waiting for a reply.
+- To move a conversation, drag it from the list onto **Waiting for Respond**, **Done** or **Other** in the sidebar, or use the buttons above the mail. Responded comes only from replying.
+- Your password is kept only while the app runs, unless you tick **Remember me on this PC** when you sign in: then the app keeps it encrypted on this PC and signs in by itself. It forgets it when you sign out, and after 7 days without opening the app (**Settings → Sign-in on this PC** can turn that off, or forget it at once). Without Remember me, sign in again after closing the app. On a Mac, closing the window keeps the app running in the Dock, still signed in; choose **eUnite Inbox → Quit** (Cmd+Q) to close it completely.
+- **Done** and **Reopen** are remembered on this computer only. Outlook and phones do not show them, and on another PC you start fresh. Your mail itself is always safe on the mail server.
+- To update, run the new installer over the old one (on a Mac, drag the new app onto Applications and choose **Replace**). Your sign-in history and Done moves are kept.
+
+If something is wrong, choose **File → Open log folder** and send `inbox.log` to your administrator. It holds no passwords and no mail text. An administrator can also open **Help → Developer tools** (Ctrl+Shift+I, on a Mac Option+Cmd+I), Chrome's inspector, to look at errors in the Console.
+
+## For the administrator
+
+### Before the first installer
+
+Fill in `desktop/settings.json`, then build (see `README.md`, "Desktop app"):
+
+| Setting | What to put |
+|---|---|
+| `IMAP_HOST`, `SMTP_HOST` | The mail server's public name, as set in Outlook, e.g. `mail.eunite.com` |
+| `IMAP_PORT` / `IMAP_SECURITY` | `993` / `tls`, or `143` / `starttls` |
+| `SMTP_PORT` / `SMTP_SECURITY` | `465` / `tls`, or `587` / `starttls` |
+| `ALLOWED_USERS` | Who may sign in: addresses, or `*@eunite.com` |
+| `TEAM_DOMAINS` | Your mail domains; a colleague's reply-all counts as a reply |
+| `DEFAULT_GROUPS` | Client domains (`@abc.com`) or addresses every agent starts with as Groups, comma-separated. Given once per agent; each can change their own afterwards. Optional |
+| `LOGIN_NAME` | `full` signs in as `ann@eunite.com`, `local` as `ann` |
+| `SAVE_SENT` | `false` if replies show up twice in Sent |
+
+The app refuses to start while `IMAP_HOST`, `SMTP_HOST`, `ALLOWED_USERS` or `TEAM_DOMAINS` is empty.
+
+To try other settings on one PC without a new installer, put a `settings.json` with just the changed keys in the app's data folder (below) and restart the app.
+
+### Check the mail server once
+
+You only need to check here; nothing is installed on the server.
+
+- Agents' networks (office and home) can reach the IMAP and SMTP ports above. If Outlook works there, this app works there too.
+- Each agent's PC now signs in from its own address. Advice from the old server install about keeping `127.0.0.1` in fail2ban no longer applies.
+- Each open app holds a few IMAP connections. If an agent also runs Outlook and a phone, a per-user limit such as Dovecot's `mail_max_userip_connections` can be reached. Raise it if agents lose connection at random.
+
+### Try it with one agent first
+
+1. Sign in. The newest mail appears at once; **All mail** fills up with the rest of the inbox within a minute or two.
+2. From an outside address, send that agent a mail. It shows in New within seconds.
+3. Reply. It moves to Responded, and the reply is in the Sent folder **once**. If it is there twice, set `SAVE_SENT` to `false`.
+4. Reply to another mail from Outlook or a phone. It also moves to Responded.
+
+| What you see | Likely cause |
+|---|---|
+| "could not start: the team settings are missing …" | `desktop/settings.json` was not filled in before the build |
+| "The mail server is not reachable" | Wrong host or port, or the PC's network blocks it; `inbox.log` has the reason |
+| Password refused, but it works in Outlook | Try `LOGIN_NAME` `local`, or the address is not in `ALLOWED_USERS` |
+| "refused to send with your account" | Try `SMTP_PORT` `587` with `SMTP_SECURITY` `starttls` |
+| New mail takes a minute to show | The mail server does not push mail, so the app checks every 60 seconds |
+
+### Where the app keeps things
+
+The data folder is `%APPDATA%\eUnite Inbox\` on Windows and `~/Library/Application Support/eUnite Inbox/` on a Mac. It holds `inbox.db` (headers and Done moves, no mail text, no passwords), `logs/inbox.log`, and the window size.
+Uninstall from **Settings → Apps** on Windows; on a Mac, drag the app from Applications to the Trash. Delete the data folder as well to remove everything.

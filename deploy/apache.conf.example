@@ -1,0 +1,20 @@
+# Needs: a2enmod ssl proxy proxy_http headers
+<VirtualHost *:80>
+    ServerName inbox.example.com
+    Redirect permanent / https://inbox.example.com/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName inbox.example.com
+    SSLEngine on
+    SSLCertificateFile    /etc/letsencrypt/live/inbox.example.com/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/inbox.example.com/privkey.pem
+
+    LimitRequestBody 31457280
+    ProxyPreserveHost On
+    # Drop what the visitor sent; Apache then adds the real address. Sign-in limits rely on it.
+    RequestHeader unset X-Forwarded-For early
+    ProxyPass        /api/events http://127.0.0.1:8090/api/events flushpackets=on timeout=3600
+    ProxyPass        / http://127.0.0.1:8090/
+    ProxyPassReverse / http://127.0.0.1:8090/
+</VirtualHost>

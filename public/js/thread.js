@@ -1,0 +1,229 @@
+import { h, api, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast } from './util.js';
+import { MOVES, FOLDER_ROLES } from './labels.js';
+import { answer } from './composer.js';
+import { icon, openDialog, openMenu } from './ui.js';
+import { tagChip } from './tags.js';
+import { snoozeMenu, wakeText } from './snooze.js';
+import { t } from './i18n.js';
+
+const DAY = 86_400_000;
+const PREVIEW_TEXT_BYTES = 512 * 1024;
+
+function standing(c, autoDoneDays) {
+  const ago = Math.max(0, Date.now() - c.since);
+  const who = personName(c.people[0]);
+  const time = longSpan(ago);
+  if (c.status === 'waiting' && c.reason === 'snooze-ended') return t('Back from snooze. {who} has waited {time} for a reply.', { who, time });
+  if (c.status === 'new') return t('New request. {who} has waited {time} for a first reply.', { who, time });
+  if (c.status === 'waiting') return t('{who} has waited {time} for a reply.', { who, time });
+  if (c.status === 'snoozed') return t('Snoozed until {when}. It comes back to Waiting then, or sooner if {who} writes.', { when: wakeText(c.since), who });
+  if (c.status === 'responded') {
+    const left = Math.max(1, Math.ceil(autoDoneDays - ago / DAY));
+    return t('Answered {time} ago. Moves to Done in {n} days unless {who} writes again.', { time, n: left, who });
+  }
+  if (c.status === 'done' && c.reason === 'history') return t('Older mail from before you started using eUnite Inbox. Reopen it if it still needs a reply.');
+  if (c.status === 'done') return c.reason === 'auto-closed' ? t('Closed automatically after {days} days without a reply from {who}.', { days: autoDoneDays, who }) : t('Marked done {time} ago.', { time });
+  return c.reason === 'manual' ? t('Moved here by you. No reply expected.') : t('Automated mail. No reply expected.');
+}
+
+/** A picture or text attachment, shown in a dialog instead of downloaded. */
+async function preview(ref, a) {
+  const url = source.previewUrl(ref, a.index);
+  let body;
+  if (a.type.startsWith('image/')) body = h('img', { class: 'preview-image', src: url, alt: a.name });
+  else {
+    body = h('pre', { class: 'preview-text' }, t('Loading…'));
+    fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(t('This file cannot be shown.')))))
+      .then((text) => { body.textContent = text.length > PREVIEW_TEXT_BYTES ? `${text.slice(0, PREVIEW_TEXT_BYTES)}\n…` : text; }, (e) => { body.textContent = e.message; });
+  }
+  openDialog({ title: a.name, wide: true, cancel: t('Close'), body: [body, h('a', { class: 'preview-download', href: source.attachmentUrl(ref, a.index), download: a.name }, t('Download ({size})', { size: fileSize(a.size) }))] });
+}
+
+/**
+ * The open conversation, or one mail from a folder or from search. update() keeps opened mails and any reply being written in place.
+ * onAction(kind, data): 'delete', 'spam', 'notspam', 'restore', 'forever'. `role` is the folder's job when a single mail is shown.
+ */
+export class ThreadView {
+  #messages = new Map();
+  #composer = null;
+
+  constructor({ settings, onMove, onBack, onSent, tagById, onPickTags, onSetTags, onUnread, onAction, role = null }) {
+    Object.assign(this, { settings, onMove, onBack, onSent, tagById, onPickTags, onSetTags, onUnread, onAction, role });
+    this.title = h('h1', { tabindex: '-1' });
+    this.chips = h('span', { class: 'thread-tags' });
+    this.standing = h('p', { class: 'standing' });
+    this.moves = h('div', { class: 'moves' });
+    this.snoozeButton = h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => snoozeMenu(this.snoozeButton, (until) => this.onMove(this.data, 'snoozed', until)) }, icon('snooze'), t('Snooze'));
+    this.tagButton = h('button', { type: 'button', class: 'tag-button', 'aria-haspopup': 'dialog', onclick: () => this.onPickTags(this.tagButton, this.data) }, icon('tag'), t('Tags'));
+    this.unreadButton = h('button', { type: 'button', class: 'tag-button', onclick: () => this.onUnread(this.data) });
+    this.moreButton = h('button', { type: 'button', class: 'icon-button more-actions', title: t('More actions'), 'aria-label': t('More actions'), 'aria-haspopup': 'true', onclick: () => this.#more() }, icon('more'));
+    this.list = h('ol', { class: 'turns' });
+    this.answerArea = h('div', { class: 'answer' });
+    this.element = h('article', { class: 'thread' },
+      h('header', {}, h('button', { type: 'button', class: 'back', onclick: onBack }, icon('back'), t('Back to list')),
+        h('div', { class: 'thread-title' }, this.title, this.chips), this.standing,
+        h('div', { class: 'thread-actions' }, this.moves, this.snoozeButton, this.tagButton, this.unreadButton, this.moreButton)),
+      this.list, this.answerArea);
+  }
+
+  #more() {
+    const act = (kind) => () => this.onAction(kind, this.data);
+    const where = this.role === 'trash' ? [{ label: t('Move to Inbox'), icon: 'inbox', run: act('restore') }, { label: t('Delete for good'), icon: 'trash', danger: true, run: act('forever') }]
+      : this.role === 'junk' ? [{ label: t('Not spam'), icon: 'inbox', run: act('notspam') }, { label: t('Delete'), icon: 'trash', danger: true, run: act('delete') }]
+        : [{ label: t('Report spam'), icon: 'spam', run: act('spam') }, { label: t('Delete'), icon: 'trash', danger: true, run: act('delete') }];
+    openMenu(this.moreButton, t('More actions'), [
+      { label: t('Expand all'), icon: 'expand', run: () => this.expandAll(true) },
+      { label: t('Collapse all'), icon: 'collapse', run: () => this.expandAll(false) },
+      { label: t('Print'), icon: 'print', run: () => this.print() },
+      ...where,
+    ]);
+  }
+
+  expandAll(open) {
+    const views = [...this.#messages.values()];
+    views.forEach((v, i) => v.setOpen(open || i === views.length - 1));
+    return Promise.all(views.map((v) => v.ready));
+  }
+
+  /** Opens every mail, waits for them to load, then prints the conversation alone. */
+  async print() {
+    await Promise.race([this.expandAll(true), new Promise((r) => setTimeout(r, 5000))]);
+    document.body.classList.add('printing');
+    window.addEventListener('afterprint', () => document.body.classList.remove('printing'), { once: true });
+    window.print();
+  }
+
+  #drawTags(conversation) {
+    const ids = conversation.tags ?? [];
+    this.tagButton.hidden = !conversation.status; // a mail found by search is not a sorted conversation
+    this.unreadButton.hidden = !conversation.status;
+    this.snoozeButton.hidden = !['new', 'waiting', 'responded', 'other'].includes(conversation.status);
+    this.unreadButton.textContent = conversation.unread ? t('Mark read') : t('Mark unread');
+    const focused = this.chips.contains(document.activeElement);
+    this.chips.replaceChildren(...ids.map(this.tagById).filter(Boolean).map((tg) =>
+      tagChip(tg, () => this.onSetTags(conversation.id, ids.filter((x) => x !== tg.id)).then(() => this.tagButton.focus(), () => {}))));
+    if (focused && !this.chips.contains(document.activeElement)) this.tagButton.focus();
+  }
+
+  /** @param conversation from the API, or {messages:[one]} for a mail from a folder or found by search */
+  update(conversation) {
+    const first = !this.data;
+    this.data = conversation;
+    this.title.textContent = subjectOf(conversation.subject);
+    this.#drawTags(conversation);
+    if (conversation.status) {
+      this.element.dataset.status = conversation.status;
+      this.standing.textContent = standing(conversation, this.settings.autoDoneDays);
+      const focused = this.moves.contains(document.activeElement) && document.activeElement.value;
+      this.moves.replaceChildren(...MOVES[conversation.status].map(([to, label], i) =>
+        h('button', { type: 'button', value: to, class: i === 0 ? 'primary' : '', onclick: () => this.onMove(this.data, to) }, label)));
+      if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
+    } else this.standing.textContent = this.role ? t('In {folder} on the mail server.', { folder: FOLDER_ROLES[this.role] ?? t('this folder') }) : t('From the mail server. This mail is not in a sorted conversation.');
+
+    const keys = new Set();
+    const lastClient = conversation.messages.findLastIndex((m) => m.label === 'client');
+    const openFrom = lastClient < 0 ? conversation.messages.length - 1 : lastClient;
+    conversation.messages.forEach((m, i) => {
+      const key = mailRef(m);
+      keys.add(key);
+      if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, i >= openFrom || (!m.seen && !m.mine), (kind) => this.write(kind, m)));
+      const { element } = this.#messages.get(key);
+      if (this.list.children[i] !== element) this.list.insertBefore(element, this.list.children[i] ?? null);
+    });
+    for (const [key, view] of this.#messages) if (!keys.has(key)) { view.element.remove(); this.#messages.delete(key); }
+    if (first) this.#offerAnswer();
+  }
+
+  #offerAnswer() {
+    this.#composer = null;
+    this.answerArea.className = 'answer offer'; // kept at the bottom of the pane while reading
+    this.answerArea.replaceChildren(h('div', { class: 'answer-row' },
+      h('button', { type: 'button', class: 'primary', onclick: () => this.#write('reply') }, icon('reply'), t('Reply')),
+      h('button', { type: 'button', onclick: () => this.#write('all') }, icon('reply-all'), t('Reply all')),
+      h('button', { type: 'button', onclick: () => this.#write('forward') }, icon('forward'), t('Forward'))));
+  }
+
+  /** Starts a reply (kind 'reply' or 'all') or a forward, to `message` or to the latest client mail, unless one is being written. */
+  write(kind, message = null) { if (this.data && this.answerArea.classList.contains('offer')) this.#write(kind, message); }
+
+  async #write(kind, message = null) {
+    const people = this.data.messages.filter((m) => m.label !== 'auto' && m.label !== 'internal');
+    const target = message ?? (kind === 'forward' ? null : people.findLast((m) => m.label === 'client')) ?? people.at(-1) ?? this.data.messages.at(-1);
+    try {
+      const mail = await api('GET', `mail?${mailRef(target)}`);
+      this.#composer = answer(kind, mail, {
+        lastId: this.data.lastId, maxBytes: this.settings.maxAttachmentBytes, canFinish: !!this.data.status,
+        onCancel: () => { this.#offerAnswer(); this.answerArea.querySelector('button').focus(); },
+        onSent: (result, finished) => { this.#offerAnswer(); this.onSent(result, finished); },
+      });
+      this.answerArea.className = 'answer';
+      this.answerArea.replaceChildren(this.#composer.element);
+      this.#composer.element.scrollIntoView({ block: 'nearest' });
+      this.#composer.focus();
+    } catch (error) { toast(error.message); }
+  }
+}
+
+class MessageView {
+  #loaded = false;
+  constructor(message, open, onWrite) {
+    this.message = message;
+    this.onWrite = onWrite;
+    this.ready = Promise.resolve();
+    const side = message.mine || message.label === 'reply' || message.label === 'internal' ? 'team' : 'client';
+    const note = { internal: t('Not sent to the client'), auto: t('Automatic message') }[message.label];
+    this.body = h('div', { class: 'turn-body' });
+    this.toggle = h('button', { type: 'button', class: 'turn-head', 'aria-expanded': 'false', onclick: () => this.setOpen(this.body.hidden) },
+      h('span', { class: 'who' }, message.mine ? t('You') : personName(message.from)),
+      note && h('span', { class: 'note' }, note),
+      h('time', { datetime: new Date(message.receivedAt).toISOString() }, fullDate(message.receivedAt)));
+    this.element = h('li', { class: `turn ${side}` }, this.toggle, this.body);
+    this.setOpen(open);
+  }
+
+  setOpen(open) {
+    this.body.hidden = !open;
+    this.toggle.setAttribute('aria-expanded', String(open));
+    if (open && !this.#loaded) this.ready = this.#load();
+  }
+
+  async #load() {
+    this.#loaded = true;
+    this.body.replaceChildren(h('p', { class: 'hint' }, t('Loading…')));
+    try {
+      const mail = await api('GET', `mail?${mailRef(this.message)}`);
+      const ref = mailRef(mail);
+      const frame = h('iframe', { title: t('Mail from {who}', { who: personName(mail.from) }), sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox' });
+      const shown = new Promise((resolve) => {
+        frame.addEventListener('load', () => {
+          resolve();
+          const root = frame.contentDocument?.documentElement;
+          if (!root) return;
+          const fit = () => { frame.style.height = `${Math.ceil(frame.contentDocument.body.getBoundingClientRect().height) + 20}px`; };
+          fit();
+          new ResizeObserver(fit).observe(frame.contentDocument.body);
+        });
+      });
+      source.showBody(frame, ref, false);
+      const images = mail.hasBlockedImages && h('p', { class: 'images' }, `${t('Remote images are hidden, because loading them tells the sender you opened this mail.')} `,
+        h('button', { type: 'button', class: 'link', onclick: () => { source.showBody(frame, ref, true); images.remove(); } }, t('Show images')));
+      const line = (label, list) => list.length > 0 && h('div', {}, h('dt', {}, label), h('dd', {}, list.map((p) => (p.name ? `${p.name} <${p.address}>` : p.address)).join(', ')));
+      const zipUrl = mail.attachments.length > 1 && source.zipUrl(ref);
+      const files = mail.attachments.length > 0 && h('div', { class: 'attachment-block' },
+        h('ul', { class: 'attachments' }, mail.attachments.map((a) => h('li', {},
+          h('a', { href: source.attachmentUrl(ref, a.index), download: a.name, title: t('Download {name}', { name: a.name }) }, h('span', {}, a.name), h('small', {}, fileSize(a.size))),
+          a.preview && h('button', { type: 'button', class: 'link preview-button', 'aria-label': t('Preview {name}', { name: a.name }), onclick: () => preview(ref, a) }, t('Preview'))))),
+        zipUrl && h('a', { class: 'download-all', href: zipUrl, download: '' }, icon('download'), t('Download all ({n})', { n: mail.attachments.length })));
+      const actions = h('div', { class: 'turn-actions' },
+        h('button', { type: 'button', class: 'tool', 'aria-label': t('Reply to this mail'), onclick: () => this.onWrite('reply') }, icon('reply'), t('Reply')),
+        h('button', { type: 'button', class: 'tool', 'aria-label': t('Reply all to this mail'), onclick: () => this.onWrite('all') }, icon('reply-all'), t('Reply all')),
+        h('button', { type: 'button', class: 'tool', 'aria-label': t('Forward this mail'), onclick: () => this.onWrite('forward') }, icon('forward'), t('Forward')));
+      this.body.replaceChildren(...[h('dl', { class: 'people' }, line(t('From'), [mail.from]), line(t('To'), mail.to), line(t('Cc'), mail.cc), line(t('Bcc'), mail.bcc)), images, h('div', { class: 'paper' }, frame), files, actions].filter(Boolean));
+      await Promise.race([shown, new Promise((r) => setTimeout(r, 4000))]);
+    } catch (error) {
+      this.#loaded = false;
+      this.body.replaceChildren(h('p', { class: 'problem' }, error.message, ' ', h('button', { type: 'button', class: 'link', onclick: () => { this.ready = this.#load(); } }, t('Try again'))));
+    }
+  }
+}
+export { peopleNames };

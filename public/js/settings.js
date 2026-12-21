@@ -1,0 +1,184 @@
+// Settings: the theme, whether the sidebar is narrow and column widths are kept on this computer only;
+// the signature is kept by the app for the account.
+import { h, api, toast, MAC, SYSTEM } from './util.js';
+import { openDialog } from './ui.js';
+import { CATEGORIES, sortingRules } from './labels.js';
+import { manageReplies } from './replies.js';
+import { loadSignature, saveSignature, signatureEditor, forgetSignature } from './signature.js';
+import { t, lang, setLang, calendar, setCalendar, LANGUAGES } from './i18n.js';
+
+const THEME = 'eunite-inbox-theme'; // also read by theme.js before the page paints
+const NAV = 'eunite-inbox-nav';
+const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private mode: not remembered */ } };
+
+// Appearance: applied by theme.js (also before the page paints). Each is kept on this computer only.
+const APPEARANCE = { theme: [THEME, ['light', 'dark', 'system'], 'light'], density: ['eunite-inbox-density', ['comfortable', 'compact'], 'comfortable'], text: ['eunite-inbox-text', ['xsmall', 'small', 'normal', 'large', 'larger'], 'normal'],
+  groupCount: ['eunite-inbox-group-count', ['all', 'waiting'], 'all'] }; // the number next to each group: all conversations, or New + Waiting
+export const appearance = (name) => { const [key, values, fallback] = APPEARANCE[name]; const v = read(key); return values.includes(v) ? v : fallback; };
+export function setAppearance(name, value) {
+  write(APPEARANCE[name][0], value);
+  window.euniteAppearance?.();
+  window.dispatchEvent(new Event('eunite-appearance')); // for what the page draws itself, e.g. the group counts
+}
+export const theme = () => appearance('theme');
+export const setTheme = (value) => setAppearance('theme', value);
+
+/** Width in pixels that the agent dragged a column to, or null for the default. */
+export const savedWidth = (key) => Number(read(`eunite-inbox-${key}-width`)) || null;
+export function saveWidth(key, width) {
+  if (width) write(`eunite-inbox-${key}-width`, String(width));
+  else try { localStorage.removeItem(`eunite-inbox-${key}-width`); } catch { /* not remembered anyway */ }
+}
+
+const SEND_DELAY = 'eunite-inbox-send-delay';
+const DELAYS = [0, 5, 10, 20];
+/** Seconds to wait before a mail goes out, so it can be undone. */
+export const sendDelay = () => { const v = Number(read(SEND_DELAY) ?? 5); return DELAYS.includes(v) ? v : 5; };
+
+const NOTIFY = 'eunite-inbox-notify';
+export const notifyEnabled = () => read(NOTIFY) !== 'off';
+const setNotify = (on) => write(NOTIFY, on ? 'on' : 'off');
+
+export const navCollapsed = () => read(NAV) === 'collapsed';
+export const setNavCollapsed = (collapsed) => write(NAV, collapsed ? 'collapsed' : 'expanded');
+
+const choice = (value, label, hint) => h('label', { class: `theme-choice theme-${value}` },
+  h('input', { type: 'radio', name: 'theme', value, checked: theme() === value, onchange: () => setTheme(value) }),
+  h('span', { class: 'theme-preview', 'aria-hidden': 'true' }, h('span', {}), h('span', {}), h('span', {})),
+  h('span', { class: 'theme-text' }, h('strong', {}, label), h('small', {}, hint)));
+
+const select = (id, name, options) => h('select', { id, onchange: (e) => setAppearance(name, e.target.value) },
+  options.map(([value, label]) => h('option', { value, selected: appearance(name) === value }, label)));
+
+const restorePicker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: restore });
+const restoreButton = () => h('button', { type: 'button', onclick: () => restorePicker.click() }, t('Restore from a file…'));
+
+/** Adds a backup file to this PC: nothing here is removed. */
+async function restore() {
+  const [file] = restorePicker.files;
+  restorePicker.value = '';
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { toast(t('This is not an eUnite Inbox backup file.')); return; }
+  if (data?.app !== 'eUnite Inbox') { toast(t('This is not an eUnite Inbox backup file.')); return; }
+  try {
+    const r = await api('POST', 'backup', data);
+    forgetSignature();
+    const parts = [t('{n} conversations', { n: r.conversations }), t('{n} new tags', { n: r.tags }), t('{n} saved replies', { n: r.replies })];
+    if (r.signature) parts.push(t('your signature'));
+    toast(`${t('Restored {parts}.', { parts: parts.join(', ') })}${r.unmatched ? ` ${t('{n} conversations are not in this mailbox.', { n: r.unmatched })}` : ''}`, undefined, 10000);
+  } catch (error) { toast(error.message); }
+}
+
+/** Appearance changes at once so it can be tried; Cancel puts it back. Save keeps it and the rest. */
+/** How mail is sorted into the four categories: the same words as the sidebar tooltips. */
+function rulesSection({ autoDoneDays, historyDays } = {}) {
+  const r = sortingRules(autoDoneDays, historyDays);
+  return h('fieldset', { class: 'rules-settings' }, h('legend', {}, t('How mail is sorted')),
+    h('p', { class: 'hint' }, r.turn),
+    h('ol', { class: 'rules' }, r.order.map((key) => h('li', {}, h('strong', {}, CATEGORIES[key].name), h('span', {}, r.rules[key])))),
+    h('p', { class: 'rule-exception' }, h('strong', {}, t('Exception: ')), r.exception),
+    h('ul', { class: 'rules-also hint' }, r.also.map((text) => h('li', {}, text))));
+}
+
+/**
+ * Remember me on this PC (desktop app only): whether the password is kept, and whether it is forgotten
+ * after 7 days without the app running. Hidden where the system cannot encrypt it (or on a shared server).
+ */
+async function rememberSection() {
+  let status;
+  try { status = await api('GET', 'remember'); } catch { status = { available: false }; }
+  if (!status.available) return { element: '', save: async () => {} };
+  const autoRevoke = h('input', { type: 'checkbox', id: 'auto-revoke', checked: status.autoRevoke !== false, disabled: !status.saved });
+  const line = h('p', { class: 'hint remember-status' });
+  const forgetButton = h('button', { type: 'button', hidden: !status.saved, onclick: async () => {
+    try { status = await api('DELETE', 'remember'); draw(); toast(t('Your password is no longer kept on this PC.')); } catch (error) { toast(error.message); }
+  } }, t('Forget my password now'));
+  const draw = () => {
+    line.textContent = status.saved ? t('Your password is remembered for {email}, so the app signs in by itself.', { email: status.address })
+      : t('Your password is not kept on this PC. Tick Remember me when you sign in to keep it.');
+    autoRevoke.disabled = !status.saved;
+    forgetButton.hidden = !status.saved;
+  };
+  draw();
+  return {
+    element: h('fieldset', { class: 'notify-settings remember-settings' }, h('legend', {}, t('Sign-in on this PC')), line,
+      h('label', { class: 'check-line', for: 'auto-revoke' }, autoRevoke, t('Forget my password after {n} days without using the app', { n: status.days ?? 7 })),
+      h('p', { class: 'hint' }, t('Recommended. The days count from the last time the app was open and signed in.')), forgetButton),
+    async save() {
+      if (status.saved && autoRevoke.checked !== (status.autoRevoke !== false)) status = await api('PUT', 'remember', { autoRevoke: autoRevoke.checked });
+    },
+  };
+}
+
+/** Appearance and the rest; `session` is /api/session, for the sorting rules' numbers. */
+export async function openSettings(session = {}) {
+  const before = Object.fromEntries(Object.keys(APPEARANCE).map((name) => [name, appearance(name)]));
+  let editor = null;
+  let unavailable = '';
+  try { editor = signatureEditor(await loadSignature()); } catch (error) { unavailable = `${t('The signature cannot be loaded right now.')} ${error.message}`; }
+  let saved = false;
+  const notify = h('input', { type: 'checkbox', id: 'notify', checked: notifyEnabled() });
+  const language = h('select', { id: 'language' }, LANGUAGES.map(([value, label]) => h('option', { value, lang: value, selected: lang() === value }, label)));
+  let yearsChosen = false; // untouched, the years follow the language: Buddhist in Thai, Gregorian in English
+  const years = h('select', { id: 'calendar', onchange: () => { yearsChosen = true; } }, [['gregory', t('Gregorian (2026)')], ['buddhist', t('Buddhist (2569)')]].map(([value, label]) => h('option', { value, selected: calendar() === value }, label)));
+  const signIn = await rememberSection();
+  const delay = h('select', { id: 'send-delay' }, DELAYS.map((v) => h('option', { value: String(v), selected: v === sendDelay() }, v ? t('{n} seconds', { n: v }) : t('Off: send at once'))));
+  openDialog({
+    title: t('Settings'),
+    wide: true,
+    submit: t('Save'),
+    body: [
+      h('fieldset', { class: 'notify-settings language-settings' }, h('legend', {}, t('Language and dates')),
+        h('div', { class: 'appearance-row' },
+          h('div', {}, h('label', { for: 'language' }, t('Language')), language),
+          h('div', {}, h('label', { for: 'calendar' }, t('Years in dates')), years)),
+        h('p', { class: 'hint' }, t('Mail you send stays as you write it; only the app’s own words change. Saved on this computer only.'))),
+      rulesSection(session),
+      h('fieldset', { class: 'themes' }, h('legend', {}, t('Appearance')),
+        choice('light', t('Light'), t('White and pale blue surfaces')),
+        choice('dark', t('Dark'), t('Deep navy, easier on the eyes at night')),
+        choice('system', t('Same as {system}', { system: SYSTEM }), t('Light or dark, following the {system} setting', { system: SYSTEM })),
+        h('div', { class: 'appearance-row' },
+          h('div', {}, h('label', { for: 'density' }, t('List density')), select('density', 'density', [['comfortable', t('Comfortable')], ['compact', t('Compact: more on screen')]])),
+          h('div', {}, h('label', { for: 'text-size' }, t('Text size')), select('text-size', 'text', [['xsmall', t('Extra small')], ['small', t('Small')], ['normal', t('Normal')], ['large', t('Large')], ['larger', t('Larger')]]))),
+        h('p', { class: 'hint' }, t('Saved on this computer only.'))),
+      h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Groups')),
+        h('label', { for: 'group-count' }, t('Number next to each group')),
+        select('group-count', 'groupCount', [['all', t('All conversations')], ['waiting', t('Waiting for a reply (New and Waiting for Respond)')]]),
+        h('p', { class: 'hint' }, t('Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only.'))),
+      h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Notifications')),
+        h('label', { class: 'check-line', for: 'notify' }, notify, t('Tell me when new mail is waiting for a reply')),
+        h('p', { class: 'hint' }, MAC ? t('A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.')
+          : t('A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only.'))),
+      h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Undo send')),
+        h('label', { for: 'send-delay' }, t('Wait before sending')), delay,
+        h('p', { class: 'hint' }, t('Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only.'))),
+      signIn.element,
+      h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Saved replies')),
+        h('button', { type: 'button', onclick: manageReplies }, t('Manage saved replies…'))),
+      h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Backup')),
+        h('p', { class: 'hint' }, t('Tags, conversations you moved or snoozed, saved replies and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.')),
+        h('div', { class: 'backup-row' }, h('a', { class: 'button-link', href: '/api/backup', download: '' }, t('Export to a file')), restoreButton(), restorePicker)),
+      h('fieldset', { class: 'signature-settings' }, h('legend', {}, t('Signature')),
+        h('p', { class: 'hint' }, t('Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.')),
+        editor ? editor.element : h('p', { class: 'problem' }, unavailable)),
+    ],
+    onSubmit: async () => {
+      if (editor) await saveSignature(editor.html());
+      await signIn.save();
+      setNotify(notify.checked);
+      write(SEND_DELAY, delay.value);
+      if (notify.checked && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission();
+      saved = true;
+      // A new language or year style: draw the whole app again. The session stays signed in.
+      if (language.value !== lang() || (yearsChosen && years.value !== calendar())) {
+        setLang(language.value);
+        if (yearsChosen) setCalendar(years.value);
+        location.reload();
+      }
+    },
+    onClose: () => { if (!saved) for (const [name, value] of Object.entries(before)) setAppearance(name, value); },
+  });
+}
