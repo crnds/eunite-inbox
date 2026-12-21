@@ -34,6 +34,12 @@ async function launch(env = {}) {
   page = await electronApp.firstWindow();
 }
 
+/** Opens Settings on one of its sections (the list on the left; Settings remembers the last one, so always pick). */
+async function openSettings(section, settings = 'Settings') {
+  await page.getByRole('button', { name: settings, exact: true }).click();
+  await page.getByRole('tab', { name: section, exact: true }).click();
+}
+
 after(async () => {
   await electronApp?.close();
   mail?.stop();
@@ -118,7 +124,7 @@ test('make a tag, put it on a conversation, find it in the sidebar, take it off'
 test('groups: the team defaults above Tags; a new group finds the client by domain; its number follows Settings', async () => {
   assert.deepEqual(await page.locator('nav h2').allTextContents(), ['Groups', 'Tags']);
   assert.deepEqual(await page.locator('nav .group-list .nav-label').allTextContents(), ['@crg.co.th', '@greenfoodfactory.com', '@somtamnua.com',
-    'HRBP Responded', 'HRBP Waiting...', 'Payroll Responded', 'Payroll Waiting...'], 'from desktop/settings.json');
+    'Area Responded', 'Area Waiting...', 'HRBP Responded', 'HRBP Waiting...', 'Payroll Responded', 'Payroll Waiting...'], 'from desktop/settings.json');
   // A built-in group opens like the agent's own, with its filter ticked, and can be changed.
   await page.locator('nav').getByRole('link', { name: /Payroll Waiting\.\.\./ }).click();
   await page.getByRole('heading', { name: 'Payroll Waiting... · Waiting for Respond' }).waitFor();
@@ -140,7 +146,7 @@ test('groups: the team defaults above Tags; a new group finds the client by doma
 
   const count = (n, name = '@client.test') => page.waitForFunction(([want, label]) => [...document.querySelectorAll('nav .group-list a')].find((a) => a.textContent.includes(label))?.querySelector('.count').textContent === want, [n, name]);
   await count('1');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings('Appearance');
   await page.getByRole('combobox', { name: 'Number next to each group' }).selectOption('waiting');
   await count(''); // nothing waits for a reply: the answered conversation is not counted
   await page.getByRole('button', { name: 'Cancel' }).click();
@@ -324,7 +330,7 @@ test('filters and sorting above the list; search marks what it found', async () 
   await page.getByRole('button', { name: 'With attachments' }).click();
   await page.getByRole('link', { name: /Report is blank/ }).waitFor();
 
-  await page.getByRole('searchbox', { name: 'Search all mail' }).fill('blank');
+  await page.getByRole('combobox', { name: 'Search all mail' }).fill('blank');
   await page.keyboard.press('Enter');
   await page.locator('.rows mark', { hasText: 'blank' }).first().waitFor();
   await page.getByRole('button', { name: 'Clear search' }).click();
@@ -380,7 +386,7 @@ test('the sidebar and the list are resized by dragging their borders, and keep t
 });
 
 test('a signature with a pasted logo is made in Settings and shown in new mail', async () => {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings('Writing');
   const editor = page.getByRole('textbox', { name: 'Signature' });
   await editor.click();
   await page.keyboard.type('Ann Support');
@@ -414,7 +420,7 @@ test('a signature with a pasted logo is made in Settings and shown in new mail',
 
 test('appearance: the theme can follow Windows or macOS; the list can be compact; text size scales the whole screen', async () => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings('Appearance');
   await page.getByRole('radio', { name: /Same as (Windows|macOS)/ }).check();
   await page.getByRole('combobox', { name: 'List density' }).selectOption('compact');
   const compose = page.locator('nav .compose');
@@ -436,7 +442,7 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
 });
 
 test('the dark theme is chosen in Settings and kept after a reload', async () => {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings('Appearance');
   await page.getByRole('radio', { name: /Dark/ }).check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.reload();
@@ -489,7 +495,7 @@ test('the open conversation fills the reading pane: no empty strip on the right'
 test('the sorting rules are in Settings and on the sidebar categories', async () => {
   const done = page.locator('nav').getByRole('link', { name: /^Done/ });
   assert.match(await done.getAttribute('title'), /^Done\nThe last turn is our reply, 14 or more days ago\.\nOr you moved it here by hand/);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings('Sorting');
   const rules = page.getByRole('group', { name: 'How mail is sorted' });
   await rules.getByText('No turns at all.').waitFor();
   assert.deepEqual(await rules.locator('.rules strong').allTextContents(), ['Other', 'New', 'Waiting for Respond', 'Done', 'Responded']);
@@ -567,7 +573,7 @@ test('Remember me: the app signs in by itself after a restart, until 7 days with
   await inbox(); // no sign-in form
 
   // Settings: auto-forget is on, and can be turned off.
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings('Account and data');
   const box = page.getByRole('group', { name: 'Sign-in on this PC' });
   await box.getByText(`Your password is remembered for ${ANN}`).waitFor();
   assert.equal(await box.getByLabel('Forget my password after 7 days without using the app').isChecked(), true, 'on by default');
@@ -600,7 +606,7 @@ test('Thai: the sign-in screen and Settings switch the language; dates use Buddh
   await page.getByRole('link', { name: /Report is blank/ }).click();
   await page.locator('.turn-head time').first().waitFor();
   const opened = await page.evaluate(() => location.hash);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings('General');
   await page.getByLabel('Language', { exact: true }).selectOption('th');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.locator('nav').getByRole('link', { name: /^รอตอบกลับ/ }).waitFor(); // the page reloads in Thai, still signed in
@@ -609,7 +615,7 @@ test('Thai: the sign-in screen and Settings switch the language; dates use Buddh
   await page.locator('.turn-head time').first().waitFor();
   assert.match(await page.locator('.turn-head time').first().textContent(), new RegExp(String(year + 543)), 'Buddhist years in Thai');
 
-  await page.getByRole('button', { name: 'การตั้งค่า', exact: true }).click();
+  await openSettings('ทั่วไป', 'การตั้งค่า');
   await page.getByLabel('ปีในวันที่').selectOption('gregory');
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await page.waitForFunction((y) => document.querySelector('.turn-head time')?.textContent.includes(String(y)), year);
@@ -656,7 +662,7 @@ test('Update Version: one click installs the new release and the agent stays sig
     assert.equal(existsSync(remembered), false, 'Remember me is off');
 
     // Settings shows this version and the new one.
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings('Version');
     const box = page.getByRole('group', { name: 'Version' });
     await box.getByText(`eUnite Inbox ${current}`).waitFor();
     await box.getByText('Version 9.9.9 is out.').waitFor();
@@ -685,7 +691,7 @@ test('Update Version: one click installs the new release and the agent stays sig
 
     // Nothing newer: Settings says so after Check for update.
     feed.version = current;
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings('Version');
     await page.getByRole('button', { name: 'Check for update' }).click();
     await page.getByRole('group', { name: 'Version' }).getByText('You have the newest version.').waitFor();
     await page.getByRole('button', { name: 'Cancel' }).click();
