@@ -113,6 +113,26 @@ async function rememberSection() {
   };
 }
 
+/**
+ * The mailbox numbers: per folder, mails on the mail server and mails in the app, and the conversations they make.
+ * For finding out why mail seems to be missing (also written to the log as "folder counted").
+ */
+async function mailboxSection() {
+  let info;
+  try { info = await api('GET', 'mailbox'); } catch { return ''; }
+  const n = (value) => (value ?? 0).toLocaleString(lang());
+  const name = (f) => (f.sent ? t('Sent') : f.path.toUpperCase() === 'INBOX' ? t('Inbox') : f.path);
+  const lines = info.folders.map((f) => h('li', {}, `${name(f)}: `,
+    f.onServer === null ? t('{app} mails in the app; the mail server has not been read yet.', { app: n(f.loaded) })
+      : t('{app} of {server} mails are in the app.', { app: n(f.loaded), server: n(f.onServer) }),
+    f.exists !== null && f.onServer !== null && f.exists !== f.onServer ? ` ${t('(The mail server reports {n} in this folder.)', { n: n(f.exists) })}` : ''));
+  return h('fieldset', { class: 'replies-settings mailbox-settings' }, h('legend', {}, t('Mailbox')),
+    h('ul', { class: 'mailbox-counts' }, lines),
+    h('p', { class: 'hint' }, `${t('{n} conversations', { n: info.conversations })}. `,
+      info.loadingOlder ? t('Older mail is still loading.') : t('Every mail of these folders is loaded.'), ' ',
+      t('A conversation holds a mail and its replies, so there are fewer conversations than mails. Other folders are read from the mail server when you open them.')));
+}
+
 /** Appearance and the rest; `session` is /api/session, for the sorting rules' numbers. */
 export async function openSettings(session = {}) {
   const before = Object.fromEntries(Object.keys(APPEARANCE).map((name) => [name, appearance(name)]));
@@ -124,7 +144,7 @@ export async function openSettings(session = {}) {
   const language = h('select', { id: 'language' }, LANGUAGES.map(([value, label]) => h('option', { value, lang: value, selected: lang() === value }, label)));
   let yearsChosen = false; // untouched, the years follow the language: Buddhist in Thai, Gregorian in English
   const years = h('select', { id: 'calendar', onchange: () => { yearsChosen = true; } }, [['gregory', t('Gregorian (2026)')], ['buddhist', t('Buddhist (2569)')]].map(([value, label]) => h('option', { value, selected: calendar() === value }, label)));
-  const [signIn, version] = await Promise.all([rememberSection(), versionSection()]);
+  const [signIn, version, mailbox] = await Promise.all([rememberSection(), versionSection(), mailboxSection()]);
   const delay = h('select', { id: 'send-delay' }, DELAYS.map((v) => h('option', { value: String(v), selected: v === sendDelay() }, v ? t('{n} seconds', { n: v }) : t('Off: send at once'))));
   openDialog({
     title: t('Settings'),
@@ -159,6 +179,7 @@ export async function openSettings(session = {}) {
       signIn.element,
       h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Saved replies')),
         h('button', { type: 'button', onclick: manageReplies }, t('Manage saved replies…'))),
+      mailbox,
       h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Backup')),
         h('p', { class: 'hint' }, t('Tags, conversations you moved or snoozed, saved replies and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.')),
         h('div', { class: 'backup-row' }, h('a', { class: 'button-link', href: '/api/backup', download: '' }, t('Export to a file')), restoreButton(), restorePicker)),

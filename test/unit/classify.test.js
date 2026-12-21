@@ -31,7 +31,7 @@ test('new holds only the first client mail with no reply; a second client mail g
   const a = [mail(CLIENT, SELF, 3)];
   assert.deepEqual(run(a), { status: 'new', since: NOW - 3 * DAY, reason: 'rule' });
   a.push(mail(CLIENT, SELF, 1));
-  assert.deepEqual(run(a), { status: 'waiting', since: NOW - 3 * DAY, reason: 'rule' }, 'the wait still counts from the first mail');
+  assert.deepEqual(run(a), { status: 'waiting', since: NOW - 1 * DAY, reason: 'rule' }, 'the wait counts from the latest client mail');
   assert.equal(status([mail(CLIENT, SELF, 3), mail(CLIENT, SELF, 3, { auto: 2 })]), 'new', 'an automatic reply is not a second turn');
   assert.equal(status([mail(SELF, CLIENT, 3), mail(CLIENT, SELF, 1)]), 'waiting', 'we wrote first: not new');
   assert.equal(status([mail('news@shop.com', SELF, 3, { auto: 1 }), mail(CLIENT, SELF, 1)]), 'new', 'newsletters before it are not turns');
@@ -39,9 +39,9 @@ test('new holds only the first client mail with no reply; a second client mail g
   assert.equal(status(moved, mark('waiting', moved)), 'waiting', 'moved to Waiting by hand stays there');
 });
 
-test('waiting time counts from the first unanswered mail', () => {
+test('waiting time counts from the latest client mail', () => {
   const r = run([mail(CLIENT, SELF, 9), mail(SELF, CLIENT, 8), mail(CLIENT, SELF, 5), mail(CLIENT, SELF, 1)]);
-  assert.equal(r.since, NOW - 5 * DAY);
+  assert.equal(r.since, NOW - 1 * DAY);
 });
 
 test('responded becomes done only after 14 days', () => {
@@ -178,7 +178,7 @@ test('a snooze hides the conversation until its time, then it is back in Waiting
   assert.equal(woke.reason, 'snooze-ended');
   assert.equal(woke.since, a[0].receivedAt, 'the wait counts from the client mail');
   a.push(mail(CLIENT, SELF, 0));
-  assert.deepEqual(run(a, snooze), { status: 'waiting', since: a[0].receivedAt, reason: 'rule' }, 'a second client mail is not new');
+  assert.deepEqual(run(a, snooze), { status: 'waiting', since: a[1].receivedAt, reason: 'rule' }, 'a second client mail is not new');
 });
 
 test('a group’s filter: waiting for our reply or answered, by who wrote last, however old', () => {

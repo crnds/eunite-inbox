@@ -249,6 +249,9 @@ export function openDatabase(dataDir) {
 
     folder: (accountId, folder) => q('SELECT uidvalidity, last_uid AS lastUid, older_than AS olderThan FROM folders WHERE account_id = ? AND path = ?').get(accountId, folder),
 
+    /** How many mails of each folder are in the app: folder -> count. For the mailbox numbers in Settings and the log. */
+    mailCounts: (accountId) => new Map(q('SELECT folder, count(*) AS n FROM messages WHERE account_id = ? AND uid IS NOT NULL GROUP BY folder').all(accountId).map((r) => [r.folder, r.n])),
+
     /** Whether older mail is still being loaded into any folder. */
     loadingOlder: (accountId) => !!q('SELECT 1 FROM folders WHERE account_id = ? AND older_than > 0').get(accountId),
 

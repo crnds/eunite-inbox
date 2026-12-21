@@ -39,6 +39,12 @@ test('the newest mail shows at once and the rest of the mailbox follows', async 
   }
   assert.equal(all.loadingOlder, false);
   assert.equal(all.total, OLD, 'every mail, the two Contract mails as one conversation');
+  // Settings → Mailbox: the numbers that tell missing mail from mail grouped into conversations.
+  const counts = (await ann.get('/api/mailbox')).body;
+  const inbox = counts.folders.find((f) => f.path === 'INBOX');
+  assert.deepEqual([inbox.exists, inbox.onServer, inbox.loaded, inbox.loadingOlder, inbox.sent], [OLD + 1, OLD + 1, OLD + 1, false, false]);
+  assert.equal(counts.conversations, OLD, 'one fewer than the mails: Contract and its reply are one');
+  assert.equal(counts.loadingOlder, false);
   assert.equal(all.items[0].subject, 'Contract', 'named after its first mail now that it is in');
 
   const joined = (await ann.get(`/api/conversations/${contract.id}`)).body;

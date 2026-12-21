@@ -26,11 +26,11 @@ export function isTeamMember(member, teamDomains = []) {
   return teamDomains.some((t) => domain === t || domain.endsWith(`.${t}`) || t.endsWith(`.${domain}`));
 }
 
-/** Every address in From, Reply-To, To and Cc of the conversation, except the agent's own and the team's. */
+/** Every From address of the conversation, except the agent's own and the team's. To, Cc and Reply-To do not count. */
 export function outsideAddresses(messages, { self, teamDomains = [] }) {
   const team = (address) => address === self || teamDomains.includes(domainOf(address));
   const found = new Set();
-  for (const m of messages) for (const a of [m.from, ...(m.replyTo ?? []), ...(m.to ?? [])]) if (a && !team(a)) found.add(a.toLowerCase());
+  for (const { from: a } of messages) if (a && !team(a)) found.add(a.toLowerCase());
   return [...found];
 }
 

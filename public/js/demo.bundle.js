@@ -273,7 +273,7 @@
     "Create group": "สร้างกลุ่ม",
     "Domains and addresses": "โดเมนและที่อยู่อีเมล",
     "Add": "เพิ่ม",
-    "@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with one of them shows in the group by itself.": "@abc.com สำหรับทุกคนที่ abc.com หรือที่อยู่เดียว เช่น john@smith.com ทุกบทสนทนากับรายชื่อเหล่านี้จะแสดงในกลุ่มเอง",
+    "@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.": "@abc.com สำหรับทุกคนที่ abc.com หรือที่อยู่เดียว เช่น john@smith.com ทุกบทสนทนาที่มีอีเมลจากรายชื่อเหล่านี้จะแสดงในกลุ่มเอง",
     "Name": "ชื่อ",
     "Delete the group “{name}”?": "ลบกลุ่ม “{name}” หรือไม่",
     "Only the group goes. The conversations and their mail stay as they are.": "ลบเฉพาะกลุ่ม บทสนทนาและอีเมลยังอยู่เหมือนเดิม",
@@ -423,7 +423,14 @@
     "(no subject)": "(ไม่มีเรื่อง)",
     "No connection to eUnite Inbox. Check your network, then try again.": "เชื่อมต่อ eUnite Inbox ไม่ได้ ตรวจสอบเครือข่ายแล้วลองอีกครั้ง",
     "The server did not answer properly. Try again.": "เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง ลองอีกครั้ง",
-    // A group's filter (public/js/groups.js)
+    // Settings → Mailbox (public/js/settings.js)
+    "Mailbox": "กล่องจดหมาย",
+    "{app} mails in the app; the mail server has not been read yet.": "ในแอป {app} ฉบับ ยังไม่ได้อ่านจากเซิร์ฟเวอร์อีเมล",
+    "{app} of {server} mails are in the app.": "อยู่ในแอปแล้ว {app} จาก {server} ฉบับ",
+    "(The mail server reports {n} in this folder.)": "(เซิร์ฟเวอร์อีเมลแจ้งว่าโฟลเดอร์นี้มี {n} ฉบับ)",
+    "Older mail is still loading.": "ยังโหลดอีเมลเก่าอยู่",
+    "Every mail of these folders is loaded.": "โหลดอีเมลในโฟลเดอร์เหล่านี้ครบแล้ว",
+    "A conversation holds a mail and its replies, so there are fewer conversations than mails. Other folders are read from the mail server when you open them.": "หนึ่งบทสนทนารวมอีเมลและคำตอบไว้ด้วยกัน จำนวนบทสนทนาจึงน้อยกว่าจำนวนอีเมล โฟลเดอร์อื่นจะอ่านจากเซิร์ฟเวอร์อีเมลเมื่อคุณเปิด",
     "No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.": "ตอนนี้ไม่มีบทสนทนาในกลุ่มนี้ที่อยู่ใน “{filter}” แก้ไขกลุ่มเพื่อเปลี่ยนตัวกรอง",
     "Filter": "ตัวกรอง",
     "The client wrote last and is waiting for your reply.": "ลูกค้าเขียนมาล่าสุดและกำลังรอคุณตอบ",
@@ -731,9 +738,7 @@
     return null;
   }
   function waitingSince(turns, fallback) {
-    const lastReply = turns.findLastIndex((m) => m.label === "reply");
-    const unanswered2 = turns.slice(lastReply + 1);
-    return (unanswered2[0] ?? turns.findLast((m) => m.label === "client"))?.receivedAt ?? fallback;
+    return turns.findLast((m) => m.label === "client")?.receivedAt ?? fallback;
   }
 
   // src/mail/query.js
@@ -790,7 +795,7 @@
   function outsideAddresses(messages, { self, teamDomains = [] }) {
     const team = (address) => address === self || teamDomains.includes(domainOf2(address));
     const found = /* @__PURE__ */ new Set();
-    for (const m of messages) for (const a of [m.from, ...m.replyTo ?? [], ...m.to ?? []]) if (a && !team(a)) found.add(a.toLowerCase());
+    for (const { from: a } of messages) if (a && !team(a)) found.add(a.toLowerCase());
     return [...found];
   }
   function inGroup(addresses, members) {
@@ -2239,6 +2244,37 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }
     };
   }
+  async function mailboxSection() {
+    let info;
+    try {
+      info = await api("GET", "mailbox");
+    } catch {
+      return "";
+    }
+    const n = (value) => (value ?? 0).toLocaleString(lang());
+    const name = (f) => f.sent ? t("Sent") : f.path.toUpperCase() === "INBOX" ? t("Inbox") : f.path;
+    const lines = info.folders.map((f) => h(
+      "li",
+      {},
+      `${name(f)}: `,
+      f.onServer === null ? t("{app} mails in the app; the mail server has not been read yet.", { app: n(f.loaded) }) : t("{app} of {server} mails are in the app.", { app: n(f.loaded), server: n(f.onServer) }),
+      f.exists !== null && f.onServer !== null && f.exists !== f.onServer ? ` ${t("(The mail server reports {n} in this folder.)", { n: n(f.exists) })}` : ""
+    ));
+    return h(
+      "fieldset",
+      { class: "replies-settings mailbox-settings" },
+      h("legend", {}, t("Mailbox")),
+      h("ul", { class: "mailbox-counts" }, lines),
+      h(
+        "p",
+        { class: "hint" },
+        `${t("{n} conversations", { n: info.conversations })}. `,
+        info.loadingOlder ? t("Older mail is still loading.") : t("Every mail of these folders is loaded."),
+        " ",
+        t("A conversation holds a mail and its replies, so there are fewer conversations than mails. Other folders are read from the mail server when you open them.")
+      )
+    );
+  }
   async function openSettings(session = {}) {
     const before = Object.fromEntries(Object.keys(APPEARANCE).map((name) => [name, appearance(name)]));
     let editor = null;
@@ -2255,7 +2291,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const years = h("select", { id: "calendar", onchange: () => {
       yearsChosen = true;
     } }, [["gregory", t("Gregorian (2026)")], ["buddhist", t("Buddhist (2569)")]].map(([value, label]) => h("option", { value, selected: calendar() === value }, label)));
-    const [signIn, version] = await Promise.all([rememberSection(), versionSection()]);
+    const [signIn, version, mailbox2] = await Promise.all([rememberSection(), versionSection(), mailboxSection()]);
     const delay = h("select", { id: "send-delay" }, DELAYS.map((v) => h("option", { value: String(v), selected: v === sendDelay() }, v ? t("{n} seconds", { n: v }) : t("Off: send at once"))));
     openDialog({
       title: t("Settings"),
@@ -2320,6 +2356,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h("legend", {}, t("Saved replies")),
           h("button", { type: "button", onclick: manageReplies }, t("Manage saved replies…"))
         ),
+        mailbox2,
         h(
           "fieldset",
           { class: "replies-settings" },
@@ -3144,7 +3181,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             add();
             entry.focus();
           } }, icon("plus"), t("Add"))),
-          h("p", { class: "hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with one of them shows in the group by itself.")),
+          h("p", { class: "hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.")),
           h("label", { for: "group-name" }, t("Name")),
           name,
           h(

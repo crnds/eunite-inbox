@@ -206,6 +206,13 @@ export async function createServer(config, { logger = true, remember = null, upd
     return { restarting: true, version: ready.version };
   });
 
+  // The mailbox numbers (Settings → Mailbox): per folder, mails on the mail server and mails in the app; conversations.
+  app.get('/api/mailbox', async (req) => ({
+    folders: req.mailbox.counts(),
+    conversations: listConversations(config, db, req.mailbox, ALL, 1, Date.now()).total,
+    loadingOlder: req.mailbox.loadingOlder,
+  }));
+
   app.get('/api/session', async (req) => ({
     email: req.mailbox.address,
     name: db.senderName(req.mailbox.account.id),

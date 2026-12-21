@@ -128,11 +128,9 @@ export function replyState({ status, reason, lastTurn: turn }) {
   return null;
 }
 
-/** The client has waited since their first mail after our last reply, not since their latest nudge. */
+/** The client has waited since their latest mail. */
 function waitingSince(turns, fallback) {
-  const lastReply = turns.findLastIndex((m) => m.label === 'reply');
-  const unanswered = turns.slice(lastReply + 1);
-  return (unanswered[0] ?? turns.findLast((m) => m.label === 'client'))?.receivedAt ?? fallback;
+  return turns.findLast((m) => m.label === 'client')?.receivedAt ?? fallback;
 }
 
 export { PERSON, BULK, AUTOMATIC };

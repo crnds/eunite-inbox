@@ -55,6 +55,8 @@ export class Mailbox extends EventEmitter {
   #modseq = new Map();   // folder -> highest MODSEQ seen (CONDSTORE servers)
   #flagsAt = new Map();  // folder -> when all flags were last read (other servers)
   #flagsDue = new Set(); // folders the server said had flag changes
+  #counted = new Map();  // folder -> the numbers last written to the log
+  onServer = new Map();  // folder -> { exists, found }: the server's EXISTS and what its UID SEARCH ALL found, at the last round
 
   constructor({ config, db, address, password, log }) {
     super();
@@ -220,7 +222,30 @@ export class Mailbox extends EventEmitter {
     const wasLoading = this.loadingOlder;
     // Also when the last batch held nothing new, so the list stops saying "Loading older mail".
     if (this.db.applySync(this.account.id, this.address, changes) || (wasLoading && !this.loadingOlder)) this.emit('change');
+    this.#logCounts();
     if (this.loadingOlder) this.#later(LOAD_PAUSE_MS, () => this.sync().catch((e) => this.#warn('sync', e)));
+  }
+
+  /**
+   * The mailbox numbers, for Settings and for finding out why mail seems to be missing:
+   * per folder, the mails on the server and the mails in the app.
+   */
+  counts() {
+    const loaded = this.account ? this.db.mailCounts(this.account.id) : new Map();
+    return this.folders.map((path) => {
+      const server = this.onServer.get(path);
+      return { path, sent: path === this.sentPath, exists: server?.exists ?? null, onServer: server?.found ?? null, loaded: loaded.get(path) ?? 0, loadingOlder: (this.db.folder(this.account?.id, path)?.olderThan ?? 0) > 0 };
+    });
+  }
+
+  /** One log line per folder whenever its numbers change: no mail text, only counts. */
+  #logCounts() {
+    for (const c of this.counts()) {
+      const key = `${c.exists}/${c.onServer}/${c.loaded}/${c.loadingOlder}`;
+      if (this.#counted.get(c.path) === key) continue;
+      this.#counted.set(c.path, key);
+      this.log.info({ account: this.address, folder: c.path, exists: c.exists, onServer: c.onServer, loaded: c.loaded, loadingOlder: c.loadingOlder }, 'folder counted');
+    }
   }
 
   /** The whole mailbox is shown, but a big one takes a while: the newest mail comes first, older mail follows in batches. */
@@ -241,6 +266,7 @@ export class Mailbox extends EventEmitter {
     const have = new Set(known.map((row) => row.uid));
     // Always ask: uidNext is only refreshed when the folder is reopened, so it can be stale.
     const all = exists ? ((await client.search({ all: true }, { uid: true })) || []).sort((x, y) => x - y) : [];
+    this.onServer.set(folder, { exists: exists ?? null, found: all.length });
 
     let fresh = [];
     let older = [];
