@@ -55,9 +55,33 @@ test('sign in, see the client’s first mail in New, reply, and it moves to Resp
   await page.getByRole('link', { name: /Report is blank/ }).waitFor();
 });
 
+test('a conversation reads newest first: only the newest mail is open, and the reply box opens on top', async () => {
+  await page.getByRole('link', { name: /Report is blank/ }).click();
+  const turns = page.locator('.turns > .turn');
+  await turns.nth(1).waitFor();
+  assert.equal(await turns.count(), 2);
+  assert.match(await turns.nth(0).locator('.turn-head').textContent(), /^You/, 'our reply, the newest, is on top');
+  assert.equal(await turns.nth(0).locator('.turn-head').getAttribute('aria-expanded'), 'true');
+  assert.match(await turns.nth(1).locator('.turn-head').textContent(), /^Kim Lee/, 'the client’s first mail at the bottom');
+  assert.equal(await turns.nth(1).locator('.turn-head').getAttribute('aria-expanded'), 'false', 'read and older: collapsed');
+
+  await page.locator('.answer.offer').getByRole('button', { name: 'Reply', exact: true }).click();
+  const box = page.locator('.compose-top .composer');
+  await box.waitFor();
+  assert.ok((await box.boundingBox()).y < (await turns.nth(0).boundingBox()).y, 'the reply box is above the newest mail');
+  assert.equal(await page.locator('.answer.offer').isVisible(), false);
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.locator('.answer.offer').getByRole('button', { name: 'Reply', exact: true }).waitFor();
+  assert.equal(await page.locator('.compose-top').isVisible(), false);
+
+});
+
 test('a link in a mail opens in the default browser, not in a new app window', async () => {
   await page.getByRole('link', { name: /Report is blank/ }).click();
-  const frame = page.frameLocator('iframe[title^="Mail from"]').first();
+  const first = page.locator('.turns > .turn').last(); // the client's first mail, at the bottom
+  await first.waitFor();
+  if (await first.locator('.turn-head').getAttribute('aria-expanded') === 'false') await first.locator('.turn-head').click();
+  const frame = first.frameLocator('iframe[title^="Mail from"]');
   await frame.getByRole('link', { name: 'this page' }).click();
   await assert.doesNotReject(async () => {
     for (let i = 0; i < 50; i += 1) {
@@ -668,4 +692,21 @@ test('Update Version: one click installs the new release and the agent stays sig
   } finally {
     github.close();
   }
+});
+
+test('a new client mail lands on top of the open conversation, and Collapse all keeps the newest open', async () => {
+  await page.evaluate(() => { location.hash = '#/all'; });
+  await page.getByRole('link', { name: /Report is blank/ }).click();
+  const turns = page.locator('.turns > .turn');
+  await turns.nth(1).waitFor();
+  await deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject: 'Re: Report is blank', inReplyTo: '<blank@client.test>', references: '<blank@client.test>', text: 'Still blank today.' });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.turns > .turn').length === 3);
+  assert.match(await turns.nth(0).locator('.turn-head').textContent(), /^Kim Lee/);
+  assert.equal(await turns.nth(0).locator('.turn-head').getAttribute('aria-expanded'), 'true');
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'Collapse all' }).click();
+  assert.deepEqual(await turns.locator('.turn-head').evaluateAll((heads) => heads.map((b) => b.getAttribute('aria-expanded'))), ['true', 'false', 'false'], 'Collapse all keeps the newest open');
+  await turns.nth(2).locator('.turn-head').click();
+  assert.equal(await turns.nth(2).locator('.turn-head').getAttribute('aria-expanded'), 'true', 'a click opens an older one');
 });

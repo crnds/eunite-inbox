@@ -2883,6 +2883,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       this.moreButton = h("button", { type: "button", class: "icon-button more-actions", title: t("More actions"), "aria-label": t("More actions"), "aria-haspopup": "true", onclick: () => this.#more() }, icon("more"));
       this.list = h("ol", { class: "turns" });
       this.answerArea = h("div", { class: "answer" });
+      this.composeArea = h("div", { class: "answer compose-top", hidden: true });
       this.element = h(
         "article",
         { class: "thread" },
@@ -2894,6 +2895,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           this.standing,
           h("div", { class: "thread-actions" }, this.moves, this.snoozeButton, this.tagButton, this.unreadButton, this.moreButton)
         ),
+        this.composeArea,
         this.list,
         this.answerArea
       );
@@ -2908,9 +2910,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         ...where
       ]);
     }
+    /** Opens or collapses every mail; the newest one stays open. */
     expandAll(open) {
+      const newest = this.data?.messages.length ? mailRef(this.data.messages.at(-1)) : null;
+      for (const [key, view] of this.#messages) view.setOpen(open || key === newest);
       const views = [...this.#messages.values()];
-      views.forEach((v, i) => v.setOpen(open || i === views.length - 1));
       return Promise.all(views.map((v) => v.ready));
     }
     /** Opens every mail, waits for them to load, then prints the conversation alone. */
@@ -2945,14 +2949,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
       } else this.standing.textContent = this.role ? t("In {folder} on the mail server.", { folder: FOLDER_ROLES[this.role] ?? t("this folder") }) : t("From the mail server. This mail is not in a sorted conversation.");
       const keys = /* @__PURE__ */ new Set();
-      const lastClient = conversation.messages.findLastIndex((m) => m.label === "client");
-      const openFrom2 = lastClient < 0 ? conversation.messages.length - 1 : lastClient;
-      conversation.messages.forEach((m, i) => {
+      [...conversation.messages].reverse().forEach((m, at2) => {
         const key = mailRef(m);
         keys.add(key);
-        if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, i >= openFrom2 || !m.seen && !m.mine, (kind) => this.write(kind, m)));
+        if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at2 === 0 || !m.seen && !m.mine, (kind) => this.write(kind, m)));
         const { element } = this.#messages.get(key);
-        if (this.list.children[i] !== element) this.list.insertBefore(element, this.list.children[i] ?? null);
+        if (this.list.children[at2] !== element) this.list.insertBefore(element, this.list.children[at2] ?? null);
       });
       for (const [key, view] of this.#messages) if (!keys.has(key)) {
         view.element.remove();
@@ -2962,6 +2964,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     #offerAnswer() {
       this.#composer = null;
+      this.composeArea.replaceChildren();
+      this.composeArea.hidden = true;
+      this.answerArea.hidden = false;
       this.answerArea.className = "answer offer";
       this.answerArea.replaceChildren(h(
         "div",
@@ -2973,7 +2978,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     /** Starts a reply (kind 'reply' or 'all') or a forward, to `message` or to the latest client mail, unless one is being written. */
     write(kind, message = null) {
-      if (this.data && this.answerArea.classList.contains("offer")) this.#write(kind, message);
+      if (this.data && !this.#composer) this.#write(kind, message);
     }
     async #write(kind, message = null) {
       const people = this.data.messages.filter((m) => m.label !== "auto" && m.label !== "internal");
@@ -2993,9 +2998,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             this.onSent(result, finished);
           }
         });
-        this.answerArea.className = "answer";
-        this.answerArea.replaceChildren(this.#composer.element);
-        this.#composer.element.scrollIntoView({ block: "nearest" });
+        this.answerArea.hidden = true;
+        this.composeArea.replaceChildren(this.#composer.element);
+        this.composeArea.hidden = false;
+        this.#composer.element.scrollIntoView({ block: "start" });
         this.#composer.focus();
       } catch (error) {
         toast(error.message);

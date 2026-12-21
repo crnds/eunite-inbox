@@ -58,12 +58,13 @@ export class ThreadView {
     this.unreadButton = h('button', { type: 'button', class: 'tag-button', onclick: () => this.onUnread(this.data) });
     this.moreButton = h('button', { type: 'button', class: 'icon-button more-actions', title: t('More actions'), 'aria-label': t('More actions'), 'aria-haspopup': 'true', onclick: () => this.#more() }, icon('more'));
     this.list = h('ol', { class: 'turns' });
-    this.answerArea = h('div', { class: 'answer' });
+    this.answerArea = h('div', { class: 'answer' }); // Reply, Reply all, Forward: pinned at the bottom of the pane
+    this.composeArea = h('div', { class: 'answer compose-top', hidden: true }); // the reply box, above the newest mail
     this.element = h('article', { class: 'thread' },
       h('header', {}, h('button', { type: 'button', class: 'back', onclick: onBack }, icon('back'), t('Back to list')),
         h('div', { class: 'thread-title' }, this.title, this.chips), this.standing,
         h('div', { class: 'thread-actions' }, this.moves, this.snoozeButton, this.tagButton, this.unreadButton, this.moreButton)),
-      this.list, this.answerArea);
+      this.composeArea, this.list, this.answerArea);
   }
 
   #more() {
@@ -79,9 +80,11 @@ export class ThreadView {
     ]);
   }
 
+  /** Opens or collapses every mail; the newest one stays open. */
   expandAll(open) {
+    const newest = this.data?.messages.length ? mailRef(this.data.messages.at(-1)) : null;
+    for (const [key, view] of this.#messages) view.setOpen(open || key === newest);
     const views = [...this.#messages.values()];
-    views.forEach((v, i) => v.setOpen(open || i === views.length - 1));
     return Promise.all(views.map((v) => v.ready));
   }
 
@@ -120,15 +123,14 @@ export class ThreadView {
       if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
     } else this.standing.textContent = this.role ? t('In {folder} on the mail server.', { folder: FOLDER_ROLES[this.role] ?? t('this folder') }) : t('From the mail server. This mail is not in a sorted conversation.');
 
+    // Newest first. Open: the newest mail and any unread one from someone else; the rest collapsed, a click away.
     const keys = new Set();
-    const lastClient = conversation.messages.findLastIndex((m) => m.label === 'client');
-    const openFrom = lastClient < 0 ? conversation.messages.length - 1 : lastClient;
-    conversation.messages.forEach((m, i) => {
+    [...conversation.messages].reverse().forEach((m, at) => {
       const key = mailRef(m);
       keys.add(key);
-      if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, i >= openFrom || (!m.seen && !m.mine), (kind) => this.write(kind, m)));
+      if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at === 0 || (!m.seen && !m.mine), (kind) => this.write(kind, m)));
       const { element } = this.#messages.get(key);
-      if (this.list.children[i] !== element) this.list.insertBefore(element, this.list.children[i] ?? null);
+      if (this.list.children[at] !== element) this.list.insertBefore(element, this.list.children[at] ?? null);
     });
     for (const [key, view] of this.#messages) if (!keys.has(key)) { view.element.remove(); this.#messages.delete(key); }
     if (first) this.#offerAnswer();
@@ -136,6 +138,9 @@ export class ThreadView {
 
   #offerAnswer() {
     this.#composer = null;
+    this.composeArea.replaceChildren();
+    this.composeArea.hidden = true;
+    this.answerArea.hidden = false;
     this.answerArea.className = 'answer offer'; // kept at the bottom of the pane while reading
     this.answerArea.replaceChildren(h('div', { class: 'answer-row' },
       h('button', { type: 'button', class: 'primary', onclick: () => this.#write('reply') }, icon('reply'), t('Reply')),
@@ -144,7 +149,7 @@ export class ThreadView {
   }
 
   /** Starts a reply (kind 'reply' or 'all') or a forward, to `message` or to the latest client mail, unless one is being written. */
-  write(kind, message = null) { if (this.data && this.answerArea.classList.contains('offer')) this.#write(kind, message); }
+  write(kind, message = null) { if (this.data && !this.#composer) this.#write(kind, message); }
 
   async #write(kind, message = null) {
     const people = this.data.messages.filter((m) => m.label !== 'auto' && m.label !== 'internal');
@@ -156,9 +161,11 @@ export class ThreadView {
         onCancel: () => { this.#offerAnswer(); this.answerArea.querySelector('button').focus(); },
         onSent: (result, finished) => { this.#offerAnswer(); this.onSent(result, finished); },
       });
-      this.answerArea.className = 'answer';
-      this.answerArea.replaceChildren(this.#composer.element);
-      this.#composer.element.scrollIntoView({ block: 'nearest' });
+      // The reply box opens at the top, above the newest mail; the pinned buttons step aside meanwhile.
+      this.answerArea.hidden = true;
+      this.composeArea.replaceChildren(this.#composer.element);
+      this.composeArea.hidden = false;
+      this.#composer.element.scrollIntoView({ block: 'start' });
       this.#composer.focus();
     } catch (error) { toast(error.message); }
   }

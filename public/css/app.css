@@ -381,6 +381,7 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 
 .answer { margin-top: 1.5rem; margin-left: clamp(0px, 5vw, 4rem); }
 /* Reply, Reply all and Forward stay at the bottom of the pane, however long the conversation. */
+.answer.compose-top { margin: 0 0 1.5rem clamp(0px, 5vw, 4rem); } /* the reply box, above the newest mail */
 .answer.offer { position: sticky; bottom: 0; z-index: 1; margin: 1.5rem calc(-1 * var(--gutter)) 0; padding: .75rem var(--gutter) .75rem calc(var(--gutter) + clamp(0px, 5vw, 4rem)); border-top: 1px solid var(--border); background: var(--surface); }
 .thread:has(.answer.offer) { padding-bottom: 0; }
 .answer-row, .send-row { display: flex; flex-wrap: wrap; gap: .5rem; }
