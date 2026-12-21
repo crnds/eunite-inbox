@@ -58,8 +58,12 @@ export const forgetSignature = () => { cached = null; };
 
 // ---- editor ----
 
-/** Reads an image file, shrinks it to MAX_IMAGE_PX wide, and returns an <img> with a data: URL. */
-async function imageFrom(file, shown = SHOWN_PX) {
+/**
+ * Reads an image file and returns an <img> with a data: URL.
+ * keep (the message): the file as it is, at its real size, no width set; a kind mail cannot carry (BMP…) becomes a PNG
+ * of the same pixels. Otherwise (the signature): shrunk to MAX_IMAGE_PX wide and shown `shown` wide, so every mail stays small.
+ */
+async function imageFrom(file, { keep = false, shown = SHOWN_PX } = {}) {
   const url = await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
@@ -74,19 +78,56 @@ async function imageFrom(file, shown = SHOWN_PX) {
   });
   let src = url;
   let width = picture.naturalWidth;
-  if (width > MAX_IMAGE_PX || !IMAGE.test(url)) {
-    width = Math.min(width, MAX_IMAGE_PX);
+  if (keep ? !IMAGE.test(url) : width > MAX_IMAGE_PX || !IMAGE.test(url)) {
+    if (!keep) width = Math.min(width, MAX_IMAGE_PX);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = Math.round(picture.naturalHeight * (width / picture.naturalWidth));
     canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
-    src = canvas.toDataURL(file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.9);
+    src = keep ? canvas.toDataURL('image/png') : canvas.toDataURL(file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.9);
   }
   const img = document.createElement('img');
   img.src = src;
   img.alt = '';
-  img.setAttribute('width', String(Math.min(width, shown)));
+  if (!keep) img.setAttribute('width', String(Math.min(width, shown)));
   return img;
+}
+
+const INDENT = '\u00a0'.repeat(4); // a wide space that mail keeps: tabs and plain spaces are squeezed to one in HTML
+
+/**
+ * Tab in the message: in a list, the item moves one level in (Shift+Tab: out); elsewhere a wide space goes in
+ * (Shift+Tab takes the one just before the cursor away). Escape, then Tab, leaves the box as usual,
+ * so the keyboard is never stuck in it; so does Shift+Tab with nothing to take away.
+ */
+function indentWithTab(area) {
+  let leaving = false;
+  area.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { leaving = true; return; }
+    if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) { leaving = false; return; }
+    if (leaving) { leaving = false; return; }
+    const selection = getSelection();
+    const node = selection.rangeCount ? selection.getRangeAt(0).startContainer : null;
+    if (!node || !area.contains(node)) return;
+    const inList = (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest('li');
+    if (inList && area.contains(inList)) {
+      e.preventDefault();
+      document.execCommand(e.shiftKey ? 'outdent' : 'indent');
+      return;
+    }
+    if (!e.shiftKey) {
+      e.preventDefault();
+      document.execCommand('insertText', false, INDENT);
+      return;
+    }
+    // Shift+Tab: take away a wide space just before the cursor, if there is one.
+    const range = selection.getRangeAt(0);
+    // The browser may keep it as non-breaking and plain spaces taking turns, so any 4 spaces of either kind.
+    if (range.collapsed && node.nodeType === Node.TEXT_NODE && /[\u00a0 ]{4}$/.test(node.data.slice(0, range.startOffset))) {
+      e.preventDefault();
+      for (let i = 0; i < INDENT.length; i += 1) document.execCommand('delete');
+    }
+  });
 }
 
 /**
@@ -140,11 +181,13 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
   const insertNodes = (nodes) => { const box = document.createElement('div'); box.append(nodes); run('insertHTML', serialize(box)); };
   async function insertImages(files) {
     for (const file of files) {
-      try { insertNodes(await imageFrom(file, compose ? 480 : SHOWN_PX)); } catch (error) { toast(error.message); }
+      try { insertNodes(await imageFrom(file, { keep: compose })); } catch (error) { toast(error.message); }
     }
   }
 
-  const sizeButtons = sizes.map(([label, px]) => h('button', { type: 'button', class: 'tool', disabled: true, onclick: () => { if (picked) { picked.setAttribute('width', String(px)); picked.removeAttribute('height'); } } }, t(label)));
+  // Only the width is set, so the height follows and the picture keeps its shape; Real size takes both away.
+  const resize = (px) => { if (!picked) return; if (px) picked.setAttribute('width', String(px)); else picked.removeAttribute('width'); picked.removeAttribute('height'); area.dispatchEvent(new Event('input', { bubbles: true })); };
+  const sizeButtons = [...sizes, ...(compose ? [['Real size', 0]] : [])].map(([label, px]) => h('button', { type: 'button', class: 'tool', disabled: true, onclick: () => resize(px) }, t(label)));
   const pick = (img) => {
     picked?.classList.remove('picked');
     picked = img;
@@ -153,6 +196,7 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
   };
   area.addEventListener('click', (e) => pick(e.target instanceof HTMLImageElement ? e.target : null));
   area.addEventListener('keydown', () => pick(null));
+  if (compose) indentWithTab(area);
 
   area.addEventListener('paste', (e) => {
     const data = e.clipboardData;
@@ -212,6 +256,8 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
   return {
     element: h('div', { class: `signature-field${compose ? ' compose-field' : ''}` }, toolbar, area), area,
     html: () => serialize(area),
+    /** Bytes of the pictures in the text (data: URLs), which go out as inline attachments. */
+    pictureBytes: () => [...area.querySelectorAll('img[src^="data:"]')].reduce((sum, img) => { const data = img.getAttribute('src').split(',')[1] ?? ''; return sum + Math.floor(data.replace(/\s+/g, '').length * 3 / 4); }, 0),
     text: () => area.innerText.trim(),
     setHtml: (value) => area.replaceChildren(signatureNodes(value)),
     appendHtml: (value) => { area.append(document.createElement('br'), signatureNodes(value)); area.dispatchEvent(new Event('input', { bubbles: true })); },

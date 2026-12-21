@@ -1,6 +1,8 @@
 // Stands in for the server inside the browser. Storage, mail and sending are simulated;
 // sorting, conversation views and reply recipients are the product's own code.
 import { listConversations, listTagged, listGrouped, searchConversations, showConversation } from '../src/mail/view.js';
+import { parseQuery, localOnly } from '../src/mail/query.js';
+import { excerpt } from '../src/mail/excerpt.js';
 import { normalizeMember, isTeamMember } from '../src/mail/groups.js';
 import { replyRecipients } from '../src/mail/recipients.js';
 import { source } from '../public/js/util.js';
@@ -244,11 +246,11 @@ function answer(method, url, body) {
     const plain = (list) => list.map((p) => p.address);
     return {
       folder: m.folder, uid: m.uid, from, to, cc, bcc, subject: m.subject, date: m.receivedAt, hasBlockedImages: !!image,
-      attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^(image\/(png|jpeg|gif|webp)|text\/plain)/.test(f.blob.type) })),
+      attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^(image\/(png|jpeg|gif|webp|bmp)|text\/plain)/.test(f.blob.type) })),
       reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain(to), cc: plain(cc) }, SELF),
     };
   }
-  if (path === 'search/local') return searchConversations(config, db, mailbox, params.get('q'), 200);
+  if (path === 'search/local') return searchConversations(config, db, mailbox, params.get('q'), 200, Date.now(), { unread: params.get('unread') === 'true', attachments: params.get('attachments') === 'true', reverse: params.get('reverse') === 'true' });
   if (path === 'folders') return { items: [] };
   if (path === 'backup') return { conversations: 0, tags: 0, replies: 0, signature: false, unmatched: 0 }; // nothing is kept in the demo // the demo has no mail server folders
   if (path === 'mail/move') {
@@ -262,11 +264,16 @@ function answer(method, url, body) {
     return { html: `<br>${escape(`${m.fromName} wrote:`)}<blockquote>${escape(m.detail.text).replace(/\n/g, '<br>')}</blockquote>` };
   }
   if (path === 'search') {
-    const q = params.get('q').toLowerCase();
-    const items = everything().filter(({ m }) => [m.subject, m.detail.text, m.fromName, m.from, ...m.recipients.flatMap((p) => [p.name, p.address])].join('\n').toLowerCase().includes(q))
-      .map(({ m, conversationId }) => ({ folder: m.folder, uid: m.uid, mine: m.mine, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId }))
+    const q = parseQuery(params.get('q'));
+    if (localOnly(q)) return { items: [], limited: false, terms: q.terms };
+    const has = (values, needle) => !needle || values.join('\n').toLowerCase().includes(needle);
+    const items = everything().filter(({ m }) => q.words.every((w) => has([m.subject, m.detail.text, m.fromName, m.from, ...m.recipients.flatMap((p) => [p.name, p.address])], w))
+      && (q.from === 'me' ? m.mine : has([m.fromName, m.from], q.from)) && (q.to === 'me' ? m.recipients.some((p) => p.address === SELF) : has(m.recipients.flatMap((p) => [p.name, p.address]), q.to)) && has([m.subject], q.subject)
+      && (!q.after || m.receivedAt >= q.after) && (!q.before || m.receivedAt < q.before))
+      .map(({ m, conversationId }) => ({ folder: m.folder, uid: m.uid, mine: m.mine, seen: m.seen, hasAttachments: m.detail.files.length > 0, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId,
+        excerpt: q.words.length ? excerpt(m.detail.text, q.words) : '' }))
       .sort((a, b) => b.receivedAt - a.receivedAt);
-    return { items };
+    return { items, limited: false, terms: q.terms };
   }
   if (path === 'send') return send(body);
   if (path === 'conversations/read') {

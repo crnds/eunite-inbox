@@ -85,10 +85,46 @@
     "Account": "บัญชี",
     "Account: {email}": "บัญชี: {email}",
     "Settings": "การตั้งค่า",
+    "General": "ทั่วไป",
+    "Sorting": "การจัดเรียงอีเมล",
+    "Writing": "การเขียนอีเมล",
+    "Account and data": "บัญชีและข้อมูล",
     "Keyboard shortcuts": "แป้นพิมพ์ลัด",
     "Sign out": "ออกจากระบบ",
     "Search all mail": "ค้นหาอีเมลทั้งหมด",
-    "Words, or filters: from: to: subject: has:attachment is:unread after:2026-01-31 before: tag: in:waiting": "คำค้น หรือตัวกรอง: from: to: subject: has:attachment is:unread after:2026-01-31 before: tag: in:waiting",
+    "Words, names, addresses or a date (17 Dec, 17/12/2026, 1/12/2026 - 17/12/2026), or filters: from: to: subject: date:2026-12-01..2026-12-17 has:attachment is:unread tag: in:waiting": "คำค้น ชื่อ ที่อยู่อีเมล หรือวันที่ (17 ธ.ค., 17/12/2569, 1/12/2569 - 17/12/2569) หรือตัวกรอง: from: to: subject: date:2026-12-01..2026-12-17 has:attachment is:unread tag: in:waiting",
+    "Search options": "ตัวเลือกการค้นหา",
+    "Pages of {name}": "หน้าของ {name}",
+    "Zoom out": "ย่อ",
+    "Zoom in": "ขยาย",
+    "Page {page} of {pages}": "หน้า {page} จาก {pages}",
+    "This page cannot be shown.": "แสดงหน้านี้ไม่ได้",
+    "This PDF has a password. Download it to open it.": "PDF นี้มีรหัสผ่าน ดาวน์โหลดเพื่อเปิด",
+    "This PDF cannot be shown. Download it to open it.": "แสดง PDF นี้ไม่ได้ ดาวน์โหลดเพื่อเปิด",
+    "{width} × {height} pixels": "{width} × {height} พิกเซล",
+    "This picture cannot be shown. Download it to open it.": "แสดงรูปนี้ไม่ได้ ดาวน์โหลดเพื่อเปิด",
+    "Tab": "Tab",
+    "Indent in the mail you are writing (Shift + Tab: back; Esc, then Tab: leave the box)": "เยื้องข้อความในอีเมลที่กำลังเขียน (Shift + Tab: ถอยกลับ, Esc แล้ว Tab: ออกจากช่องข้อความ)",
+    "Search suggestions": "คำแนะนำการค้นหา",
+    "People": "บุคคล",
+    "Their mail": "อีเมลของคนนี้",
+    "Any": "ทั้งหมด",
+    "Category": "หมวด",
+    "the group “{name}”": "กลุ่ม “{name}”",
+    "the tag “{name}”": "แท็ก “{name}”",
+    "“{name}”": "“{name}”",
+    "Searching in {where} only.": "ค้นหาเฉพาะใน{where}",
+    "The mail server found more: these are its newest 100. Add words, a sender or a date to find older mail.": "เซิร์ฟเวอร์อีเมลพบมากกว่านี้ ที่แสดงคือ 100 ฉบับล่าสุด เพิ่มคำค้น ผู้ส่ง หรือวันที่ เพื่อหาอีเมลที่เก่ากว่า",
+    "Remove “{query}” from recent searches": "ลบ “{query}” ออกจากการค้นหาล่าสุด",
+    "Has the words": "มีคำว่า",
+    "Date": "วันที่",
+    "From date": "ตั้งแต่วันที่",
+    "To date": "ถึงวันที่",
+    "Has attachment": "มีไฟล์แนบ",
+    "Unread only": "เฉพาะที่ยังไม่ได้อ่าน",
+    "Clear": "ล้าง",
+    "from {date}": "ตั้งแต่ {date}",
+    "until {date}": "ถึง {date}",
     "Clear search": "ล้างการค้นหา",
     "Show or hide the menu": "แสดงหรือซ่อนเมนู",
     "Fetch new mail": "ดึงอีเมลใหม่",
@@ -152,7 +188,6 @@
     "To {names}": "ถึง {names}",
     "(no recipient)": "(ไม่มีผู้รับ)",
     "Select all conversations in the list": "เลือกบทสนทนาทั้งหมดในรายการ",
-    "Select all": "เลือกทั้งหมด",
     "{n} selected": "เลือกไว้ {n}",
     "Move to": "ย้ายไป",
     "Move to…": "ย้ายไป…",
@@ -242,7 +277,8 @@
     "Message": "ข้อความ",
     "Remove": "นำออก",
     "Remove {name}": "นำ {name} ออก",
-    "Attachments are {size}. The limit is {limit} in total.": "ไฟล์แนบมีขนาด {size} รวมกันได้ไม่เกิน {limit}",
+    "Attachments and pictures are {size}. The limit is {limit} in total.": "ไฟล์แนบและรูปภาพมีขนาด {size} รวมกันได้ไม่เกิน {limit}",
+    "Real size": "ขนาดจริง",
     "The original mail and its attachments are included below.": "แนบอีเมลต้นฉบับและไฟล์แนบไว้ด้านล่าง",
     "The original mail is quoted below your reply.": "อ้างอิงอีเมลต้นฉบับไว้ใต้คำตอบของคุณ",
     "Edit quoted text": "แก้ไขข้อความที่อ้างอิง",
@@ -453,6 +489,7 @@
     "New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.": "เวอร์ชันใหม่มาจากหน้าของ eUnite บน GitHub การอัปเดตจะเก็บอีเมล แท็ก ฉบับร่าง และการตั้งค่าของคุณไว้ครบ และคุณยังอยู่ในระบบ"
   };
   var TH_SERVER = {
+    "The message is too big to send. Remove or shrink a picture.": "ข้อความใหญ่เกินกว่าจะส่งได้ ลบหรือย่อรูปภาพลง",
     "Sign in to continue.": "เข้าสู่ระบบเพื่อใช้งานต่อ",
     "Too many sign-in attempts. Wait 15 minutes, then try again.": "พยายามเข้าสู่ระบบหลายครั้งเกินไป รอ 15 นาทีแล้วลองอีกครั้ง",
     "Email or password is wrong, or this account has no access to eUnite Inbox.": "อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือบัญชีนี้ไม่มีสิทธิ์ใช้ eUnite Inbox",
@@ -742,16 +779,91 @@
   }
 
   // src/mail/query.js
-  var KEYS = /* @__PURE__ */ new Set(["from", "to", "subject", "has", "is", "after", "before", "tag", "in"]);
+  var KEYS = /* @__PURE__ */ new Set(["from", "to", "subject", "has", "is", "after", "before", "date", "tag", "group", "in"]);
   var DAY3 = 24 * 60 * 60 * 1e3;
-  function parseQuery(text) {
+  var MONTH_NAMES = [
+    ["january", "jan", "มกราคม", "ม.ค."],
+    ["february", "feb", "กุมภาพันธ์", "ก.พ."],
+    ["march", "mar", "มีนาคม", "มี.ค."],
+    ["april", "apr", "เมษายน", "เม.ย."],
+    ["may", "พฤษภาคม", "พ.ค."],
+    ["june", "jun", "มิถุนายน", "มิ.ย."],
+    ["july", "jul", "กรกฎาคม", "ก.ค."],
+    ["august", "aug", "สิงหาคม", "ส.ค."],
+    ["september", "sept", "sep", "กันยายน", "ก.ย."],
+    ["october", "oct", "ตุลาคม", "ต.ค."],
+    ["november", "nov", "พฤศจิกายน", "พ.ย."],
+    ["december", "dec", "ธันวาคม", "ธ.ค."]
+  ];
+  var MONTH = new Map(MONTH_NAMES.flatMap((names, i) => names.flatMap((n) => [[n, i], [n.replace(/\./g, ""), i]])));
+  var monthOf = (name) => MONTH.get(name.toLowerCase().replace(/\.$/, "")) ?? MONTH.get(name.toLowerCase().replace(/\./g, ""));
+  var escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  var MONTHS = `(?:${[...MONTH.keys()].sort((a, b) => b.length - a.length).map(escape).join("|")})\\.?`;
+  var EDGE_BEFORE = "(?<![\\p{L}\\p{M}\\p{N}./-])";
+  var EDGE_AFTER = "(?![\\p{L}\\p{M}\\p{N}]|[./-]\\p{N})";
+  var D = "(\\d{1,2})(?:st|nd|rd|th)?";
+  var Y = "(\\d{4}|\\d{2})";
+  var DATE_FORMS = [
+    [`(\\d{4})-(\\d{1,2})-(\\d{1,2})`, (y, m, d) => [y, +m - 1, +d]],
+    [`(\\d{1,2})/(\\d{1,2})(?:/${Y})?`, (d, m, y) => [y, +m - 1, +d]],
+    [`(\\d{1,2})\\.(\\d{1,2})\\.${Y}`, (d, m, y) => [y, +m - 1, +d]],
+    [`${D}\\s*(${MONTHS})(?:\\s*,?\\s*${Y})?`, (d, m, y) => [y, monthOf(m), +d]],
+    [`(${MONTHS})\\s*${D}(?:\\s*,\\s*|\\s+)?(\\d{4})?`, (m, d, y) => [y, monthOf(m), +d]],
+    [`(${MONTHS})\\s*(\\d{4})`, (m, y) => [y, monthOf(m)]]
+  ].map(([form, read3]) => [new RegExp(`${EDGE_BEFORE}${form}${EDGE_AFTER}`, "giu"), read3]);
+  var JOINERS = /* @__PURE__ */ new Set(["-", "–", "—", "to", "..", "ถึง", "และ"]);
+  function fullYear(text, fallback) {
+    if (!text) return fallback;
+    let year = +text;
+    if (text.length === 2) year = 2e3 + year > fallback + 1 ? 2500 + year : 2e3 + year;
+    return year > 2400 ? year - 543 : year;
+  }
+  function span([yearText, month, day], now) {
+    if (month === void 0 || month < 0 || month > 11) return null;
+    const today = new Date(now);
+    let year = fullYear(yearText, today.getFullYear());
+    const make = (y) => day === void 0 ? [new Date(y, month, 1), new Date(y, month + 1, 1)] : [new Date(y, month, day), new Date(y, month, day + 1)];
+    let [start2, end] = make(year);
+    if (day !== void 0 && start2.getDate() !== day) return null;
+    if (!yearText && start2.getTime() > now) [start2, end] = make(year -= 1);
+    return [start2.getTime(), end.getTime()];
+  }
+  function wordSpan(text, now) {
+    for (const [pattern, read3] of DATE_FORMS) {
+      pattern.lastIndex = 0;
+      const found = pattern.exec(text);
+      if (found && found.index === 0 && found[0].length === text.length) return span(read3(...found.slice(1)), now);
+    }
+    return null;
+  }
+  function takeDates(text, now) {
+    const found = [];
+    let rest = text;
+    for (const [pattern, read3] of DATE_FORMS) {
+      rest = rest.replace(pattern, (whole, ...parts) => {
+        const range = span(read3(...parts.slice(0, -2)), now);
+        if (!range) return whole;
+        found.push(range);
+        return " \0 ";
+      });
+    }
+    if (!found.length) return { rest: text };
+    rest = rest.replace(/\u0000\s+(\S+)\s+(?=\u0000)/g, (whole, between) => JOINERS.has(between.toLowerCase()) ? "\0 " : whole).replace(/\u0000/g, " ");
+    return { rest, after: Math.min(...found.map(([start2]) => start2)), before: Math.max(...found.map(([, end]) => end)) };
+  }
+  function parseQuery(text, now = Date.now()) {
     const query = { words: [] };
-    for (const [, key, quoted, plain] of String(text ?? "").matchAll(/(?:(\w+):)?(?:"([^"]*)"|(\S+))/g)) {
+    const narrow = (after2, before2) => {
+      if (after2 !== void 0) query.after = Math.max(query.after ?? -Infinity, after2);
+      if (before2 !== void 0) query.before = Math.min(query.before ?? Infinity, before2);
+    };
+    const plainParts = [];
+    for (const [whole, key, quoted, plain] of String(text ?? "").matchAll(/(?:(\w+):)?(?:"([^"]*)"|(\S+))/g)) {
       const value = (quoted ?? plain ?? "").trim();
       const name = key?.toLowerCase();
       if (!value) continue;
       if (!name || !KEYS.has(name)) {
-        query.words.push(key ? `${key}:${value}` : value);
+        plainParts.push(quoted !== void 0 ? `"${key ? `${key}:` : ""}${value}"` : key ? whole : value);
         continue;
       }
       const lower = value.toLowerCase();
@@ -762,16 +874,28 @@
         if (lower === "unread") query.unread = true;
         else if (lower === "read") query.unread = false;
         else query.words.push(`is:${value}`);
+      } else if (name === "date") {
+        const [from, to = from] = value.includes("..") ? value.split("..") : [value];
+        const first = from && wordSpan(from, now);
+        const last = to && wordSpan(to, now);
+        if (from && !first || to && !last) query.words.push(`date:${value}`);
+        else narrow(first?.[0], last?.[1]);
       } else if (name === "after" || name === "before") {
-        const time = Date.parse(value);
+        const day = /^\d{4}-\d{1,2}-\d{1,2}$/.test(value) ? wordSpan(value, now) : null;
+        const time = day ? day[0] : Date.parse(value);
         if (Number.isNaN(time)) query.words.push(`${name}:${value}`);
-        else query[name] = name === "before" ? time : time + (/^\d{4}-\d{2}-\d{2}$/.test(value) ? DAY3 : 0);
+        else if (name === "before") narrow(void 0, time);
+        else narrow(day ? day[1] : time, void 0);
       } else query[name] = lower;
     }
+    const { rest, after, before } = takeDates(plainParts.join(" "), now);
+    narrow(after, before);
+    for (const [, quoted, plain] of rest.matchAll(/"([^"]*)"|(\S+)/g)) if ((quoted ?? plain).trim()) query.words.push((quoted ?? plain).trim());
     query.words = query.words.map((w) => w.toLowerCase());
     query.terms = [...query.words, query.from, query.to, query.subject].filter((t2) => t2 && t2 !== "me");
     return query;
   }
+  var localOnly = (q) => !!(q.tag || q.group || q.in);
 
   // src/mail/groups.js
   var DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -938,11 +1062,12 @@
     const items = shape(all.filter((c) => groupShows(c, group)).map(asInGroup), newestFirst, filters);
     return { group: groupId, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
   }
-  function searchConversations(config2, db2, mailbox2, text, limit, now = Date.now()) {
-    const q = parseQuery(text);
+  function searchConversations(config2, db2, mailbox2, text, limit, now = Date.now(), filters = {}) {
+    const q = parseQuery(text, now);
     const self = mailbox2.address;
     const accountId = mailbox2.account.id;
-    const { all, counts, tagCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
+    const { all, counts, tagCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now);
+    const named = q.group ? groups3.filter((g) => g.name.toLowerCase() === q.group).length ? groups3.filter((g) => g.name.toLowerCase() === q.group) : groups3.filter((g) => g.name.toLowerCase().includes(q.group)) : null;
     const tagIds = q.tag ? db2.tags(accountId).filter((t2) => t2.name.toLowerCase().includes(q.tag)).map((t2) => t2.id) : null;
     let candidates = null;
     if (db2.conversationsMatching) {
@@ -953,7 +1078,8 @@
     }
     const has = (value, needle) => value.toLowerCase().includes(needle);
     const person2 = (m, needle) => needle === "me" ? m.mine : has(m.from, needle) || has(m.fromName, needle);
-    const byHeaders = q.words.length || q.from || q.to || q.subject || q.before;
+    const byHeaders = q.words.length || q.from || q.to || q.subject || q.before || q.after;
+    const inRange = (m) => (q.after === void 0 || m.receivedAt >= q.after) && (q.before === void 0 || m.receivedAt < q.before);
     const items = [];
     for (const c of all) {
       if (candidates && !candidates.has(c.id)) continue;
@@ -962,6 +1088,7 @@
       if (q.after && c.lastAt < q.after) continue;
       if (q.before && c.firstAt >= q.before) continue;
       if (tagIds && !c.tags.some((t2) => tagIds.includes(t2))) continue;
+      if (named && !named.some((g) => groupShows(c, g))) continue;
       if (q.in && q.in !== "all" && c.status !== q.in) continue;
       if (byHeaders) {
         const ms = db2.conversation(accountId, c.id)?.messages ?? [];
@@ -970,11 +1097,12 @@
         if (q.from && !ms.some((m) => person2(m, q.from))) continue;
         if (q.to && !ms.some((m) => m.recipients.some((p) => q.to === "me" ? p.address === self : has(p.address, q.to) || has(p.name, q.to)))) continue;
         if (q.subject && !ms.some((m) => has(m.subject, q.subject))) continue;
+        if ((q.after || q.before) && !ms.some(inRange)) continue;
       }
       items.push(c);
     }
-    items.sort(newestFirst);
-    return { query: text, terms: q.terms, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    const shown = shape(named ? items.map(asInGroup) : items, newestFirst, filters);
+    return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), counts, tagCounts, groupCounts, total: shown.length, items: forPage(shown.slice(0, limit)) };
   }
   function showConversation(config2, db2, mailbox2, id, now = Date.now()) {
     const conversation = db2.conversation(mailbox2.account.id, id);
@@ -995,6 +1123,36 @@
         hasAttachments: m.hasAttachments
       }))
     };
+  }
+
+  // src/mail/excerpt.js
+  function excerpt(text, terms2 = [], width = 160) {
+    const whole = String(text ?? "");
+    const own = whole.split(/\r?\n/).filter((line) => !line.trimStart().startsWith(">")).join("\n").split(/^(?:On .{4,200} wrote:|-----\s*Original Message\s*-----)\s*$/im)[0];
+    const found = (body) => {
+      const lower = body.toLowerCase();
+      return terms2.filter(Boolean).map((term) => lower.indexOf(term.toLowerCase())).filter((i) => i >= 0);
+    };
+    let flat = own.replace(/\s+/g, " ").trim();
+    let hits = found(flat);
+    if (!hits.length) {
+      const all = whole.replace(/\s+/g, " ").trim();
+      const inAll = found(all);
+      if (inAll.length || !flat) [flat, hits] = [all, inAll];
+    }
+    if (!flat) return "";
+    const at2 = hits.length ? Math.min(...hits) : 0;
+    let start2 = Math.max(0, at2 - Math.round(width / 3));
+    if (start2 > 0) {
+      const space = flat.indexOf(" ", start2);
+      start2 = space >= 0 && space < at2 ? space + 1 : start2;
+    }
+    let end = Math.min(flat.length, start2 + width);
+    if (end < flat.length) {
+      const space = flat.lastIndexOf(" ", end);
+      end = space > Math.max(start2, at2) ? space : end;
+    }
+    return `${start2 > 0 ? "…" : ""}${flat.slice(start2, end)}${end < flat.length ? "…" : ""}`;
   }
 
   // src/mail/recipients.js
@@ -1353,11 +1511,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         subject: m.subject,
         date: m.receivedAt,
         hasBlockedImages: !!image,
-        attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^(image\/(png|jpeg|gif|webp)|text\/plain)/.test(f.blob.type) })),
+        attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^(image\/(png|jpeg|gif|webp|bmp)|text\/plain)/.test(f.blob.type) })),
         reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain(to), cc: plain(cc) }, SELF)
       };
     }
-    if (path === "search/local") return searchConversations(config, db, mailbox, params.get("q"), 200);
+    if (path === "search/local") return searchConversations(config, db, mailbox, params.get("q"), 200, Date.now(), { unread: params.get("unread") === "true", attachments: params.get("attachments") === "true", reverse: params.get("reverse") === "true" });
     if (path === "folders") return { items: [] };
     if (path === "backup") return { conversations: 0, tags: 0, replies: 0, signature: false, unmatched: 0 };
     if (path === "mail/move") {
@@ -1368,12 +1526,26 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     if (path === "mail/quote") {
       const { m } = findMail(params);
-      return { html: `<br>${escape(`${m.fromName} wrote:`)}<blockquote>${escape(m.detail.text).replace(/\n/g, "<br>")}</blockquote>` };
+      return { html: `<br>${escape2(`${m.fromName} wrote:`)}<blockquote>${escape2(m.detail.text).replace(/\n/g, "<br>")}</blockquote>` };
     }
     if (path === "search") {
-      const q = params.get("q").toLowerCase();
-      const items = everything().filter(({ m }) => [m.subject, m.detail.text, m.fromName, m.from, ...m.recipients.flatMap((p) => [p.name, p.address])].join("\n").toLowerCase().includes(q)).map(({ m, conversationId }) => ({ folder: m.folder, uid: m.uid, mine: m.mine, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId })).sort((a, b) => b.receivedAt - a.receivedAt);
-      return { items };
+      const q = parseQuery(params.get("q"));
+      if (localOnly(q)) return { items: [], limited: false, terms: q.terms };
+      const has = (values, needle) => !needle || values.join("\n").toLowerCase().includes(needle);
+      const items = everything().filter(({ m }) => q.words.every((w) => has([m.subject, m.detail.text, m.fromName, m.from, ...m.recipients.flatMap((p) => [p.name, p.address])], w)) && (q.from === "me" ? m.mine : has([m.fromName, m.from], q.from)) && (q.to === "me" ? m.recipients.some((p) => p.address === SELF) : has(m.recipients.flatMap((p) => [p.name, p.address]), q.to)) && has([m.subject], q.subject) && (!q.after || m.receivedAt >= q.after) && (!q.before || m.receivedAt < q.before)).map(({ m, conversationId }) => ({
+        folder: m.folder,
+        uid: m.uid,
+        mine: m.mine,
+        seen: m.seen,
+        hasAttachments: m.detail.files.length > 0,
+        from: m.detail.from,
+        to: m.recipients,
+        subject: m.subject,
+        receivedAt: m.receivedAt,
+        conversationId,
+        excerpt: q.words.length ? excerpt(m.detail.text, q.words) : ""
+      })).sort((a, b) => b.receivedAt - a.receivedAt);
+      return { items, limited: false, terms: q.terms };
     }
     if (path === "send") return send(body);
     if (path === "conversations/read") {
@@ -1425,11 +1597,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       streams.delete(this);
     }
   };
-  var escape = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  var escape2 = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   source.showBody = (frame, ref, images) => {
     const { text, image } = findMail(new URLSearchParams(ref)).m.detail;
     const picture = image ? `<p><br><img width="150" height="36" ${images ? `alt="Northwind" src="${image}"` : 'aria-label="Northwind"'}></p>` : "";
-    frame.srcdoc = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="css/mail-body.css"><div class="plain">${escape(text)}</div>${picture}`;
+    frame.srcdoc = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="css/mail-body.css"><div class="plain">${escape2(text)}</div>${picture}`;
   };
   source.attachmentUrl = (ref, index) => URL.createObjectURL(findMail(new URLSearchParams(ref)).m.detail.files[index].blob);
   source.previewUrl = source.attachmentUrl;
@@ -1543,7 +1715,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     buttons[0]?.focus();
     return menu;
   }
-  function openDialog({ title, body, submit, danger = false, cancel = t("Cancel"), onSubmit, onClose, wide = false }) {
+  function openDialog({ title, body, submit, danger = false, cancel = t("Cancel"), onSubmit, onClose, wide = false, kind = "" }) {
     const titleId = `dialog-${Math.random().toString(36).slice(2)}`;
     const problem = h("p", { class: "problem", role: "alert" });
     const button = submit && h("button", { type: "submit", class: danger ? "danger" : "primary" }, submit);
@@ -1560,7 +1732,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         button
       )
     );
-    const dialog = h("dialog", { class: `dialog${wide ? " wide" : ""}`, "aria-labelledby": titleId }, form);
+    const dialog = h("dialog", { class: ["dialog", wide && "wide", kind].filter(Boolean).join(" "), "aria-labelledby": titleId }, form);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!onSubmit) {
@@ -1789,7 +1961,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var forgetSignature = () => {
     cached = null;
   };
-  async function imageFrom(file, shown = SHOWN_PX) {
+  async function imageFrom(file, { keep = false, shown = SHOWN_PX } = {}) {
     const url = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result);
@@ -1804,19 +1976,56 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
     let src = url;
     let width = picture.naturalWidth;
-    if (width > MAX_IMAGE_PX || !IMAGE.test(url)) {
-      width = Math.min(width, MAX_IMAGE_PX);
+    if (keep ? !IMAGE.test(url) : width > MAX_IMAGE_PX || !IMAGE.test(url)) {
+      if (!keep) width = Math.min(width, MAX_IMAGE_PX);
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = Math.round(picture.naturalHeight * (width / picture.naturalWidth));
       canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
-      src = canvas.toDataURL(file.type === "image/jpeg" ? "image/jpeg" : "image/png", 0.9);
+      src = keep ? canvas.toDataURL("image/png") : canvas.toDataURL(file.type === "image/jpeg" ? "image/jpeg" : "image/png", 0.9);
     }
     const img = document.createElement("img");
     img.src = src;
     img.alt = "";
-    img.setAttribute("width", String(Math.min(width, shown)));
+    if (!keep) img.setAttribute("width", String(Math.min(width, shown)));
     return img;
+  }
+  var INDENT = " ".repeat(4);
+  function indentWithTab(area) {
+    let leaving = false;
+    area.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        leaving = true;
+        return;
+      }
+      if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey) {
+        leaving = false;
+        return;
+      }
+      if (leaving) {
+        leaving = false;
+        return;
+      }
+      const selection = getSelection();
+      const node = selection.rangeCount ? selection.getRangeAt(0).startContainer : null;
+      if (!node || !area.contains(node)) return;
+      const inList = (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest("li");
+      if (inList && area.contains(inList)) {
+        e.preventDefault();
+        document.execCommand(e.shiftKey ? "outdent" : "indent");
+        return;
+      }
+      if (!e.shiftKey) {
+        e.preventDefault();
+        document.execCommand("insertText", false, INDENT);
+        return;
+      }
+      const range = selection.getRangeAt(0);
+      if (range.collapsed && node.nodeType === Node.TEXT_NODE && /[\u00a0 ]{4}$/.test(node.data.slice(0, range.startOffset))) {
+        e.preventDefault();
+        for (let i = 0; i < INDENT.length; i += 1) document.execCommand("delete");
+      }
+    });
   }
   function signatureEditor(html, { label = t("Signature"), compose = false, onFiles } = {}) {
     const sizes = compose ? [["Small", 240], ["Medium", 400], ["Large", 600]] : SIZES;
@@ -1871,18 +2080,20 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     async function insertImages(files) {
       for (const file of files) {
         try {
-          insertNodes(await imageFrom(file, compose ? 480 : SHOWN_PX));
+          insertNodes(await imageFrom(file, { keep: compose }));
         } catch (error) {
           toast(error.message);
         }
       }
     }
-    const sizeButtons = sizes.map(([label2, px]) => h("button", { type: "button", class: "tool", disabled: true, onclick: () => {
-      if (picked) {
-        picked.setAttribute("width", String(px));
-        picked.removeAttribute("height");
-      }
-    } }, t(label2)));
+    const resize = (px) => {
+      if (!picked) return;
+      if (px) picked.setAttribute("width", String(px));
+      else picked.removeAttribute("width");
+      picked.removeAttribute("height");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const sizeButtons = [...sizes, ...compose ? [["Real size", 0]] : []].map(([label2, px]) => h("button", { type: "button", class: "tool", disabled: true, onclick: () => resize(px) }, t(label2)));
     const pick = (img) => {
       picked?.classList.remove("picked");
       picked = img;
@@ -1891,6 +2102,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     };
     area.addEventListener("click", (e) => pick(e.target instanceof HTMLImageElement ? e.target : null));
     area.addEventListener("keydown", () => pick(null));
+    if (compose) indentWithTab(area);
     area.addEventListener("paste", (e) => {
       const data = e.clipboardData;
       const html2 = data.getData("text/html");
@@ -1991,6 +2203,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       element: h("div", { class: `signature-field${compose ? " compose-field" : ""}` }, toolbar, area),
       area,
       html: () => serialize(area),
+      /** Bytes of the pictures in the text (data: URLs), which go out as inline attachments. */
+      pictureBytes: () => [...area.querySelectorAll('img[src^="data:"]')].reduce((sum, img) => {
+        const data = img.getAttribute("src").split(",")[1] ?? "";
+        return sum + Math.floor(data.replace(/\s+/g, "").length * 3 / 4);
+      }, 0),
       text: () => area.innerText.trim(),
       setHtml: (value) => area.replaceChildren(signatureNodes(value)),
       appendHtml: (value) => {
@@ -2278,6 +2495,41 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       )
     );
   }
+  var lastSection = "general";
+  function sectioned(sections) {
+    const tabs = [];
+    const panels = [];
+    const show = (index, focus = false) => {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute("aria-selected", String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+        panels[i].hidden = i !== index;
+      });
+      panels[index].scrollTop = 0;
+      lastSection = sections[index].id;
+      if (focus) tabs[index].focus();
+    };
+    const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+    const onkeydown = (event) => {
+      const at2 = tabs.indexOf(document.activeElement);
+      if (at2 < 0) return;
+      const to = event.key in keys ? (at2 + keys[event.key] + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+      if (to < 0) return;
+      event.preventDefault();
+      show(to, true);
+    };
+    for (const [i, { id, label, icon: name, content }] of sections.entries()) {
+      tabs.push(h("button", { type: "button", role: "tab", id: `settings-tab-${id}`, class: "settings-tab", "aria-controls": `settings-panel-${id}`, onclick: () => show(i) }, icon(name), h("span", {}, label)));
+      panels.push(h("div", { role: "tabpanel", id: `settings-panel-${id}`, class: "settings-panel", "aria-labelledby": `settings-tab-${id}`, tabindex: "0" }, content.filter(Boolean)));
+    }
+    show(Math.max(0, sections.findIndex((s) => s.id === lastSection)));
+    return h(
+      "div",
+      { class: "settings-layout" },
+      h("div", { class: "settings-nav", role: "tablist", "aria-orientation": "vertical", "aria-label": t("Settings"), onkeydown }, tabs),
+      panels
+    );
+  }
   async function openSettings(session = {}) {
     const before = Object.fromEntries(Object.keys(APPEARANCE).map((name) => [name, appearance(name)]));
     let editor = null;
@@ -2298,84 +2550,92 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const delay = h("select", { id: "send-delay" }, DELAYS.map((v) => h("option", { value: String(v), selected: v === sendDelay() }, v ? t("{n} seconds", { n: v }) : t("Off: send at once"))));
     openDialog({
       title: t("Settings"),
-      wide: true,
+      kind: "settings",
       submit: t("Save"),
-      body: [
-        h(
-          "fieldset",
-          { class: "notify-settings language-settings" },
-          h("legend", {}, t("Language and dates")),
+      body: sectioned([
+        { id: "general", label: t("General"), icon: "settings", content: [
           h(
-            "div",
-            { class: "appearance-row" },
-            h("div", {}, h("label", { for: "language" }, t("Language")), language),
-            h("div", {}, h("label", { for: "calendar" }, t("Years in dates")), years)
+            "fieldset",
+            { class: "notify-settings language-settings" },
+            h("legend", {}, t("Language and dates")),
+            h(
+              "div",
+              { class: "appearance-row" },
+              h("div", {}, h("label", { for: "language" }, t("Language")), language),
+              h("div", {}, h("label", { for: "calendar" }, t("Years in dates")), years)
+            ),
+            h("p", { class: "hint" }, t("Mail you send stays as you write it; only the app’s own words change. Saved on this computer only."))
           ),
-          h("p", { class: "hint" }, t("Mail you send stays as you write it; only the app’s own words change. Saved on this computer only."))
-        ),
-        rulesSection(session),
-        h(
-          "fieldset",
-          { class: "themes" },
-          h("legend", {}, t("Appearance")),
-          choice("light", t("Light"), t("White and pale blue surfaces")),
-          choice("dark", t("Dark"), t("Deep navy, easier on the eyes at night")),
-          choice("system", t("Same as {system}", { system: SYSTEM }), t("Light or dark, following the {system} setting", { system: SYSTEM })),
           h(
-            "div",
-            { class: "appearance-row" },
-            h("div", {}, h("label", { for: "density" }, t("List density")), select("density", "density", [["comfortable", t("Comfortable")], ["compact", t("Compact: more on screen")]])),
-            h("div", {}, h("label", { for: "text-size" }, t("Text size")), select("text-size", "text", [["xsmall", t("Extra small")], ["small", t("Small")], ["normal", t("Normal")], ["large", t("Large")], ["larger", t("Larger")]]))
+            "fieldset",
+            { class: "notify-settings" },
+            h("legend", {}, t("Notifications")),
+            h("label", { class: "check-line", for: "notify" }, notify, t("Tell me when new mail is waiting for a reply")),
+            h("p", { class: "hint" }, MAC ? t("A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.") : t("A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only."))
+          )
+        ] },
+        { id: "appearance", label: t("Appearance"), icon: "image", content: [
+          h(
+            "fieldset",
+            { class: "themes" },
+            h("legend", {}, t("Appearance")),
+            choice("light", t("Light"), t("White and pale blue surfaces")),
+            choice("dark", t("Dark"), t("Deep navy, easier on the eyes at night")),
+            choice("system", t("Same as {system}", { system: SYSTEM }), t("Light or dark, following the {system} setting", { system: SYSTEM })),
+            h(
+              "div",
+              { class: "appearance-row" },
+              h("div", {}, h("label", { for: "density" }, t("List density")), select("density", "density", [["comfortable", t("Comfortable")], ["compact", t("Compact: more on screen")]])),
+              h("div", {}, h("label", { for: "text-size" }, t("Text size")), select("text-size", "text", [["xsmall", t("Extra small")], ["small", t("Small")], ["normal", t("Normal")], ["large", t("Large")], ["larger", t("Larger")]]))
+            ),
+            h("p", { class: "hint" }, t("Saved on this computer only."))
           ),
-          h("p", { class: "hint" }, t("Saved on this computer only."))
-        ),
-        h(
-          "fieldset",
-          { class: "notify-settings" },
-          h("legend", {}, t("Groups")),
-          h("label", { for: "group-count" }, t("Number next to each group")),
-          select("group-count", "groupCount", [["all", t("All conversations")], ["waiting", t("Waiting for a reply (New and Waiting for Respond)")]]),
-          h("p", { class: "hint" }, t("Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only."))
-        ),
-        h(
-          "fieldset",
-          { class: "notify-settings" },
-          h("legend", {}, t("Notifications")),
-          h("label", { class: "check-line", for: "notify" }, notify, t("Tell me when new mail is waiting for a reply")),
-          h("p", { class: "hint" }, MAC ? t("A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.") : t("A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only."))
-        ),
-        h(
-          "fieldset",
-          { class: "notify-settings" },
-          h("legend", {}, t("Undo send")),
-          h("label", { for: "send-delay" }, t("Wait before sending")),
-          delay,
-          h("p", { class: "hint" }, t("Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only."))
-        ),
-        signIn.element,
-        h(
-          "fieldset",
-          { class: "replies-settings" },
-          h("legend", {}, t("Saved replies")),
-          h("button", { type: "button", onclick: manageReplies }, t("Manage saved replies…"))
-        ),
-        mailbox2,
-        h(
-          "fieldset",
-          { class: "replies-settings" },
-          h("legend", {}, t("Backup")),
-          h("p", { class: "hint" }, t("Tags, conversations you moved or snoozed, saved replies and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.")),
-          h("div", { class: "backup-row" }, h("a", { class: "button-link", href: "/api/backup", download: "" }, t("Export to a file")), restoreButton(), restorePicker)
-        ),
-        h(
-          "fieldset",
-          { class: "signature-settings" },
-          h("legend", {}, t("Signature")),
-          h("p", { class: "hint" }, t("Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.")),
-          editor ? editor.element : h("p", { class: "problem" }, unavailable)
-        ),
-        version
-      ],
+          h(
+            "fieldset",
+            { class: "notify-settings" },
+            h("legend", {}, t("Groups")),
+            h("label", { for: "group-count" }, t("Number next to each group")),
+            select("group-count", "groupCount", [["all", t("All conversations")], ["waiting", t("Waiting for a reply (New and Waiting for Respond)")]]),
+            h("p", { class: "hint" }, t("Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only."))
+          )
+        ] },
+        { id: "sorting", label: t("Sorting"), icon: "inbox", content: [rulesSection(session)] },
+        { id: "writing", label: t("Writing"), icon: "compose", content: [
+          h(
+            "fieldset",
+            { class: "signature-settings" },
+            h("legend", {}, t("Signature")),
+            h("p", { class: "hint" }, t("Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.")),
+            editor ? editor.element : h("p", { class: "problem" }, unavailable)
+          ),
+          h(
+            "fieldset",
+            { class: "replies-settings" },
+            h("legend", {}, t("Saved replies")),
+            h("button", { type: "button", onclick: manageReplies }, t("Manage saved replies…"))
+          ),
+          h(
+            "fieldset",
+            { class: "notify-settings" },
+            h("legend", {}, t("Undo send")),
+            h("label", { for: "send-delay" }, t("Wait before sending")),
+            delay,
+            h("p", { class: "hint" }, t("Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only."))
+          )
+        ] },
+        { id: "account", label: t("Account and data"), icon: "archive", content: [
+          signIn.element,
+          mailbox2,
+          h(
+            "fieldset",
+            { class: "replies-settings" },
+            h("legend", {}, t("Backup")),
+            h("p", { class: "hint" }, t("Tags, conversations you moved or snoozed, saved replies and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.")),
+            h("div", { class: "backup-row" }, h("a", { class: "button-link", href: "/api/backup", download: "" }, t("Export to a file")), restoreButton(), restorePicker)
+          )
+        ] },
+        version && { id: "version", label: t("Version"), icon: "refresh", content: [version] }
+      ].filter(Boolean)),
       onSubmit: async () => {
         if (editor) await saveSignature(editor.html());
         await signIn.save();
@@ -2483,7 +2743,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var SAVE_AFTER_MS = 600;
   var unsaved = /* @__PURE__ */ new Set();
   async function flushDrafts() {
-    await Promise.all([...unsaved].map((save) => save()));
+    await Promise.all([...unsaved].map((save2) => save2()));
   }
   function composer(o) {
     let files = [];
@@ -2514,7 +2774,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       drawFiles();
     } });
     const problem = h("p", { class: "problem", role: "alert" });
-    const total = () => files.reduce((sum, f) => sum + f.size, 0);
+    const total = () => files.reduce((sum, f) => sum + f.size, 0) + editor.pictureBytes();
     function drawFiles() {
       fileList.replaceChildren(...files.map((f) => h(
         "li",
@@ -2525,8 +2785,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           drawFiles();
         } }, t("Remove"))
       )));
-      problem.textContent = total() > o.maxBytes ? t("Attachments are {size}. The limit is {limit} in total.", { size: fileSize(total()), limit: fileSize(o.maxBytes) }) : "";
+      checkSize();
     }
+    function checkSize() {
+      problem.textContent = total() > o.maxBytes ? t("Attachments and pictures are {size}. The limit is {limit} in total.", { size: fileSize(total()), limit: fileSize(o.maxBytes) }) : "";
+    }
+    editor.area.addEventListener("input", checkSize);
     let quote = o.mode === "new" ? "none" : "kept";
     const quoteLine = o.mode !== "new" ? h("p", { class: "hint quote-line" }) : null;
     function drawQuote() {
@@ -2668,7 +2932,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (total() > o.maxBytes) return;
+      if (total() > o.maxBytes) {
+        checkSize();
+        return;
+      }
       const data = new FormData();
       for (const name of ["to", "cc", "bcc", "subject"]) data.append(name, form.elements[name].value);
       data.append("text", editor.text());
@@ -2874,6 +3141,251 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     return picker;
   }
 
+  // public/js/viewer.js
+  function viewerFrame(label, onZoom) {
+    const status = h("p", { class: "viewer-status", role: "status" }, t("Loading…"));
+    const pane = h("div", { class: "viewer-pane", tabindex: "0", "aria-label": label }, status);
+    const where = h("span", { class: "viewer-where" });
+    const zoomText = h("span", { class: "viewer-zoom" }, "100%");
+    const zoomOut = h("button", { type: "button", class: "icon-button small", title: t("Zoom out"), "aria-label": t("Zoom out"), disabled: true, onclick: () => onZoom(-1) }, icon("minus"));
+    const zoomIn = h("button", { type: "button", class: "icon-button small", title: t("Zoom in"), "aria-label": t("Zoom in"), disabled: true, onclick: () => onZoom(1) }, icon("plus"));
+    pane.addEventListener("keydown", (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        onZoom(1);
+      }
+      if (e.key === "-") {
+        e.preventDefault();
+        onZoom(-1);
+      }
+    });
+    const element = h("div", { class: "file-viewer" }, h("div", { class: "viewer-tools" }, where, h("span", { class: "viewer-zoom-tools" }, zoomOut, zoomText, zoomIn)), pane);
+    return {
+      element,
+      pane,
+      status,
+      where,
+      /** Shows the zoom as a percentage and turns the buttons off at either end. */
+      showZoom(value, first, last) {
+        zoomText.textContent = `${Math.round(value * 100)}%`;
+        zoomOut.disabled = first;
+        zoomIn.disabled = last;
+      }
+    };
+  }
+
+  // public/js/pdf-viewer.js
+  var BASE = new URL("vendor/pdfjs/", document.baseURI).href;
+  var ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+  var library = null;
+  function pdfjs() {
+    library ??= import(`${BASE}pdf.min.mjs`).then((lib) => {
+      lib.GlobalWorkerOptions.workerSrc = `${BASE}pdf.worker.min.mjs`;
+      return lib;
+    }).catch((error) => {
+      library = null;
+      throw error;
+    });
+    return library;
+  }
+  function pdfViewer(url, name) {
+    const frame = viewerFrame(t("Pages of {name}", { name }), (step2) => setZoom(zoom + step2));
+    const { element, pane: pages, status, where } = frame;
+    let doc = null;
+    let task = null;
+    let zoom = 2;
+    let closed = false;
+    const shown = [];
+    const watcher = new IntersectionObserver((entries) => {
+      for (const entry of entries) if (entry.isIntersecting) draw(shown[Number(entry.target.dataset.index)]);
+      showWhere();
+    }, { root: pages, rootMargin: "600px 0px" });
+    const fitScale = (viewport) => Math.max(0.1, (pages.clientWidth - 32) / viewport.width);
+    const scaleFor = (viewport) => fitScale(viewport) * ZOOMS[zoom];
+    async function draw(item) {
+      if (!item || item.drawn === zoom || item.rendering || closed) return;
+      item.rendering = true;
+      try {
+        const page = await doc.getPage(item.number);
+        const viewport = page.getViewport({ scale: scaleFor(page.getViewport({ scale: 1 })) });
+        const ratio = window.devicePixelRatio || 1;
+        const canvas = h("canvas", { class: "pdf-canvas", "aria-hidden": "true" });
+        canvas.width = Math.floor(viewport.width * ratio);
+        canvas.height = Math.floor(viewport.height * ratio);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        await page.render({ canvas, viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
+        if (closed) return;
+        item.box.style.width = canvas.style.width;
+        item.box.style.height = canvas.style.height;
+        item.box.replaceChildren(canvas);
+        item.drawn = zoom;
+        page.cleanup();
+      } catch (error) {
+        if (!closed) item.box.replaceChildren(h("p", { class: "viewer-status" }, t("This page cannot be shown.")));
+      } finally {
+        item.rendering = false;
+      }
+    }
+    function showWhere() {
+      if (!doc) return;
+      const top = pages.scrollTop + pages.clientHeight / 3;
+      const current = shown.findLast((item) => item.box.offsetTop <= top) ?? shown[0];
+      where.textContent = t("Page {page} of {pages}", { page: current.number, pages: doc.numPages });
+    }
+    async function layout() {
+      const first = await doc.getPage(1);
+      const size = first.getViewport({ scale: 1 });
+      const scale = scaleFor(size);
+      const keep = pages.scrollHeight ? pages.scrollTop / pages.scrollHeight : 0;
+      for (const item of shown) {
+        if (item.drawn === zoom) continue;
+        item.drawn = null;
+        item.box.style.width = `${Math.floor(size.width * scale)}px`;
+        item.box.style.height = `${Math.floor(size.height * scale)}px`;
+      }
+      pages.scrollTop = keep * pages.scrollHeight;
+      frame.showZoom(ZOOMS[zoom], zoom === 0, zoom === ZOOMS.length - 1);
+      for (const item of shown) {
+        const r = item.box.getBoundingClientRect();
+        const view = pages.getBoundingClientRect();
+        if (r.bottom > view.top - 600 && r.top < view.bottom + 600) draw(item);
+      }
+    }
+    const setZoom = (next) => {
+      if (next < 0 || next >= ZOOMS.length || !doc) return;
+      zoom = next;
+      layout();
+    };
+    pages.addEventListener("scroll", showWhere, { passive: true });
+    (async () => {
+      try {
+        const [lib, data] = await Promise.all([pdfjs(), fetch(url).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(new Error(t("This file cannot be shown."))))]);
+        if (closed) return;
+        task = lib.getDocument({
+          data: new Uint8Array(data),
+          enableXfa: false,
+          useWasm: false,
+          useSystemFonts: false,
+          standardFontDataUrl: `${BASE}standard_fonts/`,
+          wasmUrl: `${BASE}wasm/`
+        });
+        doc = await task.promise;
+        if (closed) {
+          doc.destroy();
+          return;
+        }
+        status.remove();
+        for (let number = 1; number <= doc.numPages; number += 1) {
+          const box = h("div", { class: "pdf-page", "data-index": String(number - 1) });
+          shown.push({ box, number, drawn: null, rendering: false });
+          pages.append(box);
+          watcher.observe(box);
+        }
+        await layout();
+        showWhere();
+      } catch (error) {
+        if (closed) return;
+        status.textContent = error?.name === "PasswordException" ? t("This PDF has a password. Download it to open it.") : t("This PDF cannot be shown. Download it to open it.");
+      }
+    })();
+    return {
+      element,
+      close() {
+        closed = true;
+        watcher.disconnect();
+        task?.destroy();
+      }
+    };
+  }
+
+  // public/js/image-viewer.js
+  var ZOOMS2 = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
+  function imageViewer(url, name) {
+    const frame = viewerFrame(name, (step2) => step2 > 0 ? zoomTo(levels().find((z) => z > scale + 1e-3)) : zoomTo(levels().findLast((z) => z < scale - 1e-3)));
+    const { element, pane, status, where } = frame;
+    pane.classList.add("image-pane");
+    const img = h("img", { class: "viewer-image", alt: name, draggable: false });
+    let scale = 1;
+    let fitted = true;
+    let closed = false;
+    const fit = () => Math.min(1, (pane.clientWidth - 32) / img.naturalWidth, (pane.clientHeight - 32) / img.naturalHeight);
+    const levels = () => [.../* @__PURE__ */ new Set([...ZOOMS2, fit()])].sort((a, b) => a - b);
+    function show() {
+      img.style.width = `${Math.max(1, Math.round(img.naturalWidth * scale))}px`;
+      img.style.height = `${Math.max(1, Math.round(img.naturalHeight * scale))}px`;
+      const all = levels();
+      frame.showZoom(scale, scale <= all[0] + 1e-3, scale >= all.at(-1) - 1e-3);
+    }
+    function zoomTo(next) {
+      if (next === void 0 || !img.naturalWidth) return;
+      const middle = [(pane.scrollLeft + pane.clientWidth / 2) / pane.scrollWidth, (pane.scrollTop + pane.clientHeight / 2) / pane.scrollHeight];
+      scale = next;
+      fitted = Math.abs(next - fit()) < 1e-3;
+      show();
+      pane.scrollLeft = middle[0] * pane.scrollWidth - pane.clientWidth / 2;
+      pane.scrollTop = middle[1] * pane.scrollHeight - pane.clientHeight / 2;
+    }
+    img.addEventListener("dblclick", () => zoomTo(fitted && fit() < 1 ? 1 : fit()));
+    const watcher = new ResizeObserver(() => {
+      if (fitted && img.naturalWidth) {
+        scale = fit();
+        show();
+      }
+    });
+    img.addEventListener("load", () => {
+      if (closed) return;
+      where.textContent = t("{width} × {height} pixels", { width: img.naturalWidth, height: img.naturalHeight });
+      status.replaceWith(img);
+      scale = fit();
+      show();
+      watcher.observe(pane);
+    }, { once: true });
+    img.addEventListener("error", () => {
+      if (!closed) status.textContent = t("This picture cannot be shown. Download it to open it.");
+    }, { once: true });
+    img.src = url;
+    return { element, close() {
+      closed = true;
+      watcher.disconnect();
+    } };
+  }
+
+  // public/js/file-kind.js
+  var BY_EXT = {
+    sheet: ["xlsx", "xls", "xlsm", "xlsb", "csv", "ods", "numbers"],
+    doc: ["docx", "doc", "docm", "odt", "rtf", "pages"],
+    slides: ["pptx", "ppt", "pptm", "odp", "key"],
+    pdf: ["pdf"],
+    archive: ["zip", "rar", "7z", "gz", "tar", "tgz", "bz2", "xz"],
+    image: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "heic", "heif", "ico"],
+    text: ["txt", "log", "md", "json", "xml", "html", "htm", "eml"],
+    audio: ["mp3", "wav", "m4a", "aac", "ogg", "flac"],
+    video: ["mp4", "mov", "avi", "mkv", "webm", "wmv"],
+    calendar: ["ics", "vcs"]
+  };
+  var KIND_OF_EXT = new Map(Object.entries(BY_EXT).flatMap(([kind, list2]) => list2.map((ext) => [ext, kind])));
+  var BY_TYPE = [
+    [/spreadsheet|ms-excel|text\/csv/, "sheet"],
+    [/wordprocessing|msword|rtf/, "doc"],
+    [/presentation|powerpoint/, "slides"],
+    [/\/pdf$/, "pdf"],
+    [/zip|compressed|x-tar|gzip|rar/, "archive"],
+    [/^image\//, "image"],
+    [/^audio\//, "audio"],
+    [/^video\//, "video"],
+    [/calendar/, "calendar"],
+    [/^text\/|json|xml/, "text"]
+  ];
+  function fileKind(name = "", type = "") {
+    const dot = name.lastIndexOf(".");
+    const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+    const label = /^[a-z0-9]{1,8}$/.test(ext) ? ext.slice(0, 4).toUpperCase() : "";
+    const kind = KIND_OF_EXT.get(ext) ?? BY_TYPE.find(([re]) => re.test(type.toLowerCase()))?.[1] ?? "other";
+    return { kind, label };
+  }
+
   // public/js/thread.js
   var DAY6 = 864e5;
   var PREVIEW_TEXT_BYTES = 512 * 1024;
@@ -2896,7 +3408,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   async function preview(ref, a) {
     const url = source.previewUrl(ref, a.index);
     let body;
-    if (a.type.startsWith("image/")) body = h("img", { class: "preview-image", src: url, alt: a.name });
+    let viewer = null;
+    if (a.type === "application/pdf") viewer = pdfViewer(url, a.name);
+    else if (a.type.startsWith("image/")) viewer = imageViewer(url, a.name);
+    if (viewer) body = viewer.element;
     else {
       body = h("pre", { class: "preview-text" }, t("Loading…"));
       fetch(url).then((r) => r.ok ? r.text() : Promise.reject(new Error(t("This file cannot be shown.")))).then((text) => {
@@ -2906,7 +3421,31 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         body.textContent = e.message;
       });
     }
-    openDialog({ title: a.name, wide: true, cancel: t("Close"), body: [body, h("a", { class: "preview-download", href: source.attachmentUrl(ref, a.index), download: a.name }, t("Download ({size})", { size: fileSize(a.size) }))] });
+    openDialog({
+      title: a.name,
+      wide: true,
+      kind: viewer ? "viewer-preview" : "",
+      cancel: t("Close"),
+      onClose: () => viewer?.close(),
+      body: [body, h("a", { class: "preview-download", href: source.attachmentUrl(ref, a.index), download: a.name }, t("Download ({size})", { size: fileSize(a.size) }))]
+    });
+  }
+  var FILE_ICONS = { sheet: "file-sheet", doc: "file-doc", slides: "file-slides", pdf: "file-pdf", archive: "file-zip", image: "file-image", text: "file-text", audio: "file-audio", video: "file-video", calendar: "file-calendar", other: "file" };
+  function attachmentCard(ref, a) {
+    const { kind, label } = fileKind(a.name, a.type);
+    const typeIcon = () => h("span", { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind]));
+    const square = a.preview && a.type.startsWith("image/") ? h("span", { class: "file-thumb" }, h("img", { src: source.previewUrl(ref, a.index), alt: "", loading: "lazy", decoding: "async", onerror: () => square.replaceWith(typeIcon()) })) : typeIcon();
+    return h(
+      "li",
+      { class: "attachment" },
+      h(
+        "a",
+        { href: source.attachmentUrl(ref, a.index), download: a.name, title: t("Download {name}", { name: a.name }) },
+        square,
+        h("span", { class: "attachment-text" }, h("span", { class: "attachment-name" }, a.name), h("small", {}, [label, fileSize(a.size)].filter(Boolean).join(" · ")))
+      ),
+      a.preview && h("button", { type: "button", class: "link preview-button", "aria-label": t("Preview {name}", { name: a.name }), onclick: () => preview(ref, a) }, t("Preview"))
+    );
   }
   var ThreadView = class {
     #messages = /* @__PURE__ */ new Map();
@@ -3106,12 +3645,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         const files = mail.attachments.length > 0 && h(
           "div",
           { class: "attachment-block" },
-          h("ul", { class: "attachments" }, mail.attachments.map((a) => h(
-            "li",
-            {},
-            h("a", { href: source.attachmentUrl(ref, a.index), download: a.name, title: t("Download {name}", { name: a.name }) }, h("span", {}, a.name), h("small", {}, fileSize(a.size))),
-            a.preview && h("button", { type: "button", class: "link preview-button", "aria-label": t("Preview {name}", { name: a.name }), onclick: () => preview(ref, a) }, t("Preview"))
-          ))),
+          h("ul", { class: "attachments" }, mail.attachments.map((a) => attachmentCard(ref, a))),
           zipUrl && h("a", { class: "download-all", href: zipUrl, download: "" }, icon("download"), t("Download all ({n})", { n: mail.attachments.length }))
         );
         const actions = h(
@@ -3301,6 +3835,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     ["c", "Compose mail"],
     ["/", "Search"],
     [`${MOD} + Enter`, "Send the mail you are writing"],
+    ["Tab", "Indent in the mail you are writing (Shift + Tab: back; Esc, then Tab: leave the box)"],
     ["?", "Show this list"]
   ];
   function showShortcuts() {
@@ -3322,6 +3857,279 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const run = actions[e.key];
       if (run && run(e) !== false) e.preventDefault();
     });
+  }
+
+  // public/js/search-options.js
+  var ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+  var TOKENS = /(?:(\w+):)?(?:"([^"]*)"|(\S+))/g;
+  var SCOPES = ["in", "group", "tag"];
+  var quoteValue = (value) => /\s/.test(value) ? `"${value.replace(/"/g, "")}"` : value.replace(/"/g, "");
+  function readQuery(text) {
+    const fields = { words: [], from: "", to: "", subject: "", since: "", until: "", in: "", group: "", tag: "", attachment: false, unread: false };
+    for (const [whole, key, quoted, plain] of String(text ?? "").matchAll(TOKENS)) {
+      const value = quoted ?? plain ?? "";
+      const name = key?.toLowerCase();
+      const [since, until] = value.includes("..") ? value.split("..") : [value, value];
+      if (["from", "to", "subject", ...SCOPES].includes(name)) fields[name] = value;
+      else if (name === "has" && /^attach/i.test(value)) fields.attachment = true;
+      else if (name === "is" && value.toLowerCase() === "unread") fields.unread = true;
+      else if (name === "date" && (!since || ISO_DAY.test(since)) && (!until || ISO_DAY.test(until)) && (since || until)) Object.assign(fields, { since, until });
+      else fields.words.push(whole);
+    }
+    return { ...fields, words: fields.words.join(" ") };
+  }
+  function writeQuery({ words: words2 = "", from = "", to = "", subject = "", since = "", until = "", attachment = false, unread = false, ...scope }) {
+    if (since && until && since > until) [since, until] = [until, since];
+    return [
+      ...SCOPES.map((key) => scope[key]?.trim() && `${key}:${quoteValue(scope[key].trim())}`),
+      words2.trim(),
+      from.trim() && `from:${quoteValue(from.trim())}`,
+      to.trim() && `to:${quoteValue(to.trim())}`,
+      subject.trim() && `subject:${quoteValue(subject.trim())}`,
+      (since || until) && `date:${since === until ? since : `${since}..${until}`}`,
+      attachment && "has:attachment",
+      unread && "is:unread"
+    ].filter(Boolean).join(" ");
+  }
+  function scopeOf(text) {
+    const { in: category, group, tag } = readQuery(text);
+    return category || group || tag ? { in: category, group, tag } : null;
+  }
+  var withoutScope = (text) => [...String(text ?? "").matchAll(TOKENS)].filter(([, key]) => !SCOPES.includes(key?.toLowerCase())).map(([whole]) => whole).join(" ");
+  function openSearchOptions(anchor, alignTo, current, lists, search) {
+    const fields = readQuery(current);
+    const field = (id, label, value, type = "text") => {
+      const input = h("input", { id: `search-${id}`, type, value, autocomplete: "off", spellcheck: "false" });
+      return { input, element: h("div", { class: "search-field" }, h("label", { for: input.id }, label), input) };
+    };
+    const menu = (id, label, value, options2) => {
+      const known = options2.some(([v]) => v.toLowerCase() === value.toLowerCase());
+      const input = h(
+        "select",
+        { id: `search-${id}` },
+        [["", t("Any")], ...options2, ...value && !known ? [[value, value]] : []].map(([v, text]) => h("option", { value: v, selected: v.toLowerCase() === value.toLowerCase() }, text))
+      );
+      return { input, element: h("div", { class: "search-field" }, h("label", { for: input.id }, label), input) };
+    };
+    const box = (id, label, checked) => {
+      const input = h("input", { type: "checkbox", id: `search-${id}`, checked });
+      return { input, element: h("label", { class: "check-line", for: input.id }, input, label) };
+    };
+    const from = field("from", t("From"), fields.from);
+    const to = field("to", t("To"), fields.to);
+    const subject = field("subject", t("Subject"), fields.subject);
+    const words2 = field("words", t("Has the words"), fields.words);
+    const category = menu("in", t("Category"), fields.in, lists.categories);
+    const group = menu("group", t("Group"), fields.group, lists.groups.map((name) => [name, name]));
+    const tag = menu("tag", t("Tag"), fields.tag, lists.tags.map((name) => [name, name]));
+    const since = field("since", t("From date"), fields.since, "date");
+    const until = field("until", t("To date"), fields.until, "date");
+    const attachment = box("attachment", t("Has attachment"), fields.attachment);
+    const unread = box("unread", t("Unread only"), fields.unread);
+    const all = [from, to, subject, words2, category, group, tag, since, until];
+    let panel;
+    const form = h(
+      "form",
+      { class: "search-options", onsubmit: (event) => {
+        event.preventDefault();
+        const text = writeQuery({
+          words: words2.input.value,
+          from: from.input.value,
+          to: to.input.value,
+          subject: subject.input.value,
+          in: category.input.value,
+          group: group.input.value,
+          tag: tag.input.value,
+          since: since.input.value,
+          until: until.input.value,
+          attachment: attachment.input.checked,
+          unread: unread.input.checked
+        });
+        panel.close();
+        search(text);
+      } },
+      from.element,
+      to.element,
+      subject.element,
+      words2.element,
+      h("div", { class: "search-scope-fields" }, category.element, group.element, tag.element),
+      h("fieldset", { class: "search-dates" }, h("legend", {}, t("Date")), since.element, until.element),
+      h("div", { class: "search-checks" }, attachment.element, unread.element),
+      h(
+        "div",
+        { class: "search-actions" },
+        h("button", { type: "button", onclick: () => {
+          for (const f of all) f.input.value = "";
+          attachment.input.checked = false;
+          unread.input.checked = false;
+          from.input.focus();
+        } }, t("Clear")),
+        h("button", { type: "submit", class: "primary" }, t("Search"))
+      )
+    );
+    panel = openPopover(anchor, form, { label: t("Search options"), className: "search-options-popover" });
+    const left = alignTo.getBoundingClientRect().left;
+    panel.element.style.left = `${Math.max(8, Math.min(left, innerWidth - panel.element.offsetWidth - 8))}px`;
+    from.input.focus();
+    return panel;
+  }
+
+  // public/js/recent-searches.js
+  var KEEP = 5;
+  var keyFor = (account) => `eunite-inbox-recent-searches:${String(account ?? "").toLowerCase()}`;
+  function load(account) {
+    try {
+      const list2 = JSON.parse(localStorage.getItem(keyFor(account)) ?? "[]");
+      return Array.isArray(list2) ? list2.filter((q) => typeof q === "string" && q.trim()).slice(0, KEEP) : [];
+    } catch {
+      return [];
+    }
+  }
+  function save(account, list2) {
+    try {
+      localStorage.setItem(keyFor(account), JSON.stringify(list2.slice(0, KEEP)));
+    } catch {
+    }
+  }
+  function rememberSearch(account, query) {
+    const text = String(query ?? "").trim();
+    if (text.length < 2) return;
+    save(account, [text, ...load(account).filter((q) => q.toLowerCase() !== text.toLowerCase())]);
+  }
+  function recentSearches(input, account, search, people = async () => []) {
+    const box = h("ul", { class: "suggest recent-searches", id: "recent-searches", role: "listbox", hidden: true, "aria-label": t("Search suggestions") });
+    input.after(box);
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-controls", box.id);
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-autocomplete", "list");
+    let items = [];
+    let found = [];
+    let active = -1;
+    let ticket = 0;
+    let timer2 = 0;
+    const close = () => {
+      ++ticket;
+      clearTimeout(timer2);
+      items = [];
+      found = [];
+      active = -1;
+      box.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    };
+    const option = (item, i, content) => h("li", {
+      role: "option",
+      id: `recent-search-${i}`,
+      "aria-selected": String(i === active),
+      onmousedown: (e) => {
+        e.preventDefault();
+        if (!e.target.closest(".recent-remove")) pick(item);
+      }
+    }, content);
+    const draw = () => {
+      const rows = [];
+      items.forEach((item, i) => {
+        if (item.person && (i === 0 || !items[i - 1].person)) rows.push(h("li", { class: "suggest-head", role: "presentation" }, t("People")));
+        if (item.query !== void 0) {
+          rows.push(option(item, i, [
+            icon("waiting"),
+            h("span", { class: "recent-text" }, item.query),
+            h("button", {
+              type: "button",
+              class: "icon-button small recent-remove",
+              tabindex: "-1",
+              title: t("Remove"),
+              "aria-label": t("Remove “{query}” from recent searches", { query: item.query }),
+              onclick: () => remove(item.query)
+            }, icon("close"))
+          ]));
+        } else {
+          rows.push(option(item, i, [icon("group"), h(
+            "span",
+            { class: "recent-text" },
+            item.person.name && h("span", { class: "suggest-name" }, item.person.name),
+            " ",
+            h("span", { class: "suggest-address" }, item.person.address)
+          ), h("span", { class: "suggest-hint" }, t("Their mail"))]));
+        }
+      });
+      box.replaceChildren(...rows);
+      box.hidden = !items.length;
+      input.setAttribute("aria-expanded", String(items.length > 0));
+      if (active >= 0) input.setAttribute("aria-activedescendant", `recent-search-${active}`);
+      else input.removeAttribute("aria-activedescendant");
+    };
+    function open() {
+      const typed = input.value.trim().toLowerCase();
+      const recent = load(account).filter((q) => !typed || q.toLowerCase().includes(typed) && q.toLowerCase() !== typed).map((query) => ({ query }));
+      items = [...recent, ...found.map((person2) => ({ person: person2 }))];
+      active = Math.min(active, items.length - 1);
+      draw();
+    }
+    function lookUp() {
+      clearTimeout(timer2);
+      const typed = input.value.trim();
+      const mine = ++ticket;
+      found = [];
+      if (typed.length < 2 || /\s|:/.test(typed)) return;
+      timer2 = setTimeout(async () => {
+        try {
+          const matches = (await people(typed)).slice(0, 5);
+          if (mine !== ticket || document.activeElement !== input) return;
+          found = matches;
+          open();
+        } catch {
+        }
+      }, 150);
+    }
+    function remove(query) {
+      save(account, load(account).filter((q) => q !== query));
+      open();
+    }
+    function pick(item) {
+      const query = item.person ? `from:${item.person.address}` : item.query;
+      input.value = query;
+      close();
+      search(query);
+    }
+    input.addEventListener("focus", () => {
+      open();
+      lookUp();
+    });
+    input.addEventListener("input", () => {
+      active = -1;
+      lookUp();
+      open();
+    });
+    input.addEventListener("keydown", (e) => {
+      if (box.hidden) {
+        if (e.key === "ArrowDown") {
+          open();
+          if (items.length) e.preventDefault();
+        }
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        active = active < 0 ? e.key === "ArrowDown" ? 0 : items.length - 1 : (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        draw();
+      } else if (e.key === "Enter" && active >= 0) {
+        e.preventDefault();
+        pick(items[active]);
+      } else if (e.key === "Delete" && active >= 0 && items[active].query !== void 0) {
+        e.preventDefault();
+        remove(items[active].query);
+      } else if (e.key === "Enter") close();
+      else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    });
+    input.addEventListener("blur", close);
+    input.form?.addEventListener("submit", close);
+    return { close };
   }
 
   // public/js/app.js
@@ -3513,7 +4321,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 ${rules.allMail}`, onclick: closeDrawer }, icon("all"), h("span", { class: "nav-label" }, ALL_MAIL.name)) };
     links.snoozed = { count: h("span", { class: "count" }), element: h("a", { href: "#/snoozed", class: "nav-item small-item", title: `${SNOOZED2.name}
 ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "nav-label" }, SNOOZED2.name)) };
-    const search = h("input", { type: "search", name: "q", placeholder: t("Search all mail"), "aria-label": t("Search all mail"), minlength: "2", title: t("Words, or filters: from: to: subject: has:attachment is:unread after:2026-01-31 before: tag: in:waiting") });
+    const search = h("input", { type: "search", name: "q", placeholder: t("Search all mail"), "aria-label": t("Search all mail"), minlength: "2", title: t("Words, names, addresses or a date (17 Dec, 17/12/2026, 1/12/2026 - 17/12/2026), or filters: from: to: subject: date:2026-12-01..2026-12-17 has:attachment is:unread tag: in:waiting") });
     const initial = (settings.name || settings.email).trim().charAt(0).toUpperCase();
     ui = {
       links,
@@ -3544,6 +4352,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     } }, icon("compose"), h("span", { class: "nav-label" }, t("Compose mail")));
     const addGroup = h("button", { type: "button", class: "icon-button small", title: t("New group"), "aria-label": t("New group"), onclick: () => newGroup() }, icon("plus"));
     const addTag = h("button", { type: "button", class: "icon-button small", title: t("New tag"), "aria-label": t("New tag"), onclick: () => newTag() }, icon("plus"));
+    let searchForm;
     ui.shell = h(
       "div",
       { class: `shell${navCollapsed() ? " nav-collapsed" : ""}` },
@@ -3552,11 +4361,11 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
         { class: "topbar" },
         ui.menu,
         h("p", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }), h("span", { class: "brand-name" }, "eUnite Inbox")),
-        h(
+        searchForm = h(
           "form",
           { class: "search", role: "search", onsubmit: (e) => {
             e.preventDefault();
-            const q = search.value.trim();
+            const q = scoped(search.value.trim());
             if (q.length >= 2) go(`#/search/${encodeURIComponent(q)}`);
             else if (!q) go("#/new");
           } },
@@ -3566,7 +4375,19 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
             search.value = "";
             search.focus();
             if (state.category === "search") go("#/new");
-          } }, icon("close"))
+          } }, icon("close")),
+          h("button", {
+            type: "button",
+            class: "icon-button small search-options-button",
+            title: t("Search options"),
+            "aria-label": t("Search options"),
+            "aria-haspopup": "dialog",
+            "aria-expanded": "false",
+            onclick: (e) => openSearchOptions(e.currentTarget, searchForm, scoped(search.value.trim()), searchLists(), (q) => {
+              search.value = q;
+              if (q) go(`#/search/${encodeURIComponent(q)}`);
+            })
+          }, icon("filter"))
         ),
         h(
           "div",
@@ -3602,6 +4423,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       resizer({ shell, pane: sidebar, variable: "--nav-chosen", key: "nav", label: t("Resize the sidebar"), min: 240, max: () => 400 }),
       resizer({ shell, pane: queue, variable: "--list-chosen", key: "list", label: t("Resize the conversation list"), min: 280, max: () => Math.min(720, room()) })
     );
+    recentSearches(search, settings.email, (q) => go(`#/search/${encodeURIComponent(q)}`), async (text) => (await api("GET", `contacts?q=${encodeURIComponent(text)}`)).items);
     root.replaceChildren(ui.shell);
     updateNav();
     drawLastFetch();
@@ -3774,6 +4596,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const next = readAddress();
     const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || !list.loaded;
     const openChanged = !sameOpen(next.open, state.open) || !ui.reading.hasChildNodes();
+    if (next.category === "search" && next.query !== state.query) rememberSearch(settings.email, next.query);
     state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? NO_FILTERS : state.filters };
     ui.shell.classList.toggle("is-reading", !!state.open);
     ui.search.value = state.query;
@@ -3811,14 +4634,18 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const current = () => ticket === request && ui;
     try {
       if (category === "search") {
-        const local = await api("GET", `search/local?q=${encodeURIComponent(query)}`);
+        const kept = list.query === query && list.server && !(list.server instanceof Error) ? { server: list.server, serverLimited: list.serverLimited } : null;
+        const local = await api("GET", `search/local?q=${encodeURIComponent(query)}${filterQuery()}`);
         if (!current()) return;
-        list = { ...local, server: null, loaded: true };
+        list = { ...local, server: null, loaded: true, ...kept };
         drawList();
+        if (kept) return;
         try {
           const found = await api("GET", `search?q=${encodeURIComponent(query)}`);
           if (!current()) return;
-          list.server = found.items.filter((m) => !m.conversationId || !list.items.some((c) => c.id === m.conversationId));
+          const known = new Set(list.matched ?? list.items.map((c) => c.id));
+          list.server = found.items.filter((m) => !m.conversationId || !known.has(m.conversationId));
+          list.serverLimited = found.limited;
         } catch (error) {
           if (!current()) return;
           list.server = error;
@@ -3883,6 +4710,14 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     searching ? t("Searching…") : t("Loading…"),
     searching ? "" : h("span", { class: "slow" }, t("Getting your mail from the mail server. The first time can take a minute or two."))
   );
+  function datesText(dates) {
+    if (!dates || !dates.after && !dates.before) return "";
+    const day = (time) => new Date(time).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
+    const first = dates.after && day(dates.after);
+    const last = dates.before && day(dates.before - 1);
+    if (first && last) return first === last ? first : `${first} – ${last}`;
+    return first ? t("from {date}", { date: first }) : t("until {date}", { date: last });
+  }
   function drawList() {
     if (!ui) return;
     drawCounts();
@@ -3894,7 +4729,8 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const folder = inFolder ? folders.find((f) => f.path === state.folder) : null;
     if (tag) ui.heading.replaceChildren(tagDot(tag), tag.name);
     else if (group) ui.heading.replaceChildren(icon("group"), group.name, groupFilterName(group) && h("span", { class: "heading-filter" }, ` · ${groupFilterName(group)}`));
-    else ui.heading.textContent = searching ? t("Results for “{query}”", { query: state.query }) : category === "tag" ? t("Tag") : category === "group" ? t("Group") : inFolder ? folder ? folderName(folder) : state.folder : viewOf(category).name;
+    else if (searching) ui.heading.replaceChildren(h("span", {}, t("Results for “{query}”", { query: state.query })), list.query === state.query && datesText(list.dates) && h("span", { class: "heading-dates" }, datesText(list.dates)));
+    else ui.heading.textContent = category === "tag" ? t("Tag") : category === "group" ? t("Group") : inFolder ? folder ? folderName(folder) : state.folder : viewOf(category).name;
     if (!list.loaded) {
       ui.rows.replaceChildren(waitRow(searching));
       ui.more.replaceChildren();
@@ -3909,10 +4745,15 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     if (searching) {
       if (list.server === null) rows.push(h("li", { class: "section-head", role: "status" }, t("Searching the mail text on the mail server…")));
       else if (list.server instanceof Error) rows.push(h("li", { class: "section-head problem" }, `${t("The mail server could not search the mail text.")} ${list.server.message}`));
-      else if (list.server.length) rows.push(h("li", { class: "section-head" }, t("Also in the mail text")), ...list.server.map(resultRow));
+      else {
+        const found = serverShown();
+        if (found.length) rows.push(h("li", { class: "section-head" }, t("Also in the mail text")), ...found.map(resultRow));
+        if (list.serverLimited) rows.push(h("li", { class: "section-head search-limit", role: "note" }, t("The mail server found more: these are its newest 100. Add words, a sender or a date to find older mail.")));
+      }
     }
-    const nothing = !rows.length || searching && !list.items.length && Array.isArray(list.server) && !list.server.length;
-    ui.rows.replaceChildren(...nothing ? [h("li", { class: "empty" }, empty)] : rows);
+    const nothing = !rows.length || searching && !list.items.length && Array.isArray(list.server) && !serverShown().length && !list.serverLimited;
+    const scope = searching && scopeOf(state.query);
+    ui.rows.replaceChildren(...scope ? [scopeRow(scope)] : [], ...nothing ? [h("li", { class: "empty" }, empty)] : rows);
     if (focused) [...ui.rows.querySelectorAll("a")].find((a) => a.getAttribute("href") === focused)?.focus();
     const more = inFolder ? () => {
       state.limit = list.items.length + FOLDER_PAGE;
@@ -4096,7 +4937,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   }
   function drawTools() {
     const filtered = Object.values(state.filters).some(Boolean);
-    const shown = state.category !== "folder" && list.loaded && (list.items.length > 0 || filtered);
+    const shown = state.category !== "folder" && list.loaded && (list.items.length > 0 || filtered || state.category === "search" && Array.isArray(list.server) && list.server.length > 0);
     ui.tools.hidden = !shown;
     if (!shown) return;
     const n = selected.size;
@@ -4129,7 +4970,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
           syncPicks();
         } }
       ]) }, icon("more"))
-    ] : state.category === "search" ? [h("span", { class: "hint" }, t("Select all"))] : filterButtons());
+    ] : filterButtons());
   }
   function filterButtons() {
     const { filters } = state;
@@ -4366,8 +5207,42 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       "span",
       { class: "row-text" },
       h("span", { class: "row-top" }, h("span", { class: "row-who" }, marked(m.mine ? t("To {names}", { names: peopleNames(m.to) }) : personName(m.from), terms())), h("time", {}, shortDate(m.receivedAt))),
-      h("span", { class: "row-subject" }, marked(subjectOf(m.subject), terms()))
+      h("span", { class: "row-subject" }, marked(subjectOf(m.subject), terms())),
+      m.excerpt && h("span", { class: "row-excerpt" }, marked(m.excerpt, terms()))
     )));
+  }
+  function scoped(text) {
+    if (!text || scopeOf(text)) return text;
+    const group = state.category === "group" && groupById(state.group);
+    const tag = state.category === "tag" && tagById(state.tag);
+    if (group) return `group:${quoteValue(group.name)} ${text}`;
+    if (tag) return `tag:${quoteValue(tag.name)} ${text}`;
+    return text;
+  }
+  var searchLists = () => ({
+    categories: [...Object.entries(CATEGORIES2).map(([key, c]) => [key, c.short]), ["snoozed", SNOOZED2.short]],
+    groups: groups2.map((g) => g.name),
+    tags: tags2.map((tg) => tg.name)
+  });
+  function scopeRow(scope) {
+    const where = [
+      scope.group && t("the group “{name}”", { name: scope.group }),
+      scope.tag && t("the tag “{name}”", { name: scope.tag }),
+      scope.in && t("“{name}”", { name: viewOf(scope.in)?.name ?? scope.in })
+    ].filter(Boolean).join(", ");
+    const all = withoutScope(state.query).trim();
+    return h(
+      "li",
+      { class: "section-head search-scope" },
+      h("span", {}, t("Searching in {where} only.", { where })),
+      all.length >= 2 && h("button", { type: "button", class: "link", onclick: () => go(`#/search/${encodeURIComponent(all)}`) }, t("Search all mail"))
+    );
+  }
+  function serverShown() {
+    if (!Array.isArray(list.server)) return [];
+    const { unread, attachments, reverse } = state.filters;
+    const kept = list.server.filter((m) => (!unread || !m.seen && !m.mine) && (!attachments || m.hasAttachments));
+    return reverse ? [...kept].reverse() : kept;
   }
   function drawSelection() {
     for (const a of ui.rows.querySelectorAll("a")) {

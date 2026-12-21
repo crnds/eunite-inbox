@@ -16,6 +16,7 @@ export const SHORTCUTS = [
   ['c', 'Compose mail'],
   ['/', 'Search'],
   [`${MOD} + Enter`, 'Send the mail you are writing'],
+  ['Tab', 'Indent in the mail you are writing (Shift + Tab: back; Esc, then Tab: leave the box)'],
   ['?', 'Show this list'],
 ];
 

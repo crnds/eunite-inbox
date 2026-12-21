@@ -1,6 +1,8 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { simpleParser } from 'mailparser';
 import { startMailServer, startApp, deliver, Agent, PASSWORD } from '../tools/greenmail.js';
 
 const ANN = 'ann@team.test';
@@ -195,6 +197,31 @@ test('a rich message with a pasted picture goes out with the picture inline', as
   assert.match(raw, /Content-Disposition: inline; filename=image-1\.png/i);
 });
 
+test('a pasted picture goes out as it was pasted, however big; a message over the limit is refused, never cut', async () => {
+  const picture = randomBytes(9 * 1024 * 1024); // over the old 8 MB limit for the message field
+  const sent = await ann.send({ mode: 'new', to: KIM, subject: 'Full size', html: `<p>Full size</p><img src="data:image/png;base64,${picture.toString('base64')}">` });
+  assert.equal(sent.status, 200);
+  const out = await simpleParser(await received(KIM));
+  assert.equal(out.subject, 'Full size');
+  assert.equal(out.attachments.length, 1);
+  assert.ok(out.attachments[0].content.equals(picture), 'the same bytes: not shrunk, not compressed');
+  assert.doesNotMatch(out.html, /width=/, 'shown at its real size');
+
+  const small = await startApp(mail, { port: 18091, allowed: ANN, MAX_ATTACHMENT_MB: '1' }); // message limit: 1.33 + 2 MB
+  try {
+    const agent = new Agent(small.url);
+    await agent.signIn(ANN);
+    const tooBig = await agent.send({ mode: 'new', to: KIM, subject: 'Too big', html: `<img src="data:image/png;base64,${randomBytes(3 * 1024 * 1024).toString('base64')}">` });
+    assert.equal(tooBig.status, 413);
+    assert.equal(tooBig.body.error, 'The message is too big to send. Remove or shrink a picture.');
+    assert.equal((await simpleParser(await received(KIM))).subject, 'Full size', 'nothing went out');
+    const draft = await agent.request('PUT', '/api/draft', { key: 'new', data: { html: 'x'.repeat(4 * 1024 * 1024) } });
+    assert.equal(draft.status, 413, 'a draft is refused, not cut in the middle of a picture');
+  } finally {
+    await small.app.close();
+  }
+});
+
 test('snooze puts a conversation away until a set time; Unsnooze brings it back', async () => {
   await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Call me next week', text: 'x' });
   const c = await ann.until('new', 'Call me next week');
@@ -226,6 +253,10 @@ test('search: the headers here at once, with filters; the mail text on the serve
   assert.ok(local.counts.waiting >= 1);
   const text = (await ann.get('/api/search?q=ยังไม่ได้')).body;
   assert.ok(text.items.some((m) => m.subject === 'Re: เข้าระบบไม่ได้'), 'found by the words in the mail');
+  const hit = text.items.find((m) => m.subject === 'Re: เข้าระบบไม่ได้');
+  assert.ok(hit.excerpt.includes('ยังไม่ได้'), 'with the words around what was found, read in part from the server');
+  assert.equal(typeof hit.seen, 'boolean');
+  assert.equal(text.limited, false, 'fewer than the limit');
   assert.deepEqual((await ann.get('/api/search?q=tag:vip')).body.items, [], 'tags are known here only');
 });
 
@@ -271,22 +302,29 @@ test('report spam moves the client mail to Junk; Not spam brings it back', async
   assert.ok(await ann.until('new', 'You won'));
 });
 
-test('attachments: pictures and text can be previewed, other files only downloaded; Download all is a zip', async () => {
+test('attachments: pictures, text and PDFs can be previewed, other files only downloaded; Download all is a zip', async () => {
   await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Files', text: 'x', attachments: [
     { filename: 'notes.txt', content: 'hello notes', contentType: 'text/plain' },
     { filename: 'page.html', content: '<script>alert(1)</script>', contentType: 'text/html' },
     { filename: 'fake.png', content: '<script>alert(1)</script>', contentType: 'text/html' },
+    { filename: 'payslip.pdf', content: '%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n', contentType: 'application/pdf' },
+    { filename: 'fake.pdf', content: '<html><script>alert(1)</script></html>', contentType: 'application/pdf' },
+    { filename: 'scan.bmp', content: 'BM', contentType: 'image/x-ms-bmp' },
   ] });
   const c = await ann.until('new', 'Files');
   const m = (await ann.get(`/api/conversations/${c.id}`)).body.messages[0];
   const ref = `folder=${m.folder}&uid=${m.uid}`;
   const files = (await ann.get(`/api/mail?${ref}`)).body.attachments;
-  assert.deepEqual(files.map((f) => [f.name, f.preview]), [['notes.txt', true], ['page.html', false], ['fake.png', false]]);
+  assert.deepEqual(files.map((f) => [f.name, f.preview]), [['notes.txt', true], ['page.html', false], ['fake.png', false], ['payslip.pdf', true], ['fake.pdf', false], ['scan.bmp', true]], 'a PDF only if it starts as one');
+  assert.equal((await ann.get(`/api/mail/attachment?${ref}&index=5&view=true`)).headers.get('content-type'), 'image/bmp');
   const text = await ann.get(`/api/mail/attachment?${ref}&index=0&view=true`);
   assert.match(text.headers.get('content-disposition'), /^inline/);
   assert.match(text.headers.get('content-type'), /^text\/plain/);
   assert.match(text.headers.get('content-security-policy'), /sandbox/);
-  for (const index of [1, 2]) {
+  const pdf = await ann.get(`/api/mail/attachment?${ref}&index=3&view=true`);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf', 'read by the page’s own viewer (pdf.js)');
+  assert.match(pdf.headers.get('content-security-policy'), /sandbox/, 'opened on its own, the browser’s viewer stays off');
+  for (const index of [1, 2, 4]) {
     const refused = await ann.get(`/api/mail/attachment?${ref}&index=${index}&view=true`);
     assert.match(refused.headers.get('content-disposition'), /^attachment/);
     assert.equal(refused.headers.get('content-type'), 'application/octet-stream');

@@ -48,7 +48,7 @@ export function openMenu(anchor, label, items) {
  * A modal dialog with a title, a body and buttons. `onSubmit` runs for the submit button;
  * return false (or throw) from it to keep the dialog open.
  */
-export function openDialog({ title, body, submit, danger = false, cancel = t('Cancel'), onSubmit, onClose, wide = false }) {
+export function openDialog({ title, body, submit, danger = false, cancel = t('Cancel'), onSubmit, onClose, wide = false, kind = '' }) {
   const titleId = `dialog-${Math.random().toString(36).slice(2)}`;
   const problem = h('p', { class: 'problem', role: 'alert' });
   const button = submit && h('button', { type: 'submit', class: danger ? 'danger' : 'primary' }, submit);
@@ -59,7 +59,7 @@ export function openDialog({ title, body, submit, danger = false, cancel = t('Ca
     h('div', { class: 'dialog-actions' },
       h('button', { type: 'button', class: submit ? '' : 'primary', onclick: () => dialog.close() }, cancel),
       button));
-  const dialog = h('dialog', { class: `dialog${wide ? ' wide' : ''}`, 'aria-labelledby': titleId }, form);
+  const dialog = h('dialog', { class: ['dialog', wide && 'wide', kind].filter(Boolean).join(' '), 'aria-labelledby': titleId }, form);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!onSubmit) { dialog.close(); return; }

@@ -1,7 +1,7 @@
 {
   "name": "eunite-inbox",
   "productName": "eUnite Inbox",
-  "version": "0.12.5",
+  "version": "0.13.0",
   "private": true,
   "description": "Web mail client for client support that sorts conversations by reply status",
   "author": "eUnite",
@@ -16,6 +16,7 @@
     "test:e2e": "node --test \"test/e2e/*.test.js\"",
     "dev": "node test/tools/dev.js",
     "build:demo": "node demo/build.js",
+    "vendor:pdfjs": "node scripts/vendor-pdfjs.js",
     "desktop": "electron .",
     "desktop:dev": "node test/tools/desktop-dev.js",
     "dist:win": "electron-builder --win nsis --x64",
@@ -36,6 +37,7 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "pdfjs-dist": "^6.5.438",
     "playwright-core": "^1.66.1"
   },
   "build": {

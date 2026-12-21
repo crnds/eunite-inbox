@@ -5,6 +5,9 @@ import { icon, openDialog, openMenu } from './ui.js';
 import { tagChip } from './tags.js';
 import { snoozeMenu, wakeText } from './snooze.js';
 import { t } from './i18n.js';
+import { pdfViewer } from './pdf-viewer.js';
+import { imageViewer } from './image-viewer.js';
+import { fileKind } from './file-kind.js';
 
 const DAY = 86_400_000;
 const PREVIEW_TEXT_BYTES = 512 * 1024;
@@ -26,17 +29,36 @@ function standing(c, autoDoneDays) {
   return c.reason === 'manual' ? t('Moved here by you. No reply expected.') : t('Automated mail. No reply expected.');
 }
 
-/** A picture or text attachment, shown in a dialog instead of downloaded. */
+/** A picture, text or PDF attachment, shown in a dialog instead of downloaded. */
 async function preview(ref, a) {
   const url = source.previewUrl(ref, a.index);
   let body;
-  if (a.type.startsWith('image/')) body = h('img', { class: 'preview-image', src: url, alt: a.name });
+  let viewer = null;
+  if (a.type === 'application/pdf') viewer = pdfViewer(url, a.name);
+  else if (a.type.startsWith('image/')) viewer = imageViewer(url, a.name);
+  if (viewer) body = viewer.element;
   else {
     body = h('pre', { class: 'preview-text' }, t('Loading…'));
     fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(t('This file cannot be shown.')))))
       .then((text) => { body.textContent = text.length > PREVIEW_TEXT_BYTES ? `${text.slice(0, PREVIEW_TEXT_BYTES)}\n…` : text; }, (e) => { body.textContent = e.message; });
   }
-  openDialog({ title: a.name, wide: true, cancel: t('Close'), body: [body, h('a', { class: 'preview-download', href: source.attachmentUrl(ref, a.index), download: a.name }, t('Download ({size})', { size: fileSize(a.size) }))] });
+  openDialog({ title: a.name, wide: true, kind: viewer ? 'viewer-preview' : '', cancel: t('Close'), onClose: () => viewer?.close(),
+    body: [body, h('a', { class: 'preview-download', href: source.attachmentUrl(ref, a.index), download: a.name }, t('Download ({size})', { size: fileSize(a.size) }))] });
+}
+
+const FILE_ICONS = { sheet: 'file-sheet', doc: 'file-doc', slides: 'file-slides', pdf: 'file-pdf', archive: 'file-zip', image: 'file-image', text: 'file-text', audio: 'file-audio', video: 'file-video', calendar: 'file-calendar', other: 'file' };
+
+/** One attachment: a square with its type's icon (or, for a picture that may be previewed, the picture itself), its name and size, and Preview. */
+function attachmentCard(ref, a) {
+  const { kind, label } = fileKind(a.name, a.type);
+  const typeIcon = () => h('span', { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind]));
+  const square = a.preview && a.type.startsWith('image/')
+    ? h('span', { class: 'file-thumb' }, h('img', { src: source.previewUrl(ref, a.index), alt: '', loading: 'lazy', decoding: 'async', onerror: () => square.replaceWith(typeIcon()) }))
+    : typeIcon();
+  return h('li', { class: 'attachment' },
+    h('a', { href: source.attachmentUrl(ref, a.index), download: a.name, title: t('Download {name}', { name: a.name }) },
+      square, h('span', { class: 'attachment-text' }, h('span', { class: 'attachment-name' }, a.name), h('small', {}, [label, fileSize(a.size)].filter(Boolean).join(' · ')))),
+    a.preview && h('button', { type: 'button', class: 'link preview-button', 'aria-label': t('Preview {name}', { name: a.name }), onclick: () => preview(ref, a) }, t('Preview')));
 }
 
 /**
@@ -217,9 +239,7 @@ class MessageView {
       const line = (label, list) => list.length > 0 && h('div', {}, h('dt', {}, label), h('dd', {}, list.map((p) => (p.name ? `${p.name} <${p.address}>` : p.address)).join(', ')));
       const zipUrl = mail.attachments.length > 1 && source.zipUrl(ref);
       const files = mail.attachments.length > 0 && h('div', { class: 'attachment-block' },
-        h('ul', { class: 'attachments' }, mail.attachments.map((a) => h('li', {},
-          h('a', { href: source.attachmentUrl(ref, a.index), download: a.name, title: t('Download {name}', { name: a.name }) }, h('span', {}, a.name), h('small', {}, fileSize(a.size))),
-          a.preview && h('button', { type: 'button', class: 'link preview-button', 'aria-label': t('Preview {name}', { name: a.name }), onclick: () => preview(ref, a) }, t('Preview'))))),
+        h('ul', { class: 'attachments' }, mail.attachments.map((a) => attachmentCard(ref, a))),
         zipUrl && h('a', { class: 'download-all', href: zipUrl, download: '' }, icon('download'), t('Download all ({n})', { n: mail.attachments.length })));
       const actions = h('div', { class: 'turn-actions' },
         h('button', { type: 'button', class: 'tool', 'aria-label': t('Reply to this mail'), onclick: () => this.onWrite('reply') }, icon('reply'), t('Reply')),

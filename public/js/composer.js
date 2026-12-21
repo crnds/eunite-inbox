@@ -38,12 +38,16 @@ export function composer(o) {
   const fileList = h('ul', { class: 'files' });
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { files.push(...picker.files); picker.value = ''; drawFiles(); } });
   const problem = h('p', { class: 'problem', role: 'alert' });
-  const total = () => files.reduce((sum, f) => sum + f.size, 0);
+  const total = () => files.reduce((sum, f) => sum + f.size, 0) + editor.pictureBytes(); // pictures in the text go out as attachments too
   function drawFiles() {
     fileList.replaceChildren(...files.map((f) => h('li', {}, h('span', {}, `${f.name} (${fileSize(f.size)})`),
       h('button', { type: 'button', class: 'link', 'aria-label': t('Remove {name}', { name: f.name }), onclick: () => { files = files.filter((x) => x !== f); drawFiles(); } }, t('Remove')))));
-    problem.textContent = total() > o.maxBytes ? t('Attachments are {size}. The limit is {limit} in total.', { size: fileSize(total()), limit: fileSize(o.maxBytes) }) : '';
+    checkSize();
   }
+  function checkSize() {
+    problem.textContent = total() > o.maxBytes ? t('Attachments and pictures are {size}. The limit is {limit} in total.', { size: fileSize(total()), limit: fileSize(o.maxBytes) }) : '';
+  }
+  editor.area.addEventListener('input', checkSize);
 
   // The original mail: quoted by the server below the message, edited into the message by the agent, or left out.
   let quote = o.mode === 'new' ? 'none' : 'kept';
@@ -130,7 +134,7 @@ export function composer(o) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (total() > o.maxBytes) return;
+    if (total() > o.maxBytes) { checkSize(); return; }
     const data = new FormData();
     for (const name of ['to', 'cc', 'bcc', 'subject']) data.append(name, form.elements[name].value);
     data.append('text', editor.text());

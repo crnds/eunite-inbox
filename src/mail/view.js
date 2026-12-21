@@ -171,11 +171,13 @@ export function listGrouped(config, db, mailbox, groupId, limit, now = Date.now(
  * Searches the headers already in the app: instant, and it knows tags and categories.
  * The mail text itself is searched on the mail server (Mailbox.search).
  */
-export function searchConversations(config, db, mailbox, text, limit, now = Date.now()) {
-  const q = parseQuery(text);
+export function searchConversations(config, db, mailbox, text, limit, now = Date.now(), filters = {}) {
+  const q = parseQuery(text, now);
   const self = mailbox.address;
   const accountId = mailbox.account.id;
-  const { all, counts, tagCounts, groupCounts } = summaries(config, db, mailbox, now);
+  const { all, counts, tagCounts, groupCounts, groups } = summaries(config, db, mailbox, now);
+  // group:name — the group of that name (any case); else every group whose name holds it.
+  const named = q.group ? (groups.filter((g) => g.name.toLowerCase() === q.group).length ? groups.filter((g) => g.name.toLowerCase() === q.group) : groups.filter((g) => g.name.toLowerCase().includes(q.group))) : null;
   const tagIds = q.tag ? db.tags(accountId).filter((t) => t.name.toLowerCase().includes(q.tag)).map((t) => t.id) : null;
   // The database narrows it down first (each word somewhere in the conversation's headers); the exact checks follow.
   let candidates = null;
@@ -187,7 +189,8 @@ export function searchConversations(config, db, mailbox, text, limit, now = Date
   }
   const has = (value, needle) => value.toLowerCase().includes(needle);
   const person = (m, needle) => (needle === 'me' ? m.mine : has(m.from, needle) || has(m.fromName, needle));
-  const byHeaders = q.words.length || q.from || q.to || q.subject || q.before;
+  const byHeaders = q.words.length || q.from || q.to || q.subject || q.before || q.after;
+  const inRange = (m) => (q.after === undefined || m.receivedAt >= q.after) && (q.before === undefined || m.receivedAt < q.before);
   const items = [];
   for (const c of all) {
     if (candidates && !candidates.has(c.id)) continue;
@@ -196,6 +199,7 @@ export function searchConversations(config, db, mailbox, text, limit, now = Date
     if (q.after && c.lastAt < q.after) continue;
     if (q.before && c.firstAt >= q.before) continue;
     if (tagIds && !c.tags.some((t) => tagIds.includes(t))) continue;
+    if (named && !named.some((g) => groupShows(c, g))) continue;
     if (q.in && q.in !== 'all' && c.status !== q.in) continue;
     if (byHeaders) {
       const ms = db.conversation(accountId, c.id)?.messages ?? [];
@@ -204,11 +208,14 @@ export function searchConversations(config, db, mailbox, text, limit, now = Date
       if (q.from && !ms.some((m) => person(m, q.from))) continue;
       if (q.to && !ms.some((m) => m.recipients.some((p) => (q.to === 'me' ? p.address === self : has(p.address, q.to) || has(p.name, q.to))))) continue;
       if (q.subject && !ms.some((m) => has(m.subject, q.subject))) continue;
+      if ((q.after || q.before) && !ms.some(inRange)) continue; // a mail of the conversation on those days
     }
     items.push(c);
   }
-  items.sort(newestFirst);
-  return { query: text, terms: q.terms, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+  // Within a group, old unanswered mail is Waiting there too (asInGroup); the list's own filters as in the categories.
+  const shown = shape(named ? items.map(asInGroup) : items, newestFirst, filters);
+  // `matched`: every conversation found, before the list's filters, so the page leaves them out of the mail server's results.
+  return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), counts, tagCounts, groupCounts, total: shown.length, items: forPage(shown.slice(0, limit)) };
 }
 
 export function showConversation(config, db, mailbox, id, now = Date.now()) {

@@ -58,8 +58,11 @@ export async function createServer(config, { logger = true, remember = null, upd
   const cookie = (value, maxAge) => `${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${config.secureCookie ? '; Secure' : ''}`;
   const sessionId = (req) => (req.headers.cookie ?? '').split(/;\s*/).find((c) => c.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
 
+  // The message's HTML carries its pictures as data: URLs (base64: a third bigger), kept as pasted; they count toward
+  // the attachment limit in the page, so the HTML may be as big as all attachments together, plus room for text.
+  const htmlLimit = Math.ceil(config.maxAttachmentBytes * 4 / 3) + 2 * 1024 * 1024;
   await app.register(fastifyMultipart, {
-    limits: { fileSize: config.maxAttachmentBytes, files: 30, fields: 20, fieldSize: 8 * 1024 * 1024 },
+    limits: { fileSize: config.maxAttachmentBytes, files: 30, fields: 20, fieldSize: htmlLimit },
   });
   await app.register(fastifyStatic, { root: path.join(import.meta.dirname, '../public'), cacheControl: false });
 
@@ -417,7 +420,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     if (!file) throw new NotFound('Attachment not found.');
     const name = fileName(file.filename || `attachment-${index + 1}`);
     reply.header('Content-Security-Policy', "default-src 'none'; sandbox");
-    // A preview only for pictures and plain text. Everything else is a download: opening a client's HTML or SVG
+    // A preview only for pictures, plain text and PDFs (read by pdf.js in the page). Everything else is a download: opening a client's HTML or SVG
     // file on our address could run its scripts.
     const preview = view && previewType(file);
     if (preview) return reply.headers({ 'Content-Disposition': `inline; filename*=UTF-8''${name}` }).type(preview).send(file.content);
@@ -443,12 +446,19 @@ export async function createServer(config, { logger = true, remember = null, upd
   });
 
   const searchQuery = { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', minLength: 2, maxLength: 200 } } } };
-  // Instant: the headers already in the app, with tags and categories.
-  app.get('/api/search/local', { schema: searchQuery }, async (req) => searchConversations(config, db, req.mailbox, req.query.q, 200));
+  const localSearchQuery = { querystring: { type: 'object', required: ['q'], properties: {
+    q: { type: 'string', minLength: 2, maxLength: 200 }, unread: { type: 'boolean' }, attachments: { type: 'boolean' }, reverse: { type: 'boolean' },
+  } } };
+  // Instant: the headers already in the app, with tags, groups and categories, and the list's own filters.
+  app.get('/api/search/local', { schema: localSearchQuery }, async (req) => {
+    const { q, unread, attachments, reverse } = req.query;
+    return searchConversations(config, db, req.mailbox, q, 200, Date.now(), { unread, attachments, reverse });
+  });
   // Slower: the mail text, on the mail server.
   app.get('/api/search', { schema: searchQuery }, async (req) => {
     const q = parseQuery(req.query.q);
-    return { items: localOnly(q) ? [] : await req.mailbox.search(q), terms: q.terms };
+    const found = localOnly(q) ? { items: [], limited: false } : await req.mailbox.search(q);
+    return { ...found, terms: q.terms };
   });
 
   // ---- folders as they are on the mail server ----
@@ -499,12 +509,14 @@ export async function createServer(config, { logger = true, remember = null, upd
   const field = (value, max) => String(value ?? '').slice(0, max);
   app.get('/api/draft', { schema: { querystring: draftKey } }, async (req) => ({ data: db.draft(req.mailbox.account.id, req.query.key) }));
   app.put('/api/draft', {
-    bodyLimit: 8 * 1024 * 1024,
+    bodyLimit: htmlLimit + 1024 * 1024,
     schema: { body: { type: 'object', required: ['key', 'data'], properties: { key: draftKey.properties.key, data: { type: 'object' } } } },
   }, async (req) => {
     const { data } = req.body;
+    // Never cut: half a picture is worse than no draft.
+    if (typeof data.html === 'string' && data.html.length > htmlLimit) throw new HttpError(413, 'The message is too big to send. Remove or shrink a picture.');
     // The page's own text, cleaned like a signature when saved and cleaned again when sent.
-    const clean = { to: field(data.to, 2000), cc: field(data.cc, 2000), bcc: field(data.bcc, 2000), subject: field(data.subject, 1000), quote: ['kept', 'edited', 'none'].includes(data.quote) ? data.quote : 'kept', html: cleanSignature(field(data.html, 6 * 1024 * 1024)) };
+    const clean = { to: field(data.to, 2000), cc: field(data.cc, 2000), bcc: field(data.bcc, 2000), subject: field(data.subject, 1000), quote: ['kept', 'edited', 'none'].includes(data.quote) ? data.quote : 'kept', html: cleanSignature(field(data.html, htmlLimit)) };
     db.saveDraft(req.mailbox.account.id, req.body.key, clean, Date.now());
     return { ok: true };
   });
@@ -568,12 +580,17 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   // ---- sending ----
 
-  app.post('/api/send', { bodyLimit: config.maxAttachmentBytes + 12 * 1024 * 1024 }, async (req) => {
+  app.post('/api/send', { bodyLimit: config.maxAttachmentBytes + htmlLimit + 12 * 1024 * 1024 }, async (req) => {
     const fields = {};
     const files = [];
     let size = 0;
     for await (const part of req.parts()) {
-      if (part.type !== 'file') { fields[part.fieldname] = String(part.value); continue; }
+      if (part.type !== 'file') {
+        // The parser cuts a field over its limit without saying so: refuse it rather than send a broken picture.
+        if (part.valueTruncated) throw new HttpError(413, 'The message is too big to send. Remove or shrink a picture.');
+        fields[part.fieldname] = String(part.value);
+        continue;
+      }
       const content = await part.toBuffer();
       size += content.length;
       if (size > config.maxAttachmentBytes) throw new HttpError(413, `Attachments can be up to ${config.maxAttachmentBytes / 1024 / 1024} MB in total.`);
@@ -646,13 +663,18 @@ export async function createServer(config, { logger = true, remember = null, upd
   return app;
 }
 
-const PREVIEW = { 'image/png': 'image/png', 'image/jpeg': 'image/jpeg', 'image/gif': 'image/gif', 'image/webp': 'image/webp', 'text/plain': 'text/plain; charset=utf-8', 'text/csv': 'text/plain; charset=utf-8' };
-const PREVIEW_EXT = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', txt: 'text/plain', csv: 'text/csv', log: 'text/plain' };
-/** The type a preview may be served as: the declared type and the file name must agree, so an HTML file called x.png stays a download. */
+const PREVIEW = { 'image/png': 'image/png', 'image/jpeg': 'image/jpeg', 'image/gif': 'image/gif', 'image/webp': 'image/webp', 'image/bmp': 'image/bmp', 'text/plain': 'text/plain; charset=utf-8', 'text/csv': 'text/plain; charset=utf-8', 'application/pdf': 'application/pdf' };
+const PREVIEW_EXT = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', txt: 'text/plain', csv: 'text/csv', log: 'text/plain', pdf: 'application/pdf' };
+/**
+ * The type a preview may be served as: the declared type and the file name must agree, so an HTML file called x.png stays a download.
+ * A PDF must also start as one. The page reads it with its own viewer (pdf.js, scripts in the PDF never run); served with
+ * the sandbox policy, so opened on its own the browser's viewer stays off.
+ */
 function previewType(file) {
   const ext = PREVIEW_EXT[(file.filename ?? '').toLowerCase().split('.').pop()];
   const declared = (file.contentType ?? '').toLowerCase();
-  const same = ext && (declared === ext || declared === 'application/octet-stream' || (ext === 'text/csv' && declared === 'text/plain'));
+  const same = ext && (declared === ext || declared === 'application/octet-stream' || (ext === 'text/csv' && declared === 'text/plain') || (ext === 'image/bmp' && declared === 'image/x-ms-bmp'));
+  if (same && ext === 'application/pdf' && file.content?.subarray(0, 5).toString('latin1') !== '%PDF-') return null;
   return same ? PREVIEW[ext] : null;
 }
 

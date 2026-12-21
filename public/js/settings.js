@@ -1,7 +1,7 @@
 // Settings: the theme, whether the sidebar is narrow and column widths are kept on this computer only;
 // the signature is kept by the app for the account.
 import { h, api, toast, MAC, SYSTEM } from './util.js';
-import { openDialog } from './ui.js';
+import { openDialog, icon } from './ui.js';
 import { CATEGORIES, sortingRules } from './labels.js';
 import { manageReplies } from './replies.js';
 import { loadSignature, saveSignature, signatureEditor, forgetSignature } from './signature.js';
@@ -133,6 +133,40 @@ async function mailboxSection() {
       t('A conversation holds a mail and its replies, so there are fewer conversations than mails. Other folders are read from the mail server when you open them.')));
 }
 
+let lastSection = 'general'; // Settings opens again where it was left, until the app is reloaded
+
+/**
+ * Settings in sections: their names in a list on the left, one section shown at a time (tabs, up and down
+ * arrows to move). Every section stays in the form, so Save keeps the changes made in all of them.
+ */
+function sectioned(sections) {
+  const tabs = [];
+  const panels = [];
+  const show = (index, focus = false) => {
+    tabs.forEach((tab, i) => { tab.setAttribute('aria-selected', String(i === index)); tab.tabIndex = i === index ? 0 : -1; panels[i].hidden = i !== index; });
+    panels[index].scrollTop = 0;
+    lastSection = sections[index].id;
+    if (focus) tabs[index].focus();
+  };
+  const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+  const onkeydown = (event) => {
+    const at = tabs.indexOf(document.activeElement);
+    if (at < 0) return;
+    const to = event.key in keys ? (at + keys[event.key] + tabs.length) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+    if (to < 0) return;
+    event.preventDefault();
+    show(to, true);
+  };
+  for (const [i, { id, label, icon: name, content }] of sections.entries()) {
+    tabs.push(h('button', { type: 'button', role: 'tab', id: `settings-tab-${id}`, class: 'settings-tab', 'aria-controls': `settings-panel-${id}`, onclick: () => show(i) }, icon(name), h('span', {}, label)));
+    panels.push(h('div', { role: 'tabpanel', id: `settings-panel-${id}`, class: 'settings-panel', 'aria-labelledby': `settings-tab-${id}`, tabindex: '0' }, content.filter(Boolean)));
+  }
+  show(Math.max(0, sections.findIndex((s) => s.id === lastSection)));
+  return h('div', { class: 'settings-layout' },
+    h('div', { class: 'settings-nav', role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': t('Settings'), onkeydown }, tabs),
+    panels);
+}
+
 /** Appearance and the rest; `session` is /api/session, for the sorting rules' numbers. */
 export async function openSettings(session = {}) {
   const before = Object.fromEntries(Object.keys(APPEARANCE).map((name) => [name, appearance(name)]));
@@ -148,46 +182,54 @@ export async function openSettings(session = {}) {
   const delay = h('select', { id: 'send-delay' }, DELAYS.map((v) => h('option', { value: String(v), selected: v === sendDelay() }, v ? t('{n} seconds', { n: v }) : t('Off: send at once'))));
   openDialog({
     title: t('Settings'),
-    wide: true,
+    kind: 'settings',
     submit: t('Save'),
-    body: [
-      h('fieldset', { class: 'notify-settings language-settings' }, h('legend', {}, t('Language and dates')),
-        h('div', { class: 'appearance-row' },
-          h('div', {}, h('label', { for: 'language' }, t('Language')), language),
-          h('div', {}, h('label', { for: 'calendar' }, t('Years in dates')), years)),
-        h('p', { class: 'hint' }, t('Mail you send stays as you write it; only the app’s own words change. Saved on this computer only.'))),
-      rulesSection(session),
-      h('fieldset', { class: 'themes' }, h('legend', {}, t('Appearance')),
-        choice('light', t('Light'), t('White and pale blue surfaces')),
-        choice('dark', t('Dark'), t('Deep navy, easier on the eyes at night')),
-        choice('system', t('Same as {system}', { system: SYSTEM }), t('Light or dark, following the {system} setting', { system: SYSTEM })),
-        h('div', { class: 'appearance-row' },
-          h('div', {}, h('label', { for: 'density' }, t('List density')), select('density', 'density', [['comfortable', t('Comfortable')], ['compact', t('Compact: more on screen')]])),
-          h('div', {}, h('label', { for: 'text-size' }, t('Text size')), select('text-size', 'text', [['xsmall', t('Extra small')], ['small', t('Small')], ['normal', t('Normal')], ['large', t('Large')], ['larger', t('Larger')]]))),
-        h('p', { class: 'hint' }, t('Saved on this computer only.'))),
-      h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Groups')),
-        h('label', { for: 'group-count' }, t('Number next to each group')),
-        select('group-count', 'groupCount', [['all', t('All conversations')], ['waiting', t('Waiting for a reply (New and Waiting for Respond)')]]),
-        h('p', { class: 'hint' }, t('Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only.'))),
-      h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Notifications')),
-        h('label', { class: 'check-line', for: 'notify' }, notify, t('Tell me when new mail is waiting for a reply')),
-        h('p', { class: 'hint' }, MAC ? t('A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.')
-          : t('A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only.'))),
-      h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Undo send')),
-        h('label', { for: 'send-delay' }, t('Wait before sending')), delay,
-        h('p', { class: 'hint' }, t('Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only.'))),
-      signIn.element,
-      h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Saved replies')),
-        h('button', { type: 'button', onclick: manageReplies }, t('Manage saved replies…'))),
-      mailbox,
-      h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Backup')),
-        h('p', { class: 'hint' }, t('Tags, conversations you moved or snoozed, saved replies and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.')),
-        h('div', { class: 'backup-row' }, h('a', { class: 'button-link', href: '/api/backup', download: '' }, t('Export to a file')), restoreButton(), restorePicker)),
-      h('fieldset', { class: 'signature-settings' }, h('legend', {}, t('Signature')),
-        h('p', { class: 'hint' }, t('Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.')),
-        editor ? editor.element : h('p', { class: 'problem' }, unavailable)),
-      version,
-    ],
+    body: sectioned([
+      { id: 'general', label: t('General'), icon: 'settings', content: [
+        h('fieldset', { class: 'notify-settings language-settings' }, h('legend', {}, t('Language and dates')),
+          h('div', { class: 'appearance-row' },
+            h('div', {}, h('label', { for: 'language' }, t('Language')), language),
+            h('div', {}, h('label', { for: 'calendar' }, t('Years in dates')), years)),
+          h('p', { class: 'hint' }, t('Mail you send stays as you write it; only the app’s own words change. Saved on this computer only.'))),
+        h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Notifications')),
+          h('label', { class: 'check-line', for: 'notify' }, notify, t('Tell me when new mail is waiting for a reply')),
+          h('p', { class: 'hint' }, MAC ? t('A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.')
+            : t('A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only.'))),
+      ] },
+      { id: 'appearance', label: t('Appearance'), icon: 'image', content: [
+        h('fieldset', { class: 'themes' }, h('legend', {}, t('Appearance')),
+          choice('light', t('Light'), t('White and pale blue surfaces')),
+          choice('dark', t('Dark'), t('Deep navy, easier on the eyes at night')),
+          choice('system', t('Same as {system}', { system: SYSTEM }), t('Light or dark, following the {system} setting', { system: SYSTEM })),
+          h('div', { class: 'appearance-row' },
+            h('div', {}, h('label', { for: 'density' }, t('List density')), select('density', 'density', [['comfortable', t('Comfortable')], ['compact', t('Compact: more on screen')]])),
+            h('div', {}, h('label', { for: 'text-size' }, t('Text size')), select('text-size', 'text', [['xsmall', t('Extra small')], ['small', t('Small')], ['normal', t('Normal')], ['large', t('Large')], ['larger', t('Larger')]]))),
+          h('p', { class: 'hint' }, t('Saved on this computer only.'))),
+        h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Groups')),
+          h('label', { for: 'group-count' }, t('Number next to each group')),
+          select('group-count', 'groupCount', [['all', t('All conversations')], ['waiting', t('Waiting for a reply (New and Waiting for Respond)')]]),
+          h('p', { class: 'hint' }, t('Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only.'))),
+      ] },
+      { id: 'sorting', label: t('Sorting'), icon: 'inbox', content: [rulesSection(session)] },
+      { id: 'writing', label: t('Writing'), icon: 'compose', content: [
+        h('fieldset', { class: 'signature-settings' }, h('legend', {}, t('Signature')),
+          h('p', { class: 'hint' }, t('Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.')),
+          editor ? editor.element : h('p', { class: 'problem' }, unavailable)),
+        h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Saved replies')),
+          h('button', { type: 'button', onclick: manageReplies }, t('Manage saved replies…'))),
+        h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Undo send')),
+          h('label', { for: 'send-delay' }, t('Wait before sending')), delay,
+          h('p', { class: 'hint' }, t('Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only.'))),
+      ] },
+      { id: 'account', label: t('Account and data'), icon: 'archive', content: [
+        signIn.element,
+        mailbox,
+        h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Backup')),
+          h('p', { class: 'hint' }, t('Tags, conversations you moved or snoozed, saved replies and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.')),
+          h('div', { class: 'backup-row' }, h('a', { class: 'button-link', href: '/api/backup', download: '' }, t('Export to a file')), restoreButton(), restorePicker)),
+      ] },
+      version && { id: 'version', label: t('Version'), icon: 'refresh', content: [version] },
+    ].filter(Boolean)),
     onSubmit: async () => {
       if (editor) await saveSignature(editor.html());
       await signIn.save();

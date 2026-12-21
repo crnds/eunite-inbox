@@ -6,6 +6,7 @@ import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { detectAuto, parseHeaders } from './auto.js';
 import { linkedIds } from './threads.js';
+import { excerpt } from './excerpt.js';
 import { loginFor, tlsOptions } from '../config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -14,6 +15,8 @@ const LOAD_BATCH = 500;     // older mail per folder and round, newest first
 const LOAD_PAUSE_MS = 300;  // between rounds while older mail is loading
 const FLAGS_EVERY_MS = 60 * 1000; // full read/unread check, on servers without CONDSTORE
 const SEARCH_LIMIT = 100;
+const SNIPPETS = 25;          // search results that bring a piece of their text
+const SNIPPET_BYTES = 32_768; // how much of each mail is read for it
 const PARSE_CACHE_MS = 2 * 60 * 1000;
 const PARSE_CACHE_BYTES = 40 * 1024 * 1024;
 const SENT_NAMES = ['sent', 'sent items', 'sent messages', 'inbox.sent', 'inbox/sent', 'inbox.sent items'];
@@ -449,28 +452,62 @@ export class Mailbox extends EventEmitter {
     return { moved };
   }
 
-  /** Searches the mail server itself, so it also finds mail that is not loaded yet or sits in other folders. */
+  /**
+   * Searches the mail server itself, so it also finds mail that is not loaded yet or sits in other folders.
+   * The newest SEARCH_LIMIT mails come back; `limited` says there were more. The newest SNIPPETS also bring a short
+   * piece of their text around the word searched for (fetched in part, never stored, the mail stays unread).
+   */
   async search(q) {
     const results = [];
+    let limited = false;
+    // IMAP searches by whole days, and imapflow writes the day of a time in UTC: send the local day, then check the exact times.
+    const day = (time) => { const d = new Date(time); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); };
+    const inRange = (time) => (!q.after || time >= q.after) && (!q.before || time < q.before);
     const criteria = {
       ...(q.words.length ? { text: q.words.join(' ') } : {}), ...(q.from && q.from !== 'me' ? { from: q.from } : {}), ...(q.to && q.to !== 'me' ? { to: q.to } : {}),
       ...(q.subject ? { subject: q.subject } : {}), ...(q.unread !== undefined ? { seen: !q.unread } : {}),
-      ...(q.after ? { since: new Date(q.after) } : {}), ...(q.before ? { before: new Date(q.before) } : {}),
+      ...(q.after ? { since: day(q.after) } : {}), ...(q.before ? { before: day(q.before + 86_399_999) } : {}),
     };
-    if (!Object.keys(criteria).length) return results;
+    if (!Object.keys(criteria).length) return { items: results, limited };
     for (const folder of [...this.folders].reverse()) {
       await this.#inFolder(folder, async (client) => {
-        const uids = ((await client.search(criteria, { uid: true })) || []).slice(-SEARCH_LIMIT);
+        const all = (await client.search(criteria, { uid: true })) || [];
+        if (all.length > SEARCH_LIMIT) limited = true;
+        const uids = all.slice(-SEARCH_LIMIT);
         if (!uids.length) return;
         const known = this.db.conversationsByUid(this.account.id, folder, uids);
         for await (const item of client.fetch(uids.join(','), { uid: true, envelope: true, internalDate: true, flags: true, bodyStructure: true }, { uid: true })) {
           const m = this.#toMessage(item, folder, 0);
           if (q.attachment && !m.hasAttachments) continue;
-          results.push({ folder, uid: m.uid, mine: m.mine, hasAttachments: m.hasAttachments, from: { name: m.fromName, address: m.from }, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId: known.get(m.uid) ?? null });
+          if (!inRange(m.receivedAt)) continue;
+          results.push({ folder, uid: m.uid, mine: m.mine, seen: m.seen, hasAttachments: m.hasAttachments, from: { name: m.fromName, address: m.from }, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId: known.get(m.uid) ?? null });
         }
       });
     }
-    return results.sort((a, b) => b.receivedAt - a.receivedAt).slice(0, SEARCH_LIMIT);
+    results.sort((a, b) => b.receivedAt - a.receivedAt);
+    if (results.length > SEARCH_LIMIT) limited = true;
+    const items = results.slice(0, SEARCH_LIMIT);
+    if (q.words.length) await this.#excerpts(items.slice(0, SNIPPETS), q.words).catch((e) => this.#warn('search excerpts', e));
+    return { items, limited };
+  }
+
+  /** Adds `excerpt` to each result: the start of its source, parsed, and the text around the first word searched for. */
+  async #excerpts(items, words) {
+    const byFolder = new Map();
+    for (const r of items) byFolder.set(r.folder, [...(byFolder.get(r.folder) ?? []), r]);
+    for (const [folder, found] of byFolder) {
+      await this.#inFolder(folder, async (client) => {
+        const byUid = new Map(found.map((r) => [r.uid, r]));
+        for await (const item of client.fetch(found.map((r) => r.uid).join(','), { uid: true, source: { start: 0, maxLength: SNIPPET_BYTES } }, { uid: true })) {
+          const r = byUid.get(item.uid);
+          if (!r || !item.source) continue;
+          try {
+            const parsed = await simpleParser(item.source, { skipImageLinks: true, skipTextToHtml: true, skipTextLinks: true });
+            r.excerpt = excerpt(parsed.text ?? '', words);
+          } catch { /* cut off mid-way: no excerpt */ }
+        }
+      });
+    }
   }
 
   // ---- saving sent mail ----

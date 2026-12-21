@@ -11,6 +11,8 @@ import { resizer } from './resize.js';
 import { installShortcuts, showShortcuts } from './shortcuts.js';
 import { t, serverText, lang, setLang, LANGUAGES, dateLocale } from './i18n.js';
 import { updateButton } from './update.js';
+import { openSearchOptions, scopeOf, withoutScope, quoteValue } from './search-options.js';
+import { recentSearches, rememberSearch } from './recent-searches.js';
 
 const root = document.getElementById('app');
 const PAGE = 100;
@@ -181,7 +183,7 @@ async function start() {
   }));
   links.all = { count: h('span', { class: 'count' }), element: h('a', { href: '#/all', class: 'nav-item all-mail', title: `${ALL_MAIL.name}\n${rules.allMail}`, onclick: closeDrawer }, icon('all'), h('span', { class: 'nav-label' }, ALL_MAIL.name)) };
   links.snoozed = { count: h('span', { class: 'count' }), element: h('a', { href: '#/snoozed', class: 'nav-item small-item', title: `${SNOOZED.name}\n${rules.snoozed}`, onclick: closeDrawer }, icon('snooze'), h('span', { class: 'nav-label' }, SNOOZED.name)) };
-  const search = h('input', { type: 'search', name: 'q', placeholder: t('Search all mail'), 'aria-label': t('Search all mail'), minlength: '2', title: t('Words, or filters: from: to: subject: has:attachment is:unread after:2026-01-31 before: tag: in:waiting') });
+  const search = h('input', { type: 'search', name: 'q', placeholder: t('Search all mail'), 'aria-label': t('Search all mail'), minlength: '2', title: t('Words, names, addresses or a date (17 Dec, 17/12/2026, 1/12/2026 - 17/12/2026), or filters: from: to: subject: date:2026-12-01..2026-12-17 has:attachment is:unread tag: in:waiting') });
   const initial = (settings.name || settings.email).trim().charAt(0).toUpperCase();
   ui = {
     links, search,
@@ -206,12 +208,15 @@ async function start() {
   const compose = h('a', { href: '#', class: 'compose', title: t('Compose mail'), onclick: (e) => { e.preventDefault(); closeDrawer(); newMail(); } }, icon('compose'), h('span', { class: 'nav-label' }, t('Compose mail')));
   const addGroup = h('button', { type: 'button', class: 'icon-button small', title: t('New group'), 'aria-label': t('New group'), onclick: () => newGroup() }, icon('plus'));
   const addTag = h('button', { type: 'button', class: 'icon-button small', title: t('New tag'), 'aria-label': t('New tag'), onclick: () => newTag() }, icon('plus'));
+  let searchForm;
   ui.shell = h('div', { class: `shell${navCollapsed() ? ' nav-collapsed' : ''}` },
     h('header', { class: 'topbar' },
       ui.menu,
       h('p', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('span', { class: 'brand-name' }, 'eUnite Inbox')),
-      h('form', { class: 'search', role: 'search', onsubmit: (e) => { e.preventDefault(); const q = search.value.trim(); if (q.length >= 2) go(`#/search/${encodeURIComponent(q)}`); else if (!q) go('#/new'); } }, icon('search'), search,
-        h('button', { type: 'button', class: 'icon-button small clear-search', title: t('Clear search'), 'aria-label': t('Clear search'), onclick: () => { search.value = ''; search.focus(); if (state.category === 'search') go('#/new'); } }, icon('close'))),
+      searchForm = h('form', { class: 'search', role: 'search', onsubmit: (e) => { e.preventDefault(); const q = scoped(search.value.trim()); if (q.length >= 2) go(`#/search/${encodeURIComponent(q)}`); else if (!q) go('#/new'); } }, icon('search'), search,
+        h('button', { type: 'button', class: 'icon-button small clear-search', title: t('Clear search'), 'aria-label': t('Clear search'), onclick: () => { search.value = ''; search.focus(); if (state.category === 'search') go('#/new'); } }, icon('close')),
+        h('button', { type: 'button', class: 'icon-button small search-options-button', title: t('Search options'), 'aria-label': t('Search options'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
+          onclick: (e) => openSearchOptions(e.currentTarget, searchForm, scoped(search.value.trim()), searchLists(), (q) => { search.value = q; if (q) go(`#/search/${encodeURIComponent(q)}`); }) }, icon('filter'))),
       h('div', { class: 'topbar-end' },
         updateButton(), ui.lastFetch, ui.fetch,
         h('button', { type: 'button', class: 'icon-button', title: t('Settings'), 'aria-label': t('Settings'), onclick: () => openSettings(settings) }, icon('settings')),
@@ -234,6 +239,7 @@ async function start() {
   shell.append(
     resizer({ shell, pane: sidebar, variable: '--nav-chosen', key: 'nav', label: t('Resize the sidebar'), min: 240, max: () => 400 }),
     resizer({ shell, pane: queue, variable: '--list-chosen', key: 'list', label: t('Resize the conversation list'), min: 280, max: () => Math.min(720, room()) }));
+  recentSearches(search, settings.email, (q) => go(`#/search/${encodeURIComponent(q)}`), async (text) => (await api('GET', `contacts?q=${encodeURIComponent(text)}`)).items);
   root.replaceChildren(ui.shell);
   updateNav();
   drawLastFetch();
@@ -371,6 +377,7 @@ async function navigate() {
   const next = readAddress();
   const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || !list.loaded;
   const openChanged = !sameOpen(next.open, state.open) || !ui.reading.hasChildNodes();
+  if (next.category === 'search' && next.query !== state.query) rememberSearch(settings.email, next.query);
   state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? NO_FILTERS : state.filters };
   ui.shell.classList.toggle('is-reading', !!state.open);
   ui.search.value = state.query;
@@ -402,14 +409,19 @@ async function loadList() {
   try {
     if (category === 'search') {
       // First the headers already in the app (instant), then the mail text on the mail server.
-      const local = await api('GET', `search/local?q=${encodeURIComponent(query)}`);
+      // A filter changed, the search did not: the mail server's answer is kept, not asked again.
+      const kept = list.query === query && list.server && !(list.server instanceof Error) ? { server: list.server, serverLimited: list.serverLimited } : null;
+      const local = await api('GET', `search/local?q=${encodeURIComponent(query)}${filterQuery()}`);
       if (!current()) return;
-      list = { ...local, server: null, loaded: true };
+      list = { ...local, server: null, loaded: true, ...kept };
       drawList();
+      if (kept) return;
       try {
         const found = await api('GET', `search?q=${encodeURIComponent(query)}`);
         if (!current()) return;
-        list.server = found.items.filter((m) => !m.conversationId || !list.items.some((c) => c.id === m.conversationId));
+        const known = new Set(list.matched ?? list.items.map((c) => c.id));
+        list.server = found.items.filter((m) => !m.conversationId || !known.has(m.conversationId));
+        list.serverLimited = found.limited;
       } catch (error) { if (!current()) return; list.server = error; }
       drawList();
       return;
@@ -465,6 +477,16 @@ function drawCounts() {
 const waitRow = (searching) => h('li', { class: 'empty waiting-row', role: 'status' }, spinner(), searching ? t('Searching…') : t('Loading…'),
   searching ? '' : h('span', { class: 'slow' }, t('Getting your mail from the mail server. The first time can take a minute or two.')));
 
+/** The days a search covers, from its `dates` ({after, before}: local midnights, before not included), in words. */
+function datesText(dates) {
+  if (!dates || (!dates.after && !dates.before)) return '';
+  const day = (time) => new Date(time).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const first = dates.after && day(dates.after);
+  const last = dates.before && day(dates.before - 1);
+  if (first && last) return first === last ? first : `${first} – ${last}`;
+  return first ? t('from {date}', { date: first }) : t('until {date}', { date: last });
+}
+
 function drawList() {
   if (!ui) return;
   drawCounts();
@@ -476,7 +498,8 @@ function drawList() {
   const folder = inFolder ? folders.find((f) => f.path === state.folder) : null;
   if (tag) ui.heading.replaceChildren(tagDot(tag), tag.name);
   else if (group) ui.heading.replaceChildren(icon('group'), group.name, groupFilterName(group) && h('span', { class: 'heading-filter' }, ` · ${groupFilterName(group)}`));
-  else ui.heading.textContent = searching ? t('Results for “{query}”', { query: state.query }) : category === 'tag' ? t('Tag') : category === 'group' ? t('Group') : inFolder ? (folder ? folderName(folder) : state.folder) : viewOf(category).name;
+  else if (searching) ui.heading.replaceChildren(h('span', {}, t('Results for “{query}”', { query: state.query })), list.query === state.query && datesText(list.dates) && h('span', { class: 'heading-dates' }, datesText(list.dates)));
+  else ui.heading.textContent = category === 'tag' ? t('Tag') : category === 'group' ? t('Group') : inFolder ? (folder ? folderName(folder) : state.folder) : viewOf(category).name;
   if (!list.loaded) { ui.rows.replaceChildren(waitRow(searching)); ui.more.replaceChildren(); ui.tools.hidden = true; return; }
   for (const id of [...selected]) if (!list.items.some((c) => c.id === id)) selected.delete(id);
   const focused = ui.rows.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
@@ -491,10 +514,15 @@ function drawList() {
   if (searching) {
     if (list.server === null) rows.push(h('li', { class: 'section-head', role: 'status' }, t('Searching the mail text on the mail server…')));
     else if (list.server instanceof Error) rows.push(h('li', { class: 'section-head problem' }, `${t('The mail server could not search the mail text.')} ${list.server.message}`));
-    else if (list.server.length) rows.push(h('li', { class: 'section-head' }, t('Also in the mail text')), ...list.server.map(resultRow));
+    else {
+      const found = serverShown();
+      if (found.length) rows.push(h('li', { class: 'section-head' }, t('Also in the mail text')), ...found.map(resultRow));
+      if (list.serverLimited) rows.push(h('li', { class: 'section-head search-limit', role: 'note' }, t('The mail server found more: these are its newest 100. Add words, a sender or a date to find older mail.')));
+    }
   }
-  const nothing = !rows.length || (searching && !list.items.length && Array.isArray(list.server) && !list.server.length);
-  ui.rows.replaceChildren(...(nothing ? [h('li', { class: 'empty' }, empty)] : rows));
+  const nothing = !rows.length || (searching && !list.items.length && Array.isArray(list.server) && !serverShown().length && !list.serverLimited);
+  const scope = searching && scopeOf(state.query);
+  ui.rows.replaceChildren(...(scope ? [scopeRow(scope)] : []), ...(nothing ? [h('li', { class: 'empty' }, empty)] : rows));
   if (focused) [...ui.rows.querySelectorAll('a')].find((a) => a.getAttribute('href') === focused)?.focus();
   const more = inFolder ? () => { state.limit = list.items.length + FOLDER_PAGE; loadList(); } : () => { state.limit += PAGE; loadList(); };
   ui.more.replaceChildren(list.total > list.items.length
@@ -661,7 +689,7 @@ function tick(event, c) {
 
 function drawTools() {
   const filtered = Object.values(state.filters).some(Boolean);
-  const shown = state.category !== 'folder' && list.loaded && (list.items.length > 0 || filtered);
+  const shown = state.category !== 'folder' && list.loaded && (list.items.length > 0 || filtered || (state.category === 'search' && Array.isArray(list.server) && list.server.length > 0));
   ui.tools.hidden = !shown;
   if (!shown) return;
   const n = selected.size;
@@ -681,7 +709,7 @@ function drawTools() {
       { label: t('Delete'), icon: 'trash', danger: true, run: () => bulkMail('trash') },
       { label: t('Clear selection'), run: () => { selected.clear(); syncPicks(); } },
     ]) }, icon('more')),
-  ] : state.category === 'search' ? [h('span', { class: 'hint' }, t('Select all'))] : filterButtons()));
+  ] : filterButtons()));
 }
 
 /** Unread only, with attachments only, and the order. Applied by the server, so they cover the whole list. */
@@ -892,7 +920,44 @@ function resultRow(m) {
   const target = m.conversationId ? String(m.conversationId) : `${m.folder.split('/').map(encodeURIComponent).join('/')}/${m.uid}`;
   return h('li', {}, h('a', { href: `${base()}/${target}`, class: 'row' }, h('span', { class: 'row-text' },
     h('span', { class: 'row-top' }, h('span', { class: 'row-who' }, marked(m.mine ? t('To {names}', { names: peopleNames(m.to) }) : personName(m.from), terms())), h('time', {}, shortDate(m.receivedAt))),
-    h('span', { class: 'row-subject' }, marked(subjectOf(m.subject), terms())))));
+    h('span', { class: 'row-subject' }, marked(subjectOf(m.subject), terms())),
+    m.excerpt && h('span', { class: 'row-excerpt' }, marked(m.excerpt, terms())))));
+}
+
+/**
+ * A search typed while a group or a tag is open looks in it, unless it already says where to look.
+ * The results then offer to search all mail instead (scopeRow).
+ */
+function scoped(text) {
+  if (!text || scopeOf(text)) return text;
+  const group = state.category === 'group' && groupById(state.group);
+  const tag = state.category === 'tag' && tagById(state.tag);
+  if (group) return `group:${quoteValue(group.name)} ${text}`;
+  if (tag) return `tag:${quoteValue(tag.name)} ${text}`;
+  return text;
+}
+
+/** The choices for the Category, Group and Tag menus of Search options. */
+const searchLists = () => ({
+  categories: [...Object.entries(CATEGORIES).map(([key, c]) => [key, c.short]), ['snoozed', SNOOZED.short]],
+  groups: groups.map((g) => g.name), tags: tags.map((tg) => tg.name),
+});
+
+/** "Searching in the group HRBP only" with a way out to all mail. */
+function scopeRow(scope) {
+  const where = [scope.group && t('the group “{name}”', { name: scope.group }), scope.tag && t('the tag “{name}”', { name: scope.tag }),
+    scope.in && t('“{name}”', { name: viewOf(scope.in)?.name ?? scope.in })].filter(Boolean).join(', ');
+  const all = withoutScope(state.query).trim();
+  return h('li', { class: 'section-head search-scope' }, h('span', {}, t('Searching in {where} only.', { where })),
+    all.length >= 2 && h('button', { type: 'button', class: 'link', onclick: () => go(`#/search/${encodeURIComponent(all)}`) }, t('Search all mail')));
+}
+
+/** The mail server's results, through the list's own filters (Unread, With attachments, the order). */
+function serverShown() {
+  if (!Array.isArray(list.server)) return [];
+  const { unread, attachments, reverse } = state.filters;
+  const kept = list.server.filter((m) => (!unread || (!m.seen && !m.mine)) && (!attachments || m.hasAttachments));
+  return reverse ? [...kept].reverse() : kept;
 }
 
 function drawSelection() {
