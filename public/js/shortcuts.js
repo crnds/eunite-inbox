@@ -4,28 +4,31 @@ import { openDialog } from './ui.js';
 import { t } from './i18n.js';
 import { supportMode } from './settings.js';
 
-/** Keys and what they do; the words are translated when shown. */
+/**
+ * Keys and what they do; the words are translated when shown. All are for the left hand alone: index finger on F,
+ * thumb on the space bar (so ⌘/Ctrl). The arrows and Enter still work as they do on any page.
+ */
 export const SHORTCUTS = [
-  ['j / k', 'Open the next / previous conversation'],
-  ['↑ ↓', 'Move through the list (when the list has focus)'],
+  ['d / e', 'Open the next / previous conversation'],
   ['x', 'Select the open conversation, for batch actions'],
-  ['e', 'Mark done (the selected conversations, or the open one)'],
-  ['u', 'Mark unread, and return to the list'],
+  ['g', 'Mark done (the selected conversations, or the open one)'],
+  ['w', 'Mark unread, and return to the list'],
   ['r', 'Reply'],
   ['a', 'Reply all'],
   ['f', 'Forward'],
   ['c', 'Compose mail'],
-  ['/', 'Search'],
-  [`${MOD} + Enter`, 'Send the mail you are writing'],
+  ['v', 'Move to a folder (the selected conversations, or the open one)'],
+  ['s', 'Search'],
+  [`${MOD} + S`, 'Send the mail you are writing'],
   ['Tab', 'Indent in the mail you are writing (Shift + Tab: back; Esc, then Tab: leave the box)'],
-  ['?', 'Show this list'],
+  ['q', 'Show this list'],
 ];
 
 export function showShortcuts() {
   openDialog({
     title: t('Keyboard shortcuts'), cancel: t('Close'),
     body: [h('p', { class: 'hint' }, t('They work when you are not typing in a field.')),
-      h('dl', { class: 'shortcuts' }, SHORTCUTS.filter(([keys]) => keys !== 'e' || supportMode()).flatMap(([keys, what]) => [h('dt', {}, keys.split(' / ').map((k) => h('kbd', {}, k))), h('dd', {}, t(what, { mod: MOD }))]))],
+      h('dl', { class: 'shortcuts' }, SHORTCUTS.filter(([keys]) => keys !== 'g' || supportMode()).flatMap(([keys, what]) => [h('dt', {}, keys.split(' / ').map((k) => h('kbd', {}, k))), h('dd', {}, t(what, { mod: MOD }))]))],
   });
 }
 

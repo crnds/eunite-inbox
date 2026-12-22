@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openDatabase } from '../../src/db.js';
-import { listConversations, listTagged, listGrouped } from '../../src/mail/view.js';
+import { listConversations, listTagged, listGrouped, listFiled } from '../../src/mail/view.js';
 
 const DAY = 86_400_000;
 const SELF = 'ann@team.test';
@@ -124,4 +124,48 @@ test('in a group, unanswered mail is unanswered however old: history Done shows 
   assert.equal(alice.since, T0 + DAY, 'the wait counts from the client’s latest mail');
   assert.equal(listGrouped(config, db, mailbox, group.id, 100, at, {}, true).items.length, 2, 'a plain mail client ignores the group’s filter');
   assert.deepEqual(listed.groupCounts[group.id], { all: 2, waiting: 2 }, 'and the group’s New + Waiting number counts it');
+});
+
+test('a filed conversation is listed in its folder only there, keeps its category, and follows merge, delete and backup', () => {
+  const setup = () => {
+    const db = openDatabase(':memory:');
+    const account = db.account(SELF, 0);
+    const mailbox = { address: SELF, account };
+    const sync = (added) => db.applySync(account.id, SELF, { folders: [], added, removed: [], seen: [] });
+    return { db, account, id: account.id, mailbox, sync };
+  };
+  const { db, id, mailbox, sync } = setup();
+  sync([mail(1), mail(2)]);
+  const filed = (folder) => listFiled(config, db, mailbox, folder, 100, T0 + DAY);
+  const subjects = (folder) => filed(folder).items.map((c) => c.subject).sort();
+  const [one, two] = listConversations(config, db, mailbox, 'new', 100, T0 + DAY).items;
+  const clients = db.createUserFolder(id, 'Clients');
+  const abc = db.createUserFolder(id, 'ABC', clients.id);
+  assert.equal(db.updateUserFolder(id, abc.id, { color: 'red' }).color, 'red');
+
+  assert.equal(db.fileConversations(id, [one.id], clients.id), 1);
+  assert.equal(db.fileConversations(id, [one.id], abc.id), 1, 'filing again moves it: one folder only');
+  assert.deepEqual([subjects(0), subjects(clients.id), subjects(abc.id)], [['S2'], [], ['S1']]);
+  assert.deepEqual(filed(0).folderCounts, { 0: 1, [abc.id]: 1 });
+  assert.equal(listConversations(config, db, mailbox, 'new', 100, T0 + DAY).total, 2, 'the categories do not change');
+
+  const backup = db.backup(id);
+  assert.deepEqual(backup.folders, [{ path: ['Clients'], color: 'gray' }, { path: ['Clients', 'ABC'], color: 'red' }]);
+  const second = setup();
+  second.sync([mail(1), mail(2)]);
+  const result = second.db.restore(second.id, backup);
+  assert.equal(result.folders, 2);
+  assert.deepEqual(second.db.userFolders(second.id).map((f) => [f.name, f.color]).sort(), [['ABC', 'red'], ['Clients', 'gray']]);
+  const names = new Map(second.db.userFolders(second.id).map((f) => [f.id, f.name]));
+  assert.deepEqual(second.db.conversations(second.id).map((c) => names.get(c.userFolder) ?? null), ['ABC', null]);
+
+  // A late mail joins the two into one: it stays where the filed one was.
+  sync([mail(3, { subject: 'Re: S2', links: ['<2>', '<1>'] })]);
+  assert.deepEqual(db.conversations(id).map((c) => c.userFolder), [abc.id]);
+
+  assert.equal(db.deleteUserFolder(id, abc.id), true);
+  assert.deepEqual(db.conversations(id).map((c) => c.userFolder), [clients.id], 'to the folder above');
+  db.deleteUserFolder(id, clients.id);
+  assert.deepEqual(db.userFolders(id), []);
+  assert.deepEqual(db.conversations(id).map((c) => c.userFolder), [null]);
 });

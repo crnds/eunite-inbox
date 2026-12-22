@@ -6,6 +6,7 @@ import { composer, flushDrafts } from './composer.js';
 import { icon, openMenu, openDialog } from './ui.js';
 import { tagChip, tagDot, editTag, deleteTag, pickTags } from './tags.js';
 import { editGroup, deleteGroup } from './groups.js';
+import { folderTree, folderTitle, folderPath, canMove, indent, folderIcon, editFolder, moveFolderDialog, deleteFolder, pickFolder } from './user-folders.js';
 import { openSettings, navCollapsed, setNavCollapsed, notifyEnabled, appearance, supportMode } from './settings.js';
 import { resizer } from './resize.js';
 import { installShortcuts, showShortcuts } from './shortcuts.js';
@@ -23,13 +24,14 @@ let events = null;
 const NO_FILTERS = { unread: false, attachments: false, reverse: false };
 const SUPPORT = supportMode(); // customer-support mode: the 5 categories and their tools (Settings turns it off for a plain mail client)
 const HOME = SUPPORT ? 'new' : 'all';
-let state = { category: HOME, tag: null, group: null, folder: null, open: null, query: '', limit: PAGE, filters: NO_FILTERS };
+let state = { category: HOME, tag: null, group: null, folder: null, filed: null, open: null, query: '', limit: PAGE, filters: NO_FILTERS };
 let folders = [];     // the mail server's folders, from /api/folders
 let foldersLoaded = false;
 let online = true;    // whether the app reaches the mail server
 let list = { items: [], counts: {}, tagCounts: {}, groupCounts: {}, total: 0 };
 let tags = [];        // the agent's own tags, from /api/tags
 let groups = [];      // the agent's groups (a client's domains and addresses), from /api/groups
+let userFolders = []; // the agent's own folder tree, from /api/user-folders (`folders` above is the mail server's)
 let thread = null;
 let request = 0;      // guards against answers arriving out of order
 let lastSync = null;  // when the mail server was last read, from the server
@@ -40,7 +42,7 @@ let knownWaiting = null;    // unread New and Waiting conversations already seen
 /** The client is waiting for us: their first mail (New), or they wrote again (Waiting). */
 const unanswered = (status) => status === 'new' || status === 'waiting';
 
-// ---- addresses: #/new, #/waiting/12, #/waiting/new (compose), #/all, #/tag/3, #/tag/3/12, #/group/2, #/group/2/12, #/search/word, #/search/word/INBOX/5 ----
+// ---- addresses: #/new, #/waiting/12, #/waiting/new (compose), #/all, #/tag/3, #/tag/3/12, #/group/2, #/group/2/12, #/my-folder/0 (not filed), #/my-folder/4/12, #/search/word, #/search/word/INBOX/5 ----
 
 const openFrom = (part) => (part === 'new' ? { compose: true } : part ? { id: Number(part) } : null);
 function readAddress() {
@@ -51,12 +53,13 @@ function readAddress() {
   }
   if (first === 'tag' && Number(rest[0])) return { category: 'tag', tag: Number(rest[0]), group: null, folder: null, query: '', open: openFrom(rest[1]) };
   if (first === 'group' && Number(rest[0])) return { category: 'group', tag: null, group: Number(rest[0]), folder: null, query: '', open: openFrom(rest[1]) };
+  if (first === 'my-folder' && /^\d+$/.test(rest[0])) return { category: 'filed', tag: null, group: null, folder: null, filed: Number(rest[0]), query: '', open: openFrom(rest[1]) };
   // #/folder/<path>, #/folder/<path>/12 (a conversation), #/folder/<path>/m/5 (one mail by uid)
   if (first === 'folder' && rest[0]) return { category: 'folder', tag: null, group: null, folder: rest[0], query: '', open: rest[1] === 'm' ? { folder: rest[0], uid: Number(rest[2]) } : openFrom(rest[1]) };
   const category = SUPPORT ? (first in CATEGORIES || first === 'all' || first === 'snoozed' ? first : 'new') : 'all';
   return { category, tag: null, group: null, folder: null, query: '', open: openFrom(rest[0]) };
 }
-const base = () => (state.category === 'search' ? `#/search/${encodeURIComponent(state.query)}` : state.category === 'tag' ? `#/tag/${state.tag}` : state.category === 'group' ? `#/group/${state.group}`
+const base = () => (state.category === 'search' ? `#/search/${encodeURIComponent(state.query)}` : state.category === 'tag' ? `#/tag/${state.tag}` : state.category === 'group' ? `#/group/${state.group}` : state.category === 'filed' ? `#/my-folder/${state.filed}`
   : state.category === 'folder' ? `#/folder/${encodeURIComponent(state.folder)}` : `#/${state.category}`);
 const viewOf = (key) => CATEGORIES[key] ?? (key === 'snoozed' ? SNOOZED : ALL_MAIL);
 const folderRole = () => folders.find((f) => f.path === state.folder)?.role ?? null;
@@ -172,7 +175,6 @@ for (const query of ['(min-width: 1180px)', '(min-width: 900px)']) matchMedia(qu
 
 function accountMenu(button) {
   openMenu(button, t('Account'), [
-    { label: t('Settings'), icon: 'settings', run: () => openSettings(settings) },
     { label: t('Keyboard shortcuts'), icon: 'keyboard', run: showShortcuts },
     { label: t('Sign out'), icon: 'signout', run: signOut },
   ]);
@@ -194,8 +196,9 @@ async function start() {
   ui = {
     links, search,
     menu: h('button', { type: 'button', class: 'icon-button', 'aria-label': t('Show or hide the menu'), 'aria-controls': 'sidebar', onclick: toggleNav }, icon('menu')),
-    tagList: h('ul', { class: 'tag-list' }),
-    groupList: h('ul', { class: 'tag-list group-list' }),
+    tagList: h('ul', { class: 'tag-list section-tags' }),
+    groupList: h('ul', { class: 'tag-list group-list section-groups' }),
+    userFolderList: h('ul', { class: 'tag-list folder-tree section-folders', 'aria-label': t('Folders') }),
     folderList: h('ul', { class: 'folder-list', 'aria-label': t('Folders on the mail server') }),
     banner: h('p', { class: 'connection', role: 'status', hidden: true }),
     heading: h('h2', {}),
@@ -214,6 +217,7 @@ async function start() {
   const compose = h('a', { href: '#', class: 'compose', title: t('Compose mail'), onclick: (e) => { e.preventDefault(); closeDrawer(); newMail(); } }, icon('compose'), h('span', { class: 'compose-label' }, t('Compose mail')));
   const addGroup = h('button', { type: 'button', class: 'icon-button small', title: t('New group'), 'aria-label': t('New group'), onclick: () => newGroup() }, icon('plus'));
   const addTag = h('button', { type: 'button', class: 'icon-button small', title: t('New tag'), 'aria-label': t('New tag'), onclick: () => newTag() }, icon('plus'));
+  const addFolder = h('button', { type: 'button', class: 'icon-button small', title: t('New folder'), 'aria-label': t('New folder'), onclick: () => newFolder(null) }, icon('plus'));
   let searchForm;
   ui.shell = h('div', { class: `shell${navCollapsed() ? ' nav-collapsed' : ''}` },
     h('header', { class: 'topbar' },
@@ -231,9 +235,11 @@ async function start() {
     h('nav', { class: 'sidebar', id: 'sidebar', 'aria-label': t('Mail') },
       h('div', { class: 'categories' }, Object.values(links).map((l) => l.element)),
       ui.folderList,
-      h('div', { class: 'tags-head' }, h('h2', { class: 'nav-label' }, t('Groups')), addGroup),
+      h('div', { class: 'tags-head section-groups' }, h('h2', { class: 'nav-label' }, t('Groups')), addGroup),
       ui.groupList,
-      h('div', { class: 'tags-head' }, h('h2', { class: 'nav-label' }, t('Tags')), addTag),
+      h('div', { class: 'tags-head section-folders' }, h('h2', { class: 'nav-label' }, t('Folders')), addFolder),
+      ui.userFolderList,
+      h('div', { class: 'tags-head section-tags' }, h('h2', { class: 'nav-label' }, t('Tags')), addTag),
       ui.tagList,
       h('p', { class: 'account-line nav-label', title: settings.email }, settings.email)),
     h('div', { class: 'scrim', onclick: closeDrawer }),
@@ -260,7 +266,7 @@ async function start() {
   online = settings.online !== false;
   drawBanner();
   loadFolders();
-  await Promise.all([loadTags(), loadGroups()]);
+  await Promise.all([loadTags(), loadGroups(), loadUserFolders()]);
   navigate();
   checkArrivals();
 }
@@ -280,7 +286,7 @@ function drawGroups() {
   const focused = ui.groupList.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
   ui.groupList.replaceChildren(...groups.map((g) => {
     const link = h('a', { href: `#/group/${g.id}`, class: 'nav-item tag-item group-item', title: [g.name, ...g.members].join('\n'), 'data-focus': `link-${g.id}`, onclick: closeDrawer },
-      icon('group'), h('span', { class: 'nav-label' }, g.name), h('span', { class: 'count' }, groupCount(g.id)));
+      h('span', { class: `icon icon-group tag-${g.color}`, 'aria-hidden': 'true' }), h('span', { class: 'nav-label' }, g.name), h('span', { class: 'count' }, groupCount(g.id)));
     if (state.category === 'group' && state.group === g.id) link.setAttribute('aria-current', 'page');
     const more = h('button', { type: 'button', class: 'icon-button small tag-more', 'data-focus': `more-${g.id}`, title: t('Options for {name}', { name: g.name }), 'aria-label': t('Options for group {name}', { name: g.name }),
       onclick: (e) => openMenu(e.currentTarget, t('Group {name}', { name: g.name }), [
@@ -385,7 +391,7 @@ function chooseTags(anchor, conversation) {
 async function navigate() {
   if (!ui) return;
   const next = readAddress();
-  const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || !list.loaded;
+  const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || next.filed !== state.filed || !list.loaded;
   const openChanged = !sameOpen(next.open, state.open) || !ui.reading.hasChildNodes();
   if (next.category === 'search' && next.query !== state.query) rememberSearch(settings.email, next.query);
   state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? NO_FILTERS : state.filters };
@@ -403,6 +409,10 @@ async function navigate() {
   for (const a of ui.groupList.querySelectorAll('a')) {
     if (state.category === 'group' && a.getAttribute('href') === `#/group/${state.group}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
+  for (const a of ui.userFolderList.querySelectorAll('a')) {
+    if (state.category === 'filed' && a.getAttribute('href') === `#/my-folder/${state.filed}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  if (listChanged && next.category === 'filed') revealFolder(next.filed);
   if (listChanged) { selected.clear(); lastTicked = null; list = { ...list, items: [], total: 0, loaded: false }; drawList(); }
   if (openChanged) showOpen();
   drawSelection();
@@ -414,7 +424,7 @@ const FOLDER_PAGE = 50;
 
 async function loadList() {
   const ticket = ++request;
-  const { category, query, limit, tag, group, folder } = state;
+  const { category, query, limit, tag, group, folder, filed } = state;
   const current = () => ticket === request && ui;
   try {
     if (category === 'search') {
@@ -451,7 +461,7 @@ async function loadList() {
       drawList();
       return;
     }
-    const from = category === 'tag' ? `tag=${tag}` : category === 'group' ? `group=${group}` : `category=${category}`;
+    const from = category === 'filed' ? `userFolder=${filed}` : category === 'tag' ? `tag=${tag}` : category === 'group' ? `group=${group}` : `category=${category}`;
     const data = await api('GET', `conversations?${from}&limit=${limit}${filterQuery()}${SUPPORT ? '' : '&plain=true'}`);
     if (!current()) return;
     list = { ...data, total: data.total ?? data.items.length, loaded: true };
@@ -461,7 +471,7 @@ async function loadList() {
     ui.rows.replaceChildren(h('li', { class: 'empty' }, error.message, ' ', h('button', { type: 'button', class: 'link', onclick: loadList }, t('Try again'))));
   } finally {
     if (current() && (category === 'search' || category === 'folder') && !Object.keys(list.counts ?? {}).length) {
-      api('GET', `conversations?category=${HOME}&limit=1${SUPPORT ? '' : '&plain=true'}`).then((d) => { if (!ui) return; list.counts = d.counts; list.tagCounts = d.tagCounts; list.groupCounts = d.groupCounts; drawCounts(); }, () => {});
+      api('GET', `conversations?category=${HOME}&limit=1${SUPPORT ? '' : '&plain=true'}`).then((d) => { if (!ui) return; list.counts = d.counts; list.tagCounts = d.tagCounts; list.folderCounts = d.folderCounts; list.groupCounts = d.groupCounts; drawCounts(); }, () => {});
     }
   }
 }
@@ -479,6 +489,7 @@ function drawCounts() {
     const count = ui.groupList.querySelector(`a[href="#/group/${g.id}"] .count`);
     if (count) count.textContent = groupCount(g.id);
   }
+  for (const a of ui.userFolderList.querySelectorAll('a[data-folder]')) a.querySelector('.count').textContent = list.folderCounts?.[a.dataset.folder] || '';
   const waiting = SUPPORT ? (list.counts?.new ?? 0) + (list.counts?.waiting ?? 0) : list.counts?.unread ?? 0;
   document.title = waiting ? `(${waiting}) eUnite Inbox` : 'eUnite Inbox';
 }
@@ -509,6 +520,7 @@ function drawList() {
   const folder = inFolder ? folders.find((f) => f.path === state.folder) : null;
   if (tag) ui.heading.replaceChildren(tagDot(tag), tag.name);
   else if (group) ui.heading.replaceChildren(icon('group'), group.name, groupFilterName(group) && h('span', { class: 'heading-filter' }, ` · ${groupFilterName(group)}`));
+  else if (category === 'filed') ui.heading.replaceChildren(folderIcon(userFolders.find((f) => f.id === state.filed)), folderTitle(userFolders, state.filed));
   else if (searching) ui.heading.replaceChildren(h('span', {}, t('Results for “{query}”', { query: state.query })), list.query === state.query && datesText(list.dates) && h('span', { class: 'heading-dates' }, datesText(list.dates)));
   else ui.heading.textContent = category === 'tag' ? t('Tag') : category === 'group' ? t('Group') : inFolder ? (folder ? folderName(folder) : state.folder) : viewOf(category).name;
   if (!list.loaded) { ui.rows.replaceChildren(waitRow(searching)); ui.more.replaceChildren(); ui.tools.hidden = true; return; }
@@ -518,6 +530,7 @@ function drawList() {
   const empty = searching ? t('No conversation matches. Try a different word, a name or an email address.')
     : inFolder ? t('This folder is empty.')
       : filtered ? t('No conversation here matches the filters.')
+        : category === 'filed' ? (state.filed ? t('No conversation is in this folder yet. Open one and choose Folder, or drag it here.') : t('Every conversation is in a folder.'))
         : category === 'tag' ? t('No conversation has this tag. Open a conversation and choose Tags to add it.')
           : category === 'group' && groupFilterName(group ?? {}) ? t('No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.', { filter: groupFilterName(group) })
             : category === 'group' ? t('No conversation with these domains or addresses yet. Edit the group to add more.') : viewOf(category).empty;
@@ -556,7 +569,7 @@ function conversationRow(c) {
   const where = ['tag', 'group', 'all', 'search'].includes(state.category) && c.status !== 'waiting' && SUPPORT && h('span', { class: 'badge' }, viewOf(c.status).short); // New keeps its badge, next to the wait
   const pick = h('input', { type: 'checkbox', class: 'pick', 'aria-label': t('Select {subject}', { subject: subjectOf(c.subject) }), checked: selected.has(c.id), onclick: (e) => tick(e, c) });
   const when = !SUPPORT ? h('time', {}, shortDate(c.lastAt)) : c.status === 'snoozed' ? h('time', { class: 'wake', title: t('Comes back') }, wakeText(c.since)) : !unanswered(c.status) && h('time', {}, shortDate(c.lastAt));
-  return h('li', { class: selected.has(c.id) ? 'is-picked' : '' }, pick, h('a', { href: `${base()}/${c.id}`, class: `row${c.unread ? ' unread' : ''}`, draggable: SUPPORT ? 'true' : null, ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
+  return h('li', { class: selected.has(c.id) ? 'is-picked' : '' }, pick, h('a', { href: `${base()}/${c.id}`, class: `row${c.unread ? ' unread' : ''}`, draggable: 'true', ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
     h('span', { class: 'row-text' },
       h('span', { class: 'row-top' }, h('span', { class: 'row-who' }, marked(peopleNames(c.people), terms())), h('span', { class: 'row-count' }, c.count > 1 && [h('span', { 'aria-hidden': 'true' }, String(c.count)), h('span', { class: 'sr' }, t('{n} mails', { n: c.count }))]), c.unread && h('span', { class: 'sr' }, t('Unread.')), when),
       h('span', { class: 'row-subject' }, marked(subjectOf(c.subject), terms())),
@@ -666,6 +679,205 @@ function endDrag(event) {
   event.currentTarget.classList.remove('is-dragged');
   ui?.shell.classList.remove('dragging');
   for (const el of ui?.shell.querySelectorAll('.drop-over') ?? []) el.classList.remove('drop-over');
+}
+
+// ---- the agent's folders in the sidebar: a tree under Inbox, one folder per conversation ----
+
+const OPEN_FOLDERS = 'eunite-inbox-open-folders';
+const FOLDER_TYPE = 'application/x-eunite-folder';
+let movingFolder = null; // the id of the folder row being dragged
+const openFolders = (() => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_FOLDERS)) ?? []); } catch { return new Set(); } })();
+const keepOpen = () => { try { localStorage.setItem(OPEN_FOLDERS, JSON.stringify([...openFolders])); } catch { /* not remembered */ } };
+
+/** Expands the folders above this one, so the one being read shows in the tree. */
+function revealFolder(id) {
+  const above = folderPath(userFolders, id).slice(0, -1).filter((f) => !openFolders.has(f.id));
+  if (!above.length) return;
+  for (const f of above) openFolders.add(f.id);
+  keepOpen();
+  drawUserFolders();
+}
+
+async function loadUserFolders() {
+  try { userFolders = (await api('GET', 'user-folders')).items; } catch { return; }
+  drawUserFolders();
+  if (state.category === 'filed' && list.loaded) drawList(); // the heading is the folder's path
+}
+
+function drawUserFolders() {
+  if (!ui) return;
+  const listEl = ui.userFolderList;
+  const focused = listEl.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  const row = (folder, depth, children) => {
+    const id = folder?.id ?? 0;
+    const name = folder?.name ?? t('Inbox');
+    const link = h('a', { href: `#/my-folder/${id}`, class: 'nav-item tag-item folder-row-item', title: folder ? folderTitle(userFolders, id) : t('Conversations in no folder'), 'data-focus': `link-${id}`, 'data-folder': String(id), onclick: closeDrawer, draggable: 'false' },
+      folderIcon(folder), h('span', { class: 'nav-label' }, name), h('span', { class: 'count' }, list.folderCounts?.[id] || ''));
+    if (state.category === 'filed' && state.filed === id) link.setAttribute('aria-current', 'page');
+    const open = openFolders.has(id);
+    const toggle = children && h('button', { type: 'button', class: 'folder-toggle', 'data-focus': `toggle-${id}`, 'aria-expanded': String(open), 'aria-label': t('Folders inside {name}', { name }),
+      onclick: () => { if (open) openFolders.delete(id); else openFolders.add(id); keepOpen(); drawUserFolders(); } }, icon('chevron'));
+    const more = folder && h('button', { type: 'button', class: 'icon-button small tag-more', 'data-focus': `more-${id}`, title: t('Options for {name}', { name }), 'aria-label': t('Options for folder {name}', { name }),
+      onclick: (e) => openMenu(e.currentTarget, t('Folder {name}', { name }), [
+        folderPath(userFolders, id).length < 8 && { label: t('New folder inside'), icon: 'plus', run: () => newFolder(id) },
+        { label: t('Edit folder'), icon: 'edit', run: () => changeFolder(folder) },
+        ...folderSteps(folder),
+        { label: t('Move to…'), icon: 'folder', run: () => moveUserFolder(folder) },
+        { label: t('Delete folder'), icon: 'trash', danger: true, run: () => removeFolder(folder) },
+      ].filter(Boolean)) }, icon('more'));
+    const li = indent(h('li', {}, toggle, link, more), depth);
+    acceptIntoFolder(li, folder);
+    if (folder) {
+      li.draggable = true;
+      li.addEventListener('dragstart', (e) => { movingFolder = id; e.dataTransfer.setData(FOLDER_TYPE, String(id)); e.dataTransfer.effectAllowed = 'move'; li.classList.add('is-moving'); });
+      li.addEventListener('dragend', () => { movingFolder = null; li.classList.remove('is-moving'); for (const x of listEl.querySelectorAll('.drop-before, .drop-after')) x.classList.remove('drop-before', 'drop-after'); });
+    }
+    return li;
+  };
+  listEl.replaceChildren(row(null, 0, false), ...folderTree(userFolders, openFolders).map((x) => row(x.folder, x.depth, x.children)));
+  if (focused) listEl.querySelector(`[data-focus="${focused}"]`)?.focus();
+}
+
+const levelOf = (parent) => userFolders.filter((f) => f.parent === parent);
+
+/** Puts a level's folders in this order, on screen at once and on the server. */
+async function orderFolders(parent, level) {
+  let at = 0;
+  userFolders = userFolders.map((f) => (f.parent === parent ? level[at++] : f));
+  drawUserFolders();
+  try { await api('PUT', 'user-folders/order', { parent, ids: level.map((f) => f.id) }); } catch (error) { toast(error.message); await loadUserFolders(); }
+}
+
+/** Move up / Move down among the folders of its level: the same as dragging, for keyboards. */
+function folderSteps(folder) {
+  const level = levelOf(folder.parent);
+  const at = level.findIndex((f) => f.id === folder.id);
+  const to = (i) => () => { const next = level.slice(); next.splice(i, 0, next.splice(at, 1)[0]); return orderFolders(folder.parent, next); };
+  return [
+    at > 0 && { label: t('Move up'), icon: 'up', run: to(at - 1) },
+    at < level.length - 1 && { label: t('Move down'), icon: 'down', run: to(at + 1) },
+  ].filter(Boolean);
+}
+
+/**
+ * A folder row takes dragged conversations and dragged folders. A folder of the same level dropped on the top or
+ * bottom edge is put before or after this one; dropped on the middle, or from another level, it moves inside.
+ */
+function acceptIntoFolder(li, folder) {
+  const link = li.querySelector('a');
+  const folderId = folder?.id ?? null;
+  const clear = () => {
+    link.classList.remove('drop-over');
+    for (const x of ui.userFolderList.querySelectorAll('.drop-before, .drop-after')) x.classList.remove('drop-before', 'drop-after');
+  };
+  const kind = (e) => {
+    if (dragged && e.dataTransfer.types.includes(DRAG_TYPE)) return 'inside';
+    const moving = movingFolder && e.dataTransfer.types.includes(FOLDER_TYPE) && userFolders.find((f) => f.id === movingFolder);
+    if (!moving || moving.id === folderId) return null;
+    if (folder && moving.parent === folder.parent) {
+      const box = li.getBoundingClientRect();
+      const part = (e.clientY - box.top) / box.height;
+      if (part < .3) return 'before';
+      if (part > .7) return 'after';
+    }
+    return canMove(userFolders, moving.id, folderId) ? 'inside' : null;
+  };
+  // "After" an open folder is after everything inside it: the line goes under the last row of those.
+  const lastInside = () => {
+    let last = li;
+    while (last.nextElementSibling && Number(last.nextElementSibling.style.getPropertyValue('--depth')) > Number(li.style.getPropertyValue('--depth'))) last = last.nextElementSibling;
+    return last;
+  };
+  li.addEventListener('dragover', (e) => {
+    const what = kind(e);
+    clear();
+    if (!what) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (what === 'inside') link.classList.add('drop-over'); else if (what === 'before') li.classList.add('drop-before'); else lastInside().classList.add('drop-after');
+  });
+  li.addEventListener('dragleave', (e) => { if (!li.contains(e.relatedTarget)) clear(); });
+  li.addEventListener('drop', async (e) => {
+    const what = kind(e);
+    clear();
+    if (!what) return;
+    e.preventDefault();
+    if (dragged) {
+      const c = dragged;
+      dragged = null;
+      fileConversations(selected.has(c.id) ? chosen() : [c], folderId); // a ticked row takes the other ticked ones along
+      return;
+    }
+    const moving = userFolders.find((f) => f.id === movingFolder);
+    movingFolder = null;
+    if (what !== 'inside') {
+      const level = levelOf(folder.parent).filter((f) => f.id !== moving.id);
+      level.splice(level.findIndex((f) => f.id === folder.id) + (what === 'after' ? 1 : 0), 0, moving);
+      await orderFolders(folder.parent, level);
+      return;
+    }
+    try { await api('PATCH', `user-folders/${moving.id}`, { parent: folderId }); } catch (error) { toast(error.message); }
+    if (folderId) openFolders.add(folderId);
+    keepOpen();
+    await loadUserFolders();
+  });
+}
+
+async function newFolder(parent) {
+  const folder = await editFolder({ parent, folders: userFolders });
+  if (!folder) return null;
+  if (parent) openFolders.add(parent);
+  keepOpen();
+  toast(t('Folder “{name}” created', { name: folder.name }));
+  await loadUserFolders();
+  return folder;
+}
+
+async function changeFolder(folder) {
+  if (await editFolder({ folder, folders: userFolders })) await loadUserFolders();
+}
+
+async function moveUserFolder(folder) {
+  if (!(await moveFolderDialog(folder, userFolders))) return;
+  await loadUserFolders();
+  revealFolder(folder.id);
+}
+
+async function removeFolder(folder) {
+  const gone = state.category === 'filed' && folderPath(userFolders, state.filed).some((f) => f.id === folder.id);
+  if (!(await deleteFolder(folder, userFolders))) return;
+  toast(t('Folder “{name}” deleted', { name: folder.name }));
+  await loadUserFolders();
+  if (gone) go(`#/my-folder/${folder.parent ?? 0}`); else refresh();
+}
+
+/** Puts conversations in a folder (null: Inbox, i.e. not filed). Undo puts each back where it was. */
+async function fileConversations(items, folderId) {
+  const moved = items.filter((c) => (c.userFolder ?? null) !== folderId);
+  if (!moved.length) return;
+  const file = (ids, folder) => api('PUT', 'conversations/folder', { ids, folder });
+  try { await file(moved.map((c) => c.id), folderId); } catch (error) { toast(error.message); return; }
+  selected.clear();
+  const undo = async () => {
+    const before = new Map();
+    for (const c of moved) before.set(c.userFolder ?? null, [...(before.get(c.userFolder ?? null) ?? []), c.id]);
+    try { for (const [folder, ids] of before) await file(ids, folder); } catch (error) { toast(error.message); }
+    refresh();
+  };
+  toast(t('{n} conversations moved to {where}', { n: moved.length, where: folderTitle(userFolders, folderId) }), { label: t('Undo'), run: undo });
+  if (state.category === 'filed' && moved.some((c) => c.id === state.open?.id)) go(base());
+  refresh();
+}
+
+/** The folder picker, for the open conversation or the ticked ones. */
+function chooseFolder(anchor, items) {
+  const places = new Set(items.map((c) => c.userFolder ?? 0));
+  pickFolder(anchor, {
+    folders: userFolders,
+    current: places.size === 1 ? [...places][0] : undefined,
+    onPick: (id) => fileConversations(items, id),
+    onCreate: () => newFolder(null),
+  });
 }
 
 // ---- putting groups and tags in the agent's own order (drag in the sidebar, or Move up / Move down in the menu) ----
@@ -791,6 +1003,7 @@ function drawTools() {
     SUPPORT && state.category !== 'done' && h('button', { type: 'button', class: 'tool', onclick: () => bulkMove('done') }, t('Mark done')),
     SUPPORT && h('button', { type: 'button', class: 'tool', 'aria-haspopup': 'true', onclick: (e) => openMenu(e.currentTarget, t('Move to'), moveTargets.map(([to, label]) => ({ label, run: () => bulkMove(to) }))) }, t('Move to…')),
     h('button', { type: 'button', class: 'tool', 'aria-haspopup': 'dialog', onclick: (e) => bulkTags(e.currentTarget) }, t('Tags')),
+    h('button', { type: 'button', class: 'tool tool-folder', 'aria-haspopup': 'dialog', onclick: (e) => chooseFolder(e.currentTarget, chosen()) }, t('Folder')),
     h('button', { type: 'button', class: 'tool tool-more', 'aria-haspopup': 'true', 'aria-label': t('More actions'), title: t('More actions'), onclick: (e) => openMenu(e.currentTarget, t('More actions'), [
       { label: t('Mark as read'), run: () => bulkRead(true) }, { label: t('Mark as unread'), run: () => bulkRead(false) },
       SUPPORT && { label: t('Snooze…'), icon: 'snooze', run: () => snoozeMenu(ui.tools.querySelector('.tool-more'), (until) => bulkMove('snoozed', until)) },
@@ -964,7 +1177,7 @@ function focusRow(delta) {
 }
 
 installShortcuts({
-  j: () => step(1), k: () => step(-1),
+  d: () => step(1), e: () => step(-1),
   ArrowDown: () => focusRow(1), ArrowUp: () => focusRow(-1),
   x: () => {
     const c = list.items.find((x) => x.id === state.open?.id);
@@ -972,14 +1185,19 @@ installShortcuts({
     if (selected.has(c.id)) selected.delete(c.id); else selected.add(c.id);
     syncPicks();
   },
-  e: () => !SUPPORT ? false : (selected.size ? bulkMove('done') : thread?.data?.status && thread.data.status !== 'done' ? move(thread.data, 'done') : false),
-  u: () => (thread?.data?.status ? toggleUnread({ ...thread.data, unread: false }) : false),
+  g: () => !SUPPORT ? false : (selected.size ? bulkMove('done') : thread?.data?.status && thread.data.status !== 'done' ? move(thread.data, 'done') : false),
+  w: () => (thread?.data?.status ? toggleUnread({ ...thread.data, unread: false }) : false),
   r: () => (thread ? thread.write('reply') : false),
   a: () => (thread ? thread.write('all') : false),
   f: () => (thread ? thread.write('forward') : false),
   c: () => newMail(),
-  '/': () => ui.search.focus(),
-  '?': () => showShortcuts(),
+  v: () => {
+    const button = selected.size ? ui.tools.querySelector('.tool-folder') : thread?.data?.status ? thread.folderButton : null;
+    if (!button) return false;
+    button.click();
+  },
+  s: () => ui.search.focus(),
+  q: () => showShortcuts(),
 }, () => !!ui);
 
 // ---- fetching ----
@@ -1065,7 +1283,7 @@ async function showOpen() {
   if (!open) { closeNewMail(); ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); return; }
   if (open.compose) { ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); showNewMail(); return; }
   closeNewMail();
-  const view = new ThreadView({ settings: { ...settings, support: SUPPORT }, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
+  const view = new ThreadView({ settings: { ...settings, support: SUPPORT }, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
   thread = view;
   ui.reading.replaceChildren(placeholder(t('Loading…')));
   try {
@@ -1094,14 +1312,19 @@ function closeNewMail() {
   newMailDialog = null;
   dialog.close();
 }
-function showNewMail() {
+/** `prefill` (from an address clicked in a mail) has its own draft and opens over what is being read. */
+function showNewMail(prefill = null) {
   if (newMailDialog) return; // already open: a refresh must not wipe what was typed
   let leaving = false;
-  const finish = (hash) => { leaving = true; newMailDialog = null; dialog.close(); go(hash); };
+  const finish = (hash) => { leaving = true; newMailDialog = null; dialog.close(); if (hash) go(hash); };
   const form = composer({
     mode: 'new', draft: 'new', maxBytes: settings.maxAttachmentBytes, canFinish: false,
-    onCancel: () => finish(base()),
-    onSent: (result) => { report(t('Sent'), result.warnings); finish(result.conversationId ? `#/responded/${result.conversationId}` : base()); },
+    ...prefill && { ...prefill, draft: `new:${prefill.to.join(',').toLowerCase()}`.slice(0, 500) },
+    onCancel: () => finish(prefill ? null : base()),
+    onSent: (result) => {
+      report(t('Sent'), result.warnings);
+      if (prefill) { finish(null); refresh(); } else finish(result.conversationId ? `#/responded/${result.conversationId}` : base());
+    },
   });
   const titleId = 'compose-title';
   const dialog = h('dialog', { class: 'dialog compose-dialog', 'aria-labelledby': titleId },
@@ -1168,7 +1391,7 @@ function refresh() {
 
 async function refreshOnce() {
   if (!ui) return;
-  const work = [loadTags(), loadGroups()];
+  const work = [loadTags(), loadGroups(), loadUserFolders()];
   if (state.category !== 'search' && list.loaded) work.push(loadList());
   if (state.category === 'folder' || !foldersLoaded) work.push(loadFolders());
   await Promise.all(work);

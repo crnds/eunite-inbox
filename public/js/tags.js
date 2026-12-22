@@ -15,23 +15,32 @@ export function tagChip(tag, onRemove) {
     onRemove && h('button', { type: 'button', class: 'chip-remove', title: t('Remove tag'), 'aria-label': t('Remove tag {name}', { name: tag.name }), onclick: onRemove }, icon('close')));
 }
 
+/** The eight colours to choose from, for a tag or a group. */
+export function colorPicker(selected) {
+  const inputs = COLORS.map((c) => h('input', { type: 'radio', name: 'tag-color', value: c, checked: c === selected }));
+  return {
+    element: h('fieldset', { class: 'swatches' }, h('legend', {}, t('Colour')), COLORS.map((c, i) => h('label', { class: `swatch tag-${c}`, title: t(COLOR_NAMES[c]) },
+      inputs[i], h('span', { class: 'sr' }, t(COLOR_NAMES[c]))))),
+    value: () => inputs.find((input) => input.checked)?.value ?? selected,
+  };
+}
+
 /** New tag (optionally with a name already typed) or edit an existing one. Resolves with the saved tag, or null. */
 export function editTag({ tag = null, name = '', used = [] } = {}) {
   return new Promise((resolve) => {
     let saved = null;
     const fresh = ['blue', 'green', 'orange', 'purple', 'teal', 'pink', 'red', 'gray'].find((c) => !used.includes(c)) ?? 'blue';
+    const colours = colorPicker(tag?.color ?? fresh);
     const input = h('input', { id: 'tag-name', type: 'text', maxlength: '40', autocomplete: 'off', spellcheck: 'false', value: tag?.name ?? name });
-    const swatches = COLORS.map((c) => h('label', { class: `swatch tag-${c}`, title: t(COLOR_NAMES[c]) },
-      h('input', { type: 'radio', name: 'tag-color', value: c, checked: c === (tag?.color ?? fresh) }), h('span', { class: 'sr' }, t(COLOR_NAMES[c]))));
     const dialog = openDialog({
       title: tag ? t('Edit tag') : t('New tag'),
       submit: tag ? t('Save') : t('Create tag'),
       body: [
         h('label', { for: 'tag-name' }, t('Name')), input,
-        h('fieldset', { class: 'swatches' }, h('legend', {}, t('Colour')), swatches),
+        colours.element,
       ],
       async onSubmit() {
-        const color = dialog.element.querySelector('input[name="tag-color"]:checked')?.value ?? fresh;
+        const color = colours.value();
         saved = tag ? await api('PATCH', `tags/${tag.id}`, { name: input.value, color }) : await api('POST', 'tags', { name: input.value, color });
       },
       onClose: () => resolve(saved),

@@ -4,11 +4,11 @@ import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifyMultipart from '@fastify/multipart';
 import { loadConfig, isAllowed } from './config.js';
-import { openDatabase, DuplicateTag, DuplicateGroup, TAG_COLORS } from './db.js';
+import { openDatabase, DuplicateTag, DuplicateGroup, FolderRefused, FOLDER_DEPTH, TAG_COLORS } from './db.js';
 import { normalizeMember, isTeamMember } from './mail/groups.js';
 import { AttemptLimiter, Sessions } from './auth.js';
 import { Mailbox, NotFound } from './mail/sync.js';
-import { ALL, VIEWS, listConversations, listTagged, listGrouped, searchConversations, showConversation } from './mail/view.js';
+import { ALL, VIEWS, listConversations, listTagged, listGrouped, listFiled, searchConversations, showConversation } from './mail/view.js';
 import { parseQuery, localOnly } from './mail/query.js';
 import { zip } from './mail/zip.js';
 import { frameDocument, framePolicy, listAttachments, quoteOriginal } from './mail/render.js';
@@ -233,16 +233,18 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   app.get('/api/conversations', {
     schema: { querystring: { type: 'object', properties: {
-      category: { enum: [...VIEWS, ALL] }, tag: { type: 'integer' }, group: { type: 'integer' }, limit: { type: 'integer', minimum: 1, maximum: 5000, default: 100 },
+      category: { enum: [...VIEWS, ALL] }, tag: { type: 'integer' }, group: { type: 'integer' }, userFolder: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 5000, default: 100 },
       unread: { type: 'boolean' }, attachments: { type: 'boolean' }, reverse: { type: 'boolean' }, plain: { type: 'boolean' },
     } } },
   }, async (req) => {
-    const { category, tag, group, limit, unread, attachments, reverse, plain } = req.query;
+    const { category, tag, group, userFolder, limit, unread, attachments, reverse, plain } = req.query;
     const filters = { unread, attachments, reverse };
-    if (!category && tag === undefined && group === undefined) throw new HttpError(400, 'Choose a category, a tag or a group.');
+    if (!category && tag === undefined && group === undefined && userFolder === undefined) throw new HttpError(400, 'Choose a category, a tag or a group.');
     // On the very first visit, wait for the newest mail instead of showing an empty list.
     if (!db.folder(req.mailbox.account.id, config.incomingFolders[0])) await req.mailbox.sync();
-    const found = group !== undefined ? listGrouped(config, db, req.mailbox, group, limit, Date.now(), filters, plain)
+    if (userFolder > 0 && !db.userFolders(req.mailbox.account.id).some((f) => f.id === userFolder)) throw new NotFound('This folder no longer exists.');
+    const found = userFolder !== undefined ? listFiled(config, db, req.mailbox, userFolder, limit, Date.now(), filters)
+      : group !== undefined ? listGrouped(config, db, req.mailbox, group, limit, Date.now(), filters, plain)
       : tag !== undefined ? listTagged(config, db, req.mailbox, tag, limit, Date.now(), filters)
         : listConversations(config, db, req.mailbox, category, limit, Date.now(), filters);
     if (!found) throw new NotFound('This group no longer exists.');
@@ -285,6 +287,53 @@ export async function createServer(config, { logger = true, remember = null, upd
     req.mailbox.emit('change');
     return { tags };
   });
+
+  // ---- the agent's folders (only in this app): a tree, one folder per conversation ----
+
+  const folderName = { type: 'string', minLength: 1, maxLength: 200 };
+  const parentFolder = { type: ['integer', 'null'] };
+  const folderColor = { enum: TAG_COLORS };
+  const cleanFolderName = (name) => {
+    const clean = name.replace(/\s+/g, ' ').trim();
+    if (!clean) throw new HttpError(400, 'Give the folder a name.');
+    if (clean.length > 40) throw new HttpError(400, 'Folder names can be up to 40 characters.');
+    return clean;
+  };
+  const folderWork = (req, work) => {
+    try {
+      const result = work(req.mailbox.account.id);
+      if (result === null || result === false) throw new NotFound('This folder no longer exists.');
+      req.mailbox.emit('change');
+      return result;
+    } catch (error) {
+      if (error instanceof FolderRefused) throw new HttpError(409, error.message);
+      throw error;
+    }
+  };
+
+  app.get('/api/user-folders', async (req) => ({ items: db.userFolders(req.mailbox.account.id) }));
+
+  app.post('/api/user-folders', { schema: { body: { type: 'object', required: ['name'], properties: { name: folderName, parent: parentFolder, color: folderColor } } } },
+    async (req) => folderWork(req, (account) => db.createUserFolder(account, cleanFolderName(req.body.name), req.body.parent ?? null, req.body.color)));
+
+  app.put('/api/user-folders/order', { schema: { body: { type: 'object', required: ['parent', 'ids'], additionalProperties: false, properties: { parent: parentFolder, ids: { type: 'array', maxItems: 1000, items: { type: 'integer' } } } } } }, async (req) => {
+    db.setUserFolderOrder(req.mailbox.account.id, req.body.parent, req.body.ids);
+    req.mailbox.emit('change');
+    return { items: db.userFolders(req.mailbox.account.id) };
+  });
+
+  app.patch('/api/user-folders/:id', { schema: { params: idParams, body: { type: 'object', properties: { name: folderName, parent: parentFolder, color: folderColor } } } },
+    async (req) => folderWork(req, (account) => db.updateUserFolder(account, req.params.id, { name: req.body.name === undefined ? undefined : cleanFolderName(req.body.name), parent: req.body.parent, color: req.body.color })));
+
+  app.delete('/api/user-folders/:id', { schema: { params: idParams } },
+    async (req) => folderWork(req, (account) => db.deleteUserFolder(account, req.params.id) && { ok: true }));
+
+  app.put('/api/conversations/folder', {
+    schema: { body: { type: 'object', required: ['ids', 'folder'], properties: { ids: { type: 'array', maxItems: 5000, items: { type: 'integer' } }, folder: parentFolder } } },
+  }, async (req) => folderWork(req, (account) => {
+    const changed = db.fileConversations(account, req.body.ids, req.body.folder);
+    return changed === null ? null : { changed };
+  }));
 
   // ---- tags ----
 
@@ -339,7 +388,7 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   // filter: Waiting for Respond / Responded, shown by the group only (groupShows in src/mail/view.js); never the categories.
   const groupFilter = { type: 'object', additionalProperties: false, properties: { awaiting: { type: 'boolean' }, answered: { type: 'boolean' } } };
-  const groupBody = { type: 'object', properties: { name: tagName, members: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 320 } }, filter: groupFilter } };
+  const groupBody = { type: 'object', properties: { name: tagName, members: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 320 } }, filter: groupFilter, color: tagColor } };
   const cleanMembers = (members) => {
     const clean = [];
     for (const text of members) {
@@ -360,7 +409,7 @@ export async function createServer(config, { logger = true, remember = null, upd
   app.get('/api/groups', async (req) => ({ items: db.groups(req.mailbox.account.id) }));
 
   app.post('/api/groups', { schema: { body: { ...groupBody, required: ['name'] } } }, async (req) => {
-    const group = groupWork(() => db.createGroup(req.mailbox.account.id, cleanName(req.body.name, 'group'), cleanMembers(req.body.members ?? []), req.body.filter));
+    const group = groupWork(() => db.createGroup(req.mailbox.account.id, cleanName(req.body.name, 'group'), cleanMembers(req.body.members ?? []), req.body.filter, req.body.color));
     req.mailbox.emit('change');
     return group;
   });
@@ -371,9 +420,9 @@ export async function createServer(config, { logger = true, remember = null, upd
   });
 
   app.patch('/api/groups/:id', { schema: { params: idParams, body: groupBody } }, async (req) => {
-    const { name, members, filter } = req.body;
+    const { name, members, filter, color } = req.body;
     const group = groupWork(() => db.updateGroup(req.mailbox.account.id, req.params.id, {
-      name: name === undefined ? undefined : cleanName(name, 'group'), members: members === undefined ? undefined : cleanMembers(members), filter,
+      name: name === undefined ? undefined : cleanName(name, 'group'), members: members === undefined ? undefined : cleanMembers(members), filter, color,
     }));
     if (!group) throw new NotFound('This group no longer exists.');
     req.mailbox.emit('change');
@@ -547,11 +596,18 @@ export async function createServer(config, { logger = true, remember = null, upd
     const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
     const list = (value, max) => (Array.isArray(value) ? value.slice(0, max) : []);
     const STATES = ['waiting', 'responded', 'done', 'other', 'snoozed'];
+    // A folder path from the top; a name that is not usable drops the whole path.
+    const path = (value) => {
+      const names = list(value, FOLDER_DEPTH).map((n) => text(n, 200).replace(/\s+/g, ' ').trim().slice(0, 40));
+      return names.every(Boolean) ? names : [];
+    };
     const data = {
+      folders: list(body.folders, 2000).map((f) => ({ path: path(f?.path), color: TAG_COLORS.includes(f?.color) ? f.color : 'gray' })).filter((f) => f.path.length),
       tags: list(body.tags, 500).map((t) => ({ name: text(t?.name, 200).replace(/\s+/g, ' ').trim().slice(0, 40), color: TAG_COLORS.includes(t?.color) ? t.color : 'gray' })).filter((t) => t.name),
       groups: list(body.groups, 500).map((g) => ({
         name: text(g?.name, 200).replace(/\s+/g, ' ').trim().slice(0, 40),
         members: list(g?.members, 200).map(normalizeMember).filter((m) => m && !isTeamMember(m, config.teamDomains)),
+        color: TAG_COLORS.includes(g?.color) ? g.color : 'gray',
         filter: { awaiting: g?.filter?.awaiting === true, answered: g?.filter?.answered === true },
       })).filter((g) => g.name),
       replies: list(body.replies, 1000).map((r) => ({ name: text(r?.name, 200).replace(/\s+/g, ' ').trim().slice(0, 80), body: text(r?.body, 5000) })).filter((r) => r.name && r.body.trim()),
@@ -561,7 +617,7 @@ export async function createServer(config, { logger = true, remember = null, upd
         const m = c?.manual;
         const manual = m && STATES.includes(m.state) && Number.isFinite(m.at) && (m.state !== 'snoozed' || Number.isFinite(m.until))
           ? { state: m.state, at: m.at, until: m.state === 'snoozed' ? m.until : null, through: ids(m.through) } : null;
-        return { messages: ids(c?.messages), tags: list(c?.tags, 100).filter((n) => typeof n === 'string').map((n) => n.slice(0, 40)), manual };
+        return { messages: ids(c?.messages), tags: list(c?.tags, 100).filter((n) => typeof n === 'string').map((n) => n.slice(0, 40)), folder: path(c?.folder), manual };
       }).filter((c) => c.messages.length),
     };
     const signature = cleanSignature(text(body.signature, MAX_SIGNATURE_BYTES));

@@ -53,12 +53,25 @@ CREATE TABLE IF NOT EXISTS conversation_tags (
   PRIMARY KEY (conversation_id, tag_id)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS conversation_tags_tag ON conversation_tags (tag_id);
+-- Folders the agent made, a tree (parent_id NULL: directly under Inbox). Only in this app, never on the mail server.
+-- (The folders table above is the mail server's.) A conversation is in one folder at most: the key of conversation_folder.
+CREATE TABLE IF NOT EXISTS user_folders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id),
+  parent_id INTEGER REFERENCES user_folders(id) ON DELETE CASCADE, name TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, color TEXT NOT NULL DEFAULT 'gray'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS user_folders_name ON user_folders (account_id, ifnull(parent_id, 0), name COLLATE NOCASE);
+CREATE TABLE IF NOT EXISTS conversation_folder (
+  conversation_id INTEGER PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
+  account_id INTEGER NOT NULL,
+  folder_id INTEGER NOT NULL REFERENCES user_folders(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS conversation_folder_folder ON conversation_folder (folder_id);
 -- Groups the agent made: a name and its members, each a domain ('@abc.com') or one address. Matched on every read
 -- (src/mail/groups.js), never stored per conversation. awaiting/answered: the group's filter (Waiting for Respond,
 -- Responded; groupShows in src/mail/view.js); neither or both shows every conversation.
 CREATE TABLE IF NOT EXISTS groups (
   id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id), name TEXT NOT NULL,
-  awaiting INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0
+  awaiting INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0, color TEXT NOT NULL DEFAULT 'gray'
 );
 CREATE UNIQUE INDEX IF NOT EXISTS groups_name ON groups (account_id, name COLLATE NOCASE);
 -- The team's starting groups (DEFAULT_GROUPS) this account was given, by name: each once, so one the agent
@@ -91,6 +104,10 @@ export const TAG_COLORS = ['gray', 'red', 'orange', 'green', 'teal', 'blue', 'pu
 
 export class DuplicateTag extends Error {}
 export class DuplicateGroup extends Error {}
+/** A folder change that cannot be made; the message is for the agent. */
+export class FolderRefused extends Error {}
+export const FOLDER_DEPTH = 8;
+const duplicateFolder = (error) => (/UNIQUE constraint failed/.test(error.message) ? new FolderRefused('There is already a folder with this name here.') : error);
 const duplicateGroup = (error) => (/UNIQUE constraint failed: groups/.test(error.message) ? new DuplicateGroup('A group with this name already exists.') : error);
 const duplicate = (error) => (/UNIQUE constraint failed: tags/.test(error.message) ? new DuplicateTag('A tag with this name already exists.') : error);
 
@@ -121,8 +138,11 @@ function upgrade(db) {
   // groups_seeded: the team's default groups were given once; one the agent deleted does not come back.
   if (!has('accounts', 'groups_seeded')) db.exec('ALTER TABLE accounts ADD COLUMN groups_seeded INTEGER NOT NULL DEFAULT 0');
   if (!has('groups', 'awaiting')) db.exec('ALTER TABLE groups ADD COLUMN awaiting INTEGER NOT NULL DEFAULT 0; ALTER TABLE groups ADD COLUMN answered INTEGER NOT NULL DEFAULT 0');
+  if (!has('groups', 'color')) db.exec("ALTER TABLE groups ADD COLUMN color TEXT NOT NULL DEFAULT 'gray'"); // one of TAG_COLORS
   // position: the order the agent gave their groups and tags in the sidebar; 0 everywhere means by name.
   if (!has('groups', 'position')) db.exec('ALTER TABLE groups ADD COLUMN position INTEGER NOT NULL DEFAULT 0');
+  if (!has('user_folders', 'position')) db.exec('ALTER TABLE user_folders ADD COLUMN position INTEGER NOT NULL DEFAULT 0');
+  if (!has('user_folders', 'color')) db.exec("ALTER TABLE user_folders ADD COLUMN color TEXT NOT NULL DEFAULT 'gray'"); // one of TAG_COLORS
   if (!has('tags', 'position')) db.exec('ALTER TABLE tags ADD COLUMN position INTEGER NOT NULL DEFAULT 0');
   if (!has('messages', 'backfilled')) db.exec('ALTER TABLE messages ADD COLUMN backfilled INTEGER NOT NULL DEFAULT 0');
   if (!has('folders', 'older_than')) {
@@ -160,8 +180,8 @@ export function openDatabase(dataDir) {
 
   /** The account's groups by name, each with its members in alphabetical order (domains first). */
   function groupsOf(accountId) {
-    const groups = q('SELECT id, name, awaiting, answered FROM groups WHERE account_id = ? ORDER BY position, name COLLATE NOCASE, id').all(accountId)
-      .map((g) => ({ id: g.id, name: g.name, members: [], filter: { awaiting: !!g.awaiting, answered: !!g.answered } }));
+    const groups = q('SELECT id, name, color, awaiting, answered FROM groups WHERE account_id = ? ORDER BY position, name COLLATE NOCASE, id').all(accountId)
+      .map((g) => ({ id: g.id, name: g.name, color: g.color, members: [], filter: { awaiting: !!g.awaiting, answered: !!g.answered } }));
     const byId = new Map(groups.map((g) => [g.id, g]));
     for (const r of q('SELECT group_id, member FROM group_members WHERE account_id = ? ORDER BY member').all(accountId)) byId.get(r.group_id)?.members.push(r.member);
     return groups;
@@ -184,6 +204,25 @@ export function openDatabase(dataDir) {
     q('DELETE FROM group_members WHERE group_id = ? AND account_id = ?').run(groupId, accountId);
     for (const m of new Set(members)) q('INSERT INTO group_members (account_id, group_id, member) VALUES (?, ?, ?)').run(accountId, groupId, m);
   };
+
+  const userFoldersOf = (accountId) => q('SELECT id, parent_id AS parent, name, color FROM user_folders WHERE account_id = ? ORDER BY position, name COLLATE NOCASE, id').all(accountId).map((r) => ({ ...r }));
+  const folderOf = (accountId, conversationId) => q('SELECT folder_id AS id FROM conversation_folder WHERE account_id = ? AND conversation_id = ?').get(accountId, conversationId)?.id ?? null;
+  /** The folder itself and everything inside it. */
+  const subtree = (all, id) => [id, ...all.filter((f) => f.parent === id).flatMap((f) => subtree(all, f.id))];
+  const levelOf = (all, id) => (id === null ? 0 : 1 + levelOf(all, all.find((f) => f.id === id).parent));
+  const heightOf = (all, id) => 1 + Math.max(0, ...all.filter((f) => f.parent === id).map((f) => heightOf(all, f.id)));
+  const fileIn = (accountId, conversationId, folderId) => {
+    touch(accountId, conversationId);
+    if (folderId === null) q('DELETE FROM conversation_folder WHERE conversation_id = ? AND account_id = ?').run(conversationId, accountId);
+    else q('INSERT INTO conversation_folder (conversation_id, account_id, folder_id) VALUES (?, ?, ?) ON CONFLICT (conversation_id) DO UPDATE SET folder_id = excluded.folder_id').run(conversationId, accountId, folderId);
+  };
+  /** As nextPosition, among the folders of one level: last once they have an order, else by name (0). */
+  const nextInLevel = (accountId, parent) => {
+    const top = q('SELECT max(position) AS top FROM user_folders WHERE account_id = ? AND ifnull(parent_id, 0) = ?').get(accountId, parent ?? 0).top ?? 0;
+    return top > 0 ? top + 1 : 0;
+  };
+  const insertFolder = (accountId, name, parent, position = nextInLevel(accountId, parent), color = 'gray') =>
+    Number(q('INSERT INTO user_folders (account_id, parent_id, name, position, color) VALUES (?, ?, ?, ?, ?)').run(accountId, parent, name, position, color).lastInsertRowid);
 
   function transaction(work) {
     db.exec('BEGIN IMMEDIATE');
@@ -222,6 +261,8 @@ export function openDatabase(dataDir) {
       // Tags add up: the merged conversation keeps every tag either part had.
       q(`INSERT OR IGNORE INTO conversation_tags (account_id, conversation_id, tag_id)
          SELECT account_id, ?, tag_id FROM conversation_tags WHERE conversation_id = ? AND account_id = ?`).run(keep, id, accountId);
+      // One folder only: the one kept stays where it is, else it goes where the other was.
+      q('UPDATE OR IGNORE conversation_folder SET conversation_id = ? WHERE conversation_id = ? AND account_id = ?').run(keep, id, accountId);
       q('DELETE FROM conversations WHERE id = ? AND account_id = ?').run(id, accountId);
     }
     return keep;
@@ -310,7 +351,11 @@ export function openDatabase(dataDir) {
     /** @returns {Array<{id:number, manual:object|null, tags:number[], messages:object[]}>} */
     conversations(accountId) {
       const byId = new Map(q('SELECT * FROM conversations WHERE account_id = ?').all(accountId)
-        .map((c) => [c.id, { id: c.id, manual: toManual(c), tags: [], messages: [] }]));
+        .map((c) => [c.id, { id: c.id, manual: toManual(c), tags: [], userFolder: null, messages: [] }]));
+      for (const row of q('SELECT conversation_id, folder_id FROM conversation_folder WHERE account_id = ?').all(accountId)) {
+        const found = byId.get(row.conversation_id);
+        if (found) found.userFolder = row.folder_id;
+      }
       for (const row of q('SELECT * FROM messages WHERE account_id = ? ORDER BY received_at, id').all(accountId)) {
         byId.get(row.conversation_id)?.messages.push(toMessage(row));
       }
@@ -325,7 +370,7 @@ export function openDatabase(dataDir) {
       if (!row) return null;
       const messages = q('SELECT * FROM messages WHERE account_id = ? AND conversation_id = ? ORDER BY received_at, id').all(accountId, id).map(toMessage);
       const tags = q('SELECT tag_id FROM conversation_tags WHERE account_id = ? AND conversation_id = ? ORDER BY tag_id').all(accountId, id).map((r) => r.tag_id);
-      return { id, manual: toManual(row), tags, messages };
+      return { id, manual: toManual(row), tags, userFolder: folderOf(accountId, id), messages };
     },
 
     /** Which conversations changed since the last call: a Set of ids, or 'all'. The first call is always 'all'. */
@@ -346,21 +391,27 @@ export function openDatabase(dataDir) {
     backup(accountId) {
       const tagNames = new Map(q('SELECT id, name FROM tags WHERE account_id = ?').all(accountId).map((t) => [t.id, t.name]));
       const conversations = [];
+      // Folders travel as their names from the top, since ids differ on another PC.
+      const allFolders = userFoldersOf(accountId);
+      const pathOf = (id) => { const found = allFolders.find((x) => x.id === id); return found ? [...pathOf(found.parent), found.name] : []; };
       for (const c of q(`SELECT * FROM conversations WHERE account_id = ? AND (manual_state IS NOT NULL
-        OR EXISTS (SELECT 1 FROM conversation_tags t WHERE t.conversation_id = conversations.id AND t.account_id = conversations.account_id))`).all(accountId)) {
+        OR EXISTS (SELECT 1 FROM conversation_tags t WHERE t.conversation_id = conversations.id AND t.account_id = conversations.account_id)
+        OR EXISTS (SELECT 1 FROM conversation_folder f WHERE f.conversation_id = conversations.id AND f.account_id = conversations.account_id))`).all(accountId)) {
         const messages = q('SELECT id, message_id FROM messages WHERE account_id = ? AND conversation_id = ? ORDER BY id').all(accountId, c.id);
         if (!messages.length) continue;
         const manual = toManual(c);
         conversations.push({
           messages: [...new Set(messages.map((m) => m.message_id))],
           tags: q('SELECT tag_id FROM conversation_tags WHERE account_id = ? AND conversation_id = ?').all(accountId, c.id).map((r) => tagNames.get(r.tag_id)).filter(Boolean),
+          folder: pathOf(folderOf(accountId, c.id)),
           // `through` as the mails that existed at the click, since row ids differ on another PC.
           manual: manual && { state: manual.state, at: manual.at, until: manual.until ?? null, through: [...new Set(messages.filter((m) => m.id <= manual.through).map((m) => m.message_id))] },
         });
       }
       return {
         tags: q('SELECT name, color FROM tags WHERE account_id = ? ORDER BY position, name').all(accountId).map((r) => ({ ...r })),
-        groups: groupsOf(accountId).map(({ name, members, filter }) => ({ name, members, filter })),
+        folders: (function inOrder(parent) { return allFolders.filter((x) => x.parent === parent).flatMap((x) => [{ path: pathOf(x.id), color: x.color }, ...inOrder(x.id)]); })(null),
+        groups: groupsOf(accountId).map(({ name, color, members, filter }) => ({ name, color, members, filter })),
         replies: q('SELECT name, body FROM replies WHERE account_id = ? ORDER BY name').all(accountId).map((r) => ({ ...r })),
         signature: q('SELECT html FROM signatures WHERE account_id = ?').get(accountId)?.html ?? '',
         conversations,
@@ -373,19 +424,31 @@ export function openDatabase(dataDir) {
      */
     restore(accountId, data) {
       return transaction(() => {
-        const result = { tags: 0, groups: 0, replies: 0, signature: false, conversations: 0, unmatched: 0 };
+        const result = { tags: 0, folders: 0, groups: 0, replies: 0, signature: false, conversations: 0, unmatched: 0 };
         const tagIds = new Map(q('SELECT id, name FROM tags WHERE account_id = ?').all(accountId).map((t) => [t.name.toLowerCase(), t.id]));
         for (const t of data.tags) {
           if (tagIds.has(t.name.toLowerCase())) continue;
           tagIds.set(t.name.toLowerCase(), Number(q('INSERT INTO tags (account_id, name, color, position) VALUES (?, ?, ?, ?)').run(accountId, t.name, t.color, nextPosition('tags', accountId)).lastInsertRowid));
           result.tags += 1;
         }
+        // Folders by path: the missing ones are added.
+        const folderAt = (names, color) => { // the colour is for the last one, if it is new
+          let parent = null;
+          for (const [i, name] of names.entries()) {
+            const found = q('SELECT id FROM user_folders WHERE account_id = ? AND ifnull(parent_id, 0) = ? AND name = ? COLLATE NOCASE').get(accountId, parent ?? 0, name);
+            if (!found) result.folders += 1;
+            // A new one goes after those of its level, so the backup's order is kept.
+            parent = found?.id ?? insertFolder(accountId, name, parent, q('SELECT coalesce(max(position), 0) + 1 AS n FROM user_folders WHERE account_id = ? AND ifnull(parent_id, 0) = ?').get(accountId, parent ?? 0).n, i === names.length - 1 ? color : undefined);
+          }
+          return parent;
+        };
+        for (const folder of data.folders ?? []) folderAt(folder.path, folder.color); // one already here keeps its own
         // Groups by name: a missing one is added, one that is here gets the members it lacks.
         const groupIds = new Map(q('SELECT id, name FROM groups WHERE account_id = ?').all(accountId).map((g) => [g.name.toLowerCase(), g.id]));
         for (const g of data.groups ?? []) {
           let id = groupIds.get(g.name.toLowerCase());
           if (!id) {
-            id = Number(q('INSERT INTO groups (account_id, name, position) VALUES (?, ?, ?)').run(accountId, g.name, nextPosition('groups', accountId)).lastInsertRowid);
+            id = Number(q('INSERT INTO groups (account_id, name, color, position) VALUES (?, ?, ?, ?)').run(accountId, g.name, g.color ?? 'gray', nextPosition('groups', accountId)).lastInsertRowid);
             setFilter(accountId, id, g.filter); // a group already here keeps its own filter
             groupIds.set(g.name.toLowerCase(), id);
             result.groups += 1;
@@ -414,6 +477,7 @@ export function openDatabase(dataDir) {
               const tagId = tagIds.get(name.toLowerCase());
               if (tagId) q('INSERT OR IGNORE INTO conversation_tags (account_id, conversation_id, tag_id) VALUES (?, ?, ?)').run(accountId, id, tagId);
             }
+            if (c.folder?.length && folderOf(accountId, id) === null) fileIn(accountId, id, folderAt(c.folder)); // one already filed stays
             if (!c.manual || !through) continue;
             const mine = q('SELECT manual_at FROM conversations WHERE id = ? AND account_id = ?').get(id, accountId);
             if (mine?.manual_at && mine.manual_at >= c.manual.at) continue;
@@ -480,6 +544,68 @@ export function openDatabase(dataDir) {
       return q('UPDATE messages SET seen = ? WHERE account_id = ? AND folder = ? AND uid = ?').run(+seen, accountId, folder, uid).changes > 0;
     },
 
+    // ---- the agent's folders ----
+
+    userFolders: (accountId) => userFoldersOf(accountId),
+
+    /** @returns the new folder, or null when this account has no such parent. @throws FolderRefused */
+    createUserFolder(accountId, name, parent = null, color = 'gray') {
+      return transaction(() => {
+        const all = userFoldersOf(accountId);
+        if (parent !== null && !all.some((f) => f.id === parent)) return null;
+        if (levelOf(all, parent) >= FOLDER_DEPTH) throw new FolderRefused('Folders can be nested up to 8 levels.');
+        try { return { id: insertFolder(accountId, name, parent, undefined, color), parent, name, color }; } catch (error) { throw duplicateFolder(error); }
+      });
+    },
+
+    /** Renames, recolours, moves (parent null: directly under Inbox), or several of these. @returns the folder, or null when gone. @throws FolderRefused */
+    updateUserFolder(accountId, id, { name, parent, color }) {
+      return transaction(() => {
+        const all = userFoldersOf(accountId);
+        const folder = all.find((f) => f.id === id);
+        if (!folder || (parent != null && !all.some((f) => f.id === parent))) return null;
+        const next = { id, parent: parent === undefined ? folder.parent : parent, name: name ?? folder.name, color: color ?? folder.color };
+        if (next.parent !== folder.parent) {
+          if (subtree(all, id).includes(next.parent)) throw new FolderRefused('A folder cannot be moved into itself.');
+          if (levelOf(all, next.parent) + heightOf(all, id) > FOLDER_DEPTH) throw new FolderRefused('Folders can be nested up to 8 levels.');
+        }
+        const position = next.parent === folder.parent ? null : nextInLevel(accountId, next.parent); // moved: last in its new level
+        try { q('UPDATE user_folders SET parent_id = ?, name = ?, color = ?, position = coalesce(?, position) WHERE id = ? AND account_id = ?').run(next.parent, next.name, next.color, position, id, accountId); } catch (error) { throw duplicateFolder(error); }
+        return next;
+      });
+    },
+
+    /** Saves the order of the folders in one level. Ids of another level (or account) are ignored; those not named follow. */
+    setUserFolderOrder(accountId, parent, ids) {
+      const level = userFoldersOf(accountId).filter((f) => f.parent === parent).map((f) => f.id);
+      const first = [...new Set(ids)].filter((id) => level.includes(id));
+      transaction(() => [...first, ...level.filter((id) => !first.includes(id))].forEach((id, i) => q('UPDATE user_folders SET position = ? WHERE id = ? AND account_id = ?').run(i + 1, id, accountId)));
+    },
+
+    /** Deletes a folder and those inside it. Their conversations go to the folder above; no mail is deleted. */
+    deleteUserFolder(accountId, id) {
+      return transaction(() => {
+        const all = userFoldersOf(accountId);
+        const folder = all.find((f) => f.id === id);
+        if (!folder) return false;
+        for (const inside of subtree(all, id)) {
+          for (const row of q('SELECT conversation_id AS id FROM conversation_folder WHERE folder_id = ? AND account_id = ?').all(inside, accountId)) fileIn(accountId, row.id, folder.parent);
+        }
+        q('DELETE FROM user_folders WHERE id = ? AND account_id = ?').run(id, accountId);
+        return true;
+      });
+    },
+
+    /** Puts conversations in a folder (null: back under Inbox). @returns how many, or null when there is no such folder. */
+    fileConversations(accountId, ids, folderId) {
+      return transaction(() => {
+        if (folderId !== null && !q('SELECT 1 FROM user_folders WHERE id = ? AND account_id = ?').get(folderId, accountId)) return null;
+        const here = [...new Set(ids)].filter((id) => q('SELECT 1 FROM conversations WHERE id = ? AND account_id = ?').get(id, accountId));
+        for (const id of here) fileIn(accountId, id, folderId);
+        return here.length;
+      });
+    },
+
     // ---- groups: no touch(), since which conversations are in a group is worked out on every read ----
 
     groups: (accountId) => groupsOf(accountId),
@@ -487,10 +613,10 @@ export function openDatabase(dataDir) {
     setTagOrder: (accountId, ids) => saveOrder('tags', accountId, ids),
 
     /** @throws DuplicateGroup */
-    createGroup(accountId, name, members, filter) {
+    createGroup(accountId, name, members, filter, color = 'gray') {
       return transaction(() => {
         let id;
-        try { id = Number(q('INSERT INTO groups (account_id, name, position) VALUES (?, ?, ?)').run(accountId, name, nextPosition('groups', accountId)).lastInsertRowid); } catch (error) { throw duplicateGroup(error); }
+        try { id = Number(q('INSERT INTO groups (account_id, name, color, position) VALUES (?, ?, ?, ?)').run(accountId, name, color, nextPosition('groups', accountId)).lastInsertRowid); } catch (error) { throw duplicateGroup(error); }
         setMembers(accountId, id, members);
         setFilter(accountId, id, filter);
         return groupsOf(accountId).find((g) => g.id === id);
@@ -498,10 +624,11 @@ export function openDatabase(dataDir) {
     },
 
     /** @returns the changed group, or null when this account has no such group. @throws DuplicateGroup */
-    updateGroup(accountId, id, { name, members, filter }) {
+    updateGroup(accountId, id, { name, members, filter, color }) {
       return transaction(() => {
         if (!q('SELECT 1 FROM groups WHERE id = ? AND account_id = ?').get(id, accountId)) return null;
         try { if (name !== undefined) q('UPDATE groups SET name = ? WHERE id = ? AND account_id = ?').run(name, id, accountId); } catch (error) { throw duplicateGroup(error); }
+        if (color !== undefined) q('UPDATE groups SET color = ? WHERE id = ? AND account_id = ?').run(color, id, accountId);
         if (members !== undefined) setMembers(accountId, id, members);
         if (filter !== undefined) setFilter(accountId, id, filter);
         return groupsOf(accountId).find((g) => g.id === id);

@@ -17,6 +17,9 @@ const write = (key, value) => { try { localStorage.setItem(key, value); } catch 
 const APPEARANCE = { theme: [THEME, ['light', 'dark', 'system'], 'light'], density: ['eunite-inbox-density', ['comfortable', 'compact'], 'compact'], text: ['eunite-inbox-text', ['xsmall', 'small', 'normal', 'large', 'larger'], 'small'],
   layout: ['eunite-inbox-layout', ['two', 'one'], 'two'],
   sidebar: ['eunite-inbox-sidebar', ['compact', 'tightest'], 'tightest'],
+  showGroups: ['eunite-inbox-show-groups', ['on', 'off'], 'on'], // the sidebar sections
+  showFolders: ['eunite-inbox-show-folders', ['on', 'off'], 'on'],
+  showTags: ['eunite-inbox-show-tags', ['on', 'off'], 'on'],
   groupCount: ['eunite-inbox-group-count', ['all', 'waiting'], 'all'] }; // the number next to each group: all conversations, or New + Waiting
 export const appearance = (name) => { const [key, values, fallback] = APPEARANCE[name]; const v = read(key); return values.includes(v) ? v : fallback; };
 export function setAppearance(name, value) {
@@ -57,6 +60,9 @@ const choice = (value, label, hint) => h('label', { class: `theme-choice theme-$
 const select = (id, name, options) => h('select', { id, onchange: (e) => setAppearance(name, e.target.value) },
   options.map(([value, label]) => h('option', { value, selected: appearance(name) === value }, label)));
 
+const sectionBox = (name, label) => h('label', { class: 'check-line', for: name },
+  h('input', { type: 'checkbox', id: name, checked: appearance(name) === 'on', onchange: (e) => setAppearance(name, e.target.checked ? 'on' : 'off') }), label);
+
 const restorePicker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: restore });
 const restoreButton = () => h('button', { type: 'button', onclick: () => restorePicker.click() }, t('Restore from a file…'));
 
@@ -71,7 +77,7 @@ async function restore() {
   try {
     const r = await api('POST', 'backup', data);
     forgetSignature();
-    const parts = [t('{n} conversations', { n: r.conversations }), t('{n} new tags', { n: r.tags }), t('{n} saved replies', { n: r.replies })];
+    const parts = [t('{n} conversations', { n: r.conversations }), t('{n} new tags', { n: r.tags }), t('{n} new folders', { n: r.folders ?? 0 }), t('{n} saved replies', { n: r.replies })];
     if (r.signature) parts.push(t('your signature'));
     toast(`${t('Restored {parts}.', { parts: parts.join(', ') })}${r.unmatched ? ` ${t('{n} conversations are not in this mailbox.', { n: r.unmatched })}` : ''}`, undefined, 10000);
   } catch (error) { toast(error.message); }
@@ -212,6 +218,9 @@ export async function openSettings(session = {}) {
             h('div', {}, h('label', { for: 'sidebar-spacing' }, t('Sidebar spacing')), select('sidebar-spacing', 'sidebar', [['compact', t('Compact')], ['tightest', t('Tightest')]])),
             h('div', {}, h('label', { for: 'list-layout' }, t('List layout')), select('list-layout', 'layout', [['two', t('Two lines')], ['one', t('One line')]]))),
           h('p', { class: 'hint' }, t('Saved on this computer only.'))),
+        h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Sidebar sections')),
+          sectionBox('showGroups', t('Groups')), sectionBox('showFolders', t('Folders')), sectionBox('showTags', t('Tags')),
+          h('p', { class: 'hint' }, t('A section you hide keeps everything in it. Saved on this computer only.'))),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Groups')),
           !plain && h('label', { for: 'group-count' }, t('Number next to each group')),
           !plain && select('group-count', 'groupCount', [['all', t('All conversations')], ['waiting', t('Waiting for a reply (New and Waiting for Respond)')]]),

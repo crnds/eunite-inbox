@@ -135,7 +135,7 @@ test('make a tag, put it on a conversation, find it in the sidebar, take it off'
 });
 
 test('groups: the team defaults above Tags; a new group finds the client by domain; its number follows Settings', async () => {
-  assert.deepEqual(await page.locator('nav h2').allTextContents(), ['Groups', 'Tags']);
+  assert.deepEqual(await page.locator('nav h2').allTextContents(), ['Groups', 'Folders', 'Tags']);
   assert.deepEqual(await page.locator('nav .group-list .nav-label').allTextContents(), ['@crg.co.th', '@greenfoodfactory.com', '@somtamnua.com',
     'Area Responded', 'Area Waiting...', 'HRBP Responded', 'HRBP Waiting...', 'Payroll Responded', 'Payroll Waiting...'], 'from desktop/settings.json');
   // A built-in group opens like the agent's own, with its filter ticked, and can be changed.
@@ -229,19 +229,19 @@ test('Fetch reads the mail server now and shows when it last did', async () => {
   await page.getByText('Last fetch: just now').waitFor();
 });
 
-test('keyboard: ? shows the shortcuts, j opens the next conversation, u marks it unread', async () => {
+test('keyboard: q shows the shortcuts, d opens the next conversation, w marks it unread', async () => {
   await page.locator('body').click({ position: { x: 5, y: 300 } });
-  await page.keyboard.press('?');
+  await page.keyboard.press('q');
   await page.getByRole('heading', { name: 'Keyboard shortcuts' }).waitFor();
   await page.keyboard.press('Escape');
   await page.evaluate(() => { location.hash = '#/all'; });
   await page.getByRole('heading', { name: 'All mail' }).waitFor();
   await page.locator('.row').first().waitFor();
   await page.locator('body').click({ position: { x: 5, y: 300 } });
-  await page.keyboard.press('j');
+  await page.keyboard.press('d');
   await page.locator('.thread h1').waitFor();
   const first = await page.locator('.thread h1').textContent();
-  await page.keyboard.press('u');
+  await page.keyboard.press('w');
   await page.getByText('Marked unread').waitFor();
   await page.locator('.row.unread', { hasText: first }).waitFor();
 });
@@ -365,7 +365,7 @@ test('filters and sorting above the list; search marks what it found', async () 
 test('the mail server\'s folders are listed small under the categories; delete goes to Trash', async () => {
   await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Throw away', text: 'x', attachments: [{ filename: 'a.txt', content: 'first file' }, { filename: 'b.txt', content: 'second' }] });
   await page.getByRole('button', { name: 'Fetch new mail' }).click();
-  await page.locator('nav').getByRole('link', { name: /^Inbox( \d|$)/ }).waitFor();
+  await page.locator('nav .folder-list').getByRole('link', { name: /^Inbox( \d|$)/ }).waitFor();
   await page.getByRole('link', { name: /Throw away/ }).click();
 
   await page.getByRole('button', { name: 'Preview a.txt' }).click();
@@ -378,7 +378,7 @@ test('the mail server\'s folders are listed small under the categories; delete g
   await page.getByText('Moved to Trash').waitFor();
   await page.locator('nav').getByRole('link', { name: 'Trash' }).click();
   await page.getByRole('link', { name: /Throw away/ }).waitFor();
-  await page.locator('nav').getByRole('link', { name: /^Inbox( \d|$)/ }).click();
+  await page.locator('nav .folder-list').getByRole('link', { name: /^Inbox( \d|$)/ }).click();
   await page.getByRole('heading', { name: 'Inbox' }).waitFor();
   assert.equal(await page.getByRole('link', { name: /Throw away/ }).count(), 0);
   await page.evaluate(() => { location.hash = '#/all'; });

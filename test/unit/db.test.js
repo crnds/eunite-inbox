@@ -188,10 +188,13 @@ test('groups: made, renamed, given members, deleted; per account; a name only on
   const { db, id } = setup();
   const other = db.account('bob@team.com', 0).id;
   const g = db.createGroup(id, 'CRG', ['@crg.co.th', 'john@smith.com', '@crg.co.th']);
-  assert.deepEqual(g, { id: g.id, name: 'CRG', members: ['@crg.co.th', 'john@smith.com'], filter: { awaiting: false, answered: false } });
+  assert.deepEqual(g, { id: g.id, name: 'CRG', color: 'gray', members: ['@crg.co.th', 'john@smith.com'], filter: { awaiting: false, answered: false } });
   assert.throws(() => db.createGroup(id, 'crg', []), /already exists/);
+  assert.equal(g.color, 'gray');
+  assert.equal(db.updateGroup(id, g.id, { color: 'red' }).color, 'red');
+  assert.equal(db.updateGroup(id, g.id, {}).color, 'red', 'kept when not named');
   assert.deepEqual(db.updateGroup(id, g.id, { name: 'CRG Thailand' }).members, ['@crg.co.th', 'john@smith.com'], 'a rename keeps the members');
-  assert.deepEqual(db.updateGroup(id, g.id, { members: ['@crg.com'] }), { id: g.id, name: 'CRG Thailand', members: ['@crg.com'], filter: { awaiting: false, answered: false } });
+  assert.deepEqual(db.updateGroup(id, g.id, { members: ['@crg.com'] }), { id: g.id, name: 'CRG Thailand', color: 'red', members: ['@crg.com'], filter: { awaiting: false, answered: false } });
   assert.deepEqual(db.updateGroup(id, g.id, { filter: { awaiting: true } }).filter, { awaiting: true, answered: false }, 'the filter is kept with the group');
   assert.deepEqual(db.updateGroup(id, g.id, { name: 'CRG' }).filter, { awaiting: true, answered: false }, 'a rename keeps the filter');
   assert.equal(db.updateGroup(other, g.id, { filter: { answered: true } }), null, "not Bob's group");
@@ -240,7 +243,7 @@ test('groups go into the backup and come back by name, members added up', () => 
   const { db, id } = setup();
   db.createGroup(id, 'CRG', ['@crg.co.th'], { answered: true });
   const { groups } = db.backup(id);
-  assert.deepEqual(groups, [{ name: 'CRG', members: ['@crg.co.th'], filter: { awaiting: false, answered: true } }]);
+  assert.deepEqual(groups, [{ name: 'CRG', color: 'gray', members: ['@crg.co.th'], filter: { awaiting: false, answered: true } }]);
   const second = setup();
   second.db.createGroup(second.id, 'crg', ['john@smith.com']);
   const result = second.db.restore(second.id, { tags: [], replies: [], signature: '', conversations: [], groups: [...groups, { name: 'Green', members: ['@green.com'], filter: { awaiting: true, answered: false } }] });
@@ -248,4 +251,32 @@ test('groups go into the backup and come back by name, members added up', () => 
   assert.deepEqual(second.db.groups(second.id).map((g) => [g.name, g.members, g.filter]), [
     ['crg', ['@crg.co.th', 'john@smith.com'], { awaiting: false, answered: false }], // the group here keeps its own filter
     ['Green', ['@green.com'], { awaiting: true, answered: false }]]);
+});
+
+test('folders: a tree the agent manages; one folder per conversation; per account', () => {
+  const { db, id } = setup();
+  const other = db.account('bob@team.com', 0).id;
+  const clients = db.createUserFolder(id, 'Clients');
+  const abc = db.createUserFolder(id, 'ABC', clients.id);
+  assert.throws(() => db.createUserFolder(id, 'abc', clients.id), /already a folder/);
+  assert.ok(db.createUserFolder(id, 'ABC'), 'the same name elsewhere is fine');
+  assert.equal(db.createUserFolder(other, 'x', clients.id), null, "not Bob's folder");
+  assert.throws(() => db.updateUserFolder(id, clients.id, { parent: abc.id }), /into itself/);
+  let deep = abc.id;
+  for (let level = 3; level <= 8; level += 1) deep = db.createUserFolder(id, `level ${level}`, deep).id;
+  assert.throws(() => db.createUserFolder(id, 'level 9', deep), /8 levels/);
+  assert.equal(db.updateUserFolder(id, abc.id, { name: 'ABC Co', parent: null }).parent, null);
+  assert.equal(db.updateUserFolder(other, abc.id, { name: 'taken' }), null);
+  assert.equal(db.fileConversations(other, [], abc.id), null);
+  assert.equal(db.deleteUserFolder(other, abc.id), false);
+  const top = () => db.userFolders(id).filter((f) => f.parent === null).map((f) => f.name);
+  assert.deepEqual(top(), ['ABC', 'ABC Co', 'Clients'], 'by name until ordered');
+  const ids = Object.fromEntries(db.userFolders(id).filter((f) => f.parent === null).map((f) => [f.name, f.id]));
+  db.setUserFolderOrder(id, null, [ids.Clients, deep, ids['ABC Co']]); // one of another level is ignored
+  assert.deepEqual(top(), ['Clients', 'ABC Co', 'ABC']);
+  db.setUserFolderOrder(other, null, [ids.ABC]);
+  db.createUserFolder(id, 'Aaa');
+  assert.deepEqual(top(), ['Clients', 'ABC Co', 'ABC', 'Aaa'], 'a new one goes last once ordered');
+  assert.deepEqual(db.backup(id).folders.filter((f) => f.path.length === 1).map((f) => f.path[0]), top());
+  assert.deepEqual(db.userFolders(other), []);
 });

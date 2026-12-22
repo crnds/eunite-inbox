@@ -19,23 +19,24 @@ export async function flushDrafts() {
 
 /**
  * The writing form. The message is rich text; drafts are kept by the app, so they survive a restart.
- * @param {object} o {mode:'new'|'reply'|'forward', source, to, cc, subject, draft, lastId, maxBytes, canFinish, onSent, onCancel}
+ * @param {object} o {mode:'new'|'reply'|'forward', source, to, cc, bcc, subject, body, draft, lastId, maxBytes, canFinish, onSent, onCancel}
  */
 export function composer(o) {
   let files = [];
-  const initial = { to: (o.to ?? []).join(', '), cc: (o.cc ?? []).join(', '), subject: o.subject ?? '' };
+  const initial = { to: (o.to ?? []).join(', '), cc: (o.cc ?? []).join(', '), bcc: (o.bcc ?? []).join(', '), subject: o.subject ?? '' };
   const withSuggestions = (label, name, value) => {
     const input = h('input', { name, type: 'text', value, autocomplete: 'off', spellcheck: 'false', id: `field-${name}-${o.draft.replace(/\W/g, '')}` });
     const wrap = h('div', { class: `field${name === 'subject' ? '' : ' has-suggest'}` }, h('label', { for: input.id }, label), input);
     if (name !== 'subject') suggestRecipients(input);
     return wrap;
   };
-  const copies = h('div', { class: 'copies' }, withSuggestions(t('Cc'), 'cc', initial.cc), withSuggestions(t('Bcc'), 'bcc', ''));
-  copies.hidden = !o.cc?.length;
+  const copies = h('div', { class: 'copies' }, withSuggestions(t('Cc'), 'cc', initial.cc), withSuggestions(t('Bcc'), 'bcc', initial.bcc));
+  copies.hidden = !o.cc?.length && !o.bcc?.length;
   const showCopies = h('button', { type: 'button', class: 'link', onclick: () => { copies.hidden = false; showCopies.hidden = true; copies.querySelector('input').focus(); } }, t('Add Cc or Bcc'));
   showCopies.hidden = !copies.hidden;
 
   const editor = signatureEditor('', { label: t('Message'), compose: true, onFiles: (dropped) => { files.push(...dropped); drawFiles(); } });
+  if (o.body) editor.area.append(...o.body.split('\n').flatMap((line, i) => (i ? [h('br'), line] : [line]))); // not insertText: the box is not on screen yet
   const signature = signaturePreview();
   const fileList = h('ul', { class: 'files' });
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { files.push(...picker.files); picker.value = ''; drawFiles(); } });
@@ -83,7 +84,7 @@ export function composer(o) {
   const repliesButton = h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.text }) }, t('Saved replies'));
   const undoButton = h('button', { type: 'button', class: 'undo-send', hidden: true }, t('Undo'));
   const buttons = h('div', { class: 'send-row' },
-    h('button', { type: 'submit', class: 'primary', title: `${MOD}+Enter` }, t('Send')), undoButton,
+    h('button', { type: 'submit', class: 'primary', title: `${MOD}+S` }, t('Send')), undoButton,
     o.canFinish && h('button', { type: 'submit', value: 'done' }, t('Send and mark done')),
     h('button', { type: 'button', onclick: () => picker.click() }, t('Attach files')),
     repliesButton,
@@ -109,7 +110,7 @@ export function composer(o) {
     drawFiles();
   });
   form.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); form.requestSubmit(form.querySelector('button[type="submit"].primary')); }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') /* the key itself, so a Thai layout sends too */ { e.preventDefault(); form.requestSubmit(form.querySelector('button[type="submit"].primary')); }
   });
 
   // ---- the draft: kept by the app after a short pause in typing ----
@@ -125,7 +126,7 @@ export function composer(o) {
     if (closed || !ready) return Promise.resolve();
     const html = editor.html();
     const now = values();
-    const keep = html || quote !== (o.mode === 'new' ? 'none' : 'kept') || now.to !== initial.to || now.cc !== initial.cc || now.bcc || (o.mode !== 'reply' && now.subject !== initial.subject);
+    const keep = html || quote !== (o.mode === 'new' ? 'none' : 'kept') || now.to !== initial.to || now.cc !== initial.cc || now.bcc !== initial.bcc || (o.mode !== 'reply' && now.subject !== initial.subject);
     return (keep ? api('PUT', 'draft', { key: o.draft, data: { ...now, html, quote } }) : api('DELETE', draftPath)).catch(() => {});
   }
   function stopSaving() { closed = true; clearTimeout(timer); unsaved.delete(saveDraft); }

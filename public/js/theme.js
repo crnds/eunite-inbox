@@ -12,6 +12,7 @@
     root.dataset.layout = read('eunite-inbox-layout') === 'one' ? 'one' : 'two';
     root.dataset.sidebar = read('eunite-inbox-sidebar') === 'compact' ? 'compact' : 'tightest';
     root.dataset.text = ['xsmall', 'normal', 'large', 'larger'].includes(text) ? text : 'small';
+    for (const [name, section] of [['groups', 'showGroups'], ['folders', 'showFolders'], ['tags', 'showTags']]) root.dataset[section] = read(`eunite-inbox-show-${name}`) === 'off' ? 'off' : 'on';
     root.dataset.support = read('eunite-inbox-support') === 'off' ? 'off' : 'on';
     root.lang = read('eunite-inbox-lang') === 'th' ? 'th' : 'en'; // Thai fonts and line breaking from the first frame
   };

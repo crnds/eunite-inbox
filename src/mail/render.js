@@ -7,8 +7,22 @@ const MAX_INLINE_IMAGE = 5 * 1024 * 1024;
 
 export const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const textToHtml = (text) => escapeHtml(text)
-  .replace(/\bhttps?:\/\/[^\s<>]+[^\s<>.,;:!?)\]}'"]/g, (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+// Web addresses first, so an email address inside one is not linked again.
+const LINKS = /(\bhttps?:\/\/[^\s<>]+[^\s<>.,;:!?)\]}'"])|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+
+/** Linked before escaping, so the `&lt;` around an address does not become part of it. */
+function textToHtml(text) {
+  let html = '';
+  let end = 0;
+  for (const match of text.matchAll(LINKS)) {
+    const [found, url] = match;
+    const shown = escapeHtml(found);
+    const href = url ? shown : `mailto:${shown}`;
+    html += `${escapeHtml(text.slice(end, match.index))}<a href="${href}" target="_blank" rel="noopener noreferrer">${shown}</a>`;
+    end = match.index + found.length;
+  }
+  return html + escapeHtml(text.slice(end));
+}
 
 /**
  * @param {'block'|'allow'|'quote'} images block: hide remote images. allow: load them.

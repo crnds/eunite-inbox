@@ -15,6 +15,8 @@
     "{n} conversations marked unread": { one: "1 conversation marked unread", other: "{n} conversations marked unread" },
     "{n} conversations are not in this mailbox.": { one: "1 conversation is not in this mailbox.", other: "{n} conversations are not in this mailbox." },
     "{n} new tags": { one: "1 new tag", other: "{n} new tags" },
+    "{n} new folders": { one: "1 new folder", other: "{n} new folders" },
+    "{n} conversations moved to {where}": { one: "1 conversation moved to {where}", other: "{n} conversations moved to {where}" },
     "{n} saved replies": { one: "1 saved reply", other: "{n} saved replies" },
     "{n} seconds": { one: "1 second", other: "{n} seconds" },
     "It is removed from {n} conversations. The conversations and their mail stay as they are.": {
@@ -358,10 +360,37 @@
     "Date and time": "วันและเวลา",
     "It comes back to Waiting then, or sooner if the client writes.": "บทสนทนาจะกลับมาที่รอตอบในเวลานั้น หรือเร็วกว่านั้นถ้าลูกค้าเขียนมา",
     "Choose a time in the future.": "เลือกเวลาในอนาคต",
+    // ---- the agent's folders ----
+    "Sidebar sections": "ส่วนในแถบด้านข้าง",
+    "A section you hide keeps everything in it. Saved on this computer only.": "ส่วนที่ซ่อนยังเก็บข้อมูลทุกอย่างไว้ บันทึกในคอมพิวเตอร์เครื่องนี้เท่านั้น",
+    "Folders": "โฟลเดอร์",
+    "New folder": "โฟลเดอร์ใหม่",
+    "Create folder": "สร้างโฟลเดอร์",
+    "Edit folder": "แก้ไขโฟลเดอร์",
+    "Inside {where}": "อยู่ใน {where}",
+    "Move the folder “{name}”": "ย้ายโฟลเดอร์ “{name}”",
+    "Move": "ย้าย",
+    "There is no other place to move it to.": "ไม่มีที่อื่นให้ย้ายไป",
+    "Delete the folder “{name}”?": "ลบโฟลเดอร์ “{name}” หรือไม่",
+    "Folders inside it are deleted too. Their conversations move to {where}. No mail is deleted.": "โฟลเดอร์ย่อยจะถูกลบด้วย บทสนทนาข้างในจะย้ายไปที่ {where} ไม่มีอีเมลถูกลบ",
+    "Delete folder": "ลบโฟลเดอร์",
+    "Move to a folder": "ย้ายไปโฟลเดอร์",
+    "Conversations in no folder": "บทสนทนาที่ไม่อยู่ในโฟลเดอร์ใด",
+    "Folders inside {name}": "โฟลเดอร์ย่อยใน {name}",
+    "Options for folder {name}": "ตัวเลือกของโฟลเดอร์ {name}",
+    "Folder {name}": "โฟลเดอร์ {name}",
+    "New folder inside": "โฟลเดอร์ใหม่ข้างใน",
+    "Folder “{name}” created": "สร้างโฟลเดอร์ “{name}” แล้ว",
+    "Folder “{name}” deleted": "ลบโฟลเดอร์ “{name}” แล้ว",
+    "{n} conversations moved to {where}": "ย้าย {n} บทสนทนาไปที่ {where} แล้ว",
+    "{n} new folders": "โฟลเดอร์ใหม่ {n} โฟลเดอร์",
+    "No conversation is in this folder yet. Open one and choose Folder, or drag it here.": "ยังไม่มีบทสนทนาในโฟลเดอร์นี้ เปิดบทสนทนาแล้วเลือก โฟลเดอร์ หรือลากมาวางที่นี่",
+    "Every conversation is in a folder.": "ทุกบทสนทนาอยู่ในโฟลเดอร์แล้ว",
+    "Folder": "โฟลเดอร์",
+    "Move to a folder (the selected conversations, or the open one)": "ย้ายไปโฟลเดอร์ (บทสนทนาที่เลือก หรือที่เปิดอยู่)",
     // ---- keyboard shortcuts ----
     "They work when you are not typing in a field.": "ใช้ได้เมื่อคุณไม่ได้พิมพ์ในช่องข้อความ",
     "Open the next / previous conversation": "เปิดบทสนทนาถัดไป / ก่อนหน้า",
-    "Move through the list (when the list has focus)": "เลื่อนไปในรายการ (เมื่อรายการถูกเลือกอยู่)",
     "Select the open conversation, for batch actions": "เลือกบทสนทนาที่เปิดอยู่ เพื่อทำหลายรายการพร้อมกัน",
     "Mark done (the selected conversations, or the open one)": "ย้ายไปเสร็จแล้ว (บทสนทนาที่เลือก หรือที่เปิดอยู่)",
     "Mark unread, and return to the list": "ทำเครื่องหมายว่ายังไม่ได้อ่าน แล้วกลับไปที่รายการ",
@@ -504,6 +533,12 @@
     "New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.": "เวอร์ชันใหม่มาจากหน้าของ eUnite บน GitHub การอัปเดตจะเก็บอีเมล แท็ก ฉบับร่าง และการตั้งค่าของคุณไว้ครบ และคุณยังอยู่ในระบบ"
   };
   var TH_SERVER = {
+    "There is already a folder with this name here.": "มีโฟลเดอร์ชื่อนี้อยู่ตรงนี้แล้ว",
+    "Folders can be nested up to 8 levels.": "ซ้อนโฟลเดอร์ได้ไม่เกิน 8 ชั้น",
+    "A folder cannot be moved into itself.": "ย้ายโฟลเดอร์เข้าไปในตัวเองไม่ได้",
+    "This folder no longer exists.": "ไม่มีโฟลเดอร์นี้แล้ว",
+    "Give the folder a name.": "ตั้งชื่อโฟลเดอร์",
+    "Folder names can be up to 40 characters.": "ชื่อโฟลเดอร์ยาวได้ไม่เกิน 40 ตัวอักษร",
     "The message is too big to send. Remove or shrink a picture.": "ข้อความใหญ่เกินกว่าจะส่งได้ ลบหรือย่อรูปภาพลง",
     "Sign in to continue.": "เข้าสู่ระบบเพื่อใช้งานต่อ",
     "Too many sign-in attempts. Wait 15 minutes, then try again.": "พยายามเข้าสู่ระบบหลายครั้งเกินไป รอ 15 นาทีแล้วลองอีกครั้ง",
@@ -987,6 +1022,8 @@
       firstAt: messages[0].receivedAt,
       lastId: Math.max(...messages.map((m) => m.id)),
       tags: conversation.tags ?? [],
+      userFolder: conversation.userFolder ?? null,
+      // the agent's folder; null: directly under Inbox
       addresses: outsideAddresses(messages, options(config2, mailbox2))
       // for groups, matched on every read
     };
@@ -1041,11 +1078,13 @@
     const all = cachedSummaries(config2, db2, mailbox2, now);
     const counts = Object.fromEntries(VIEWS.map((c) => [c, 0]));
     const tagCounts = {};
+    const folderCounts = {};
     counts.unread = 0;
     for (const c of all) {
       counts[c.status] += 1;
       if (c.unread) counts.unread += 1;
       for (const t2 of c.tags) tagCounts[t2] = (tagCounts[t2] ?? 0) + 1;
+      folderCounts[c.userFolder ?? 0] = (folderCounts[c.userFolder ?? 0] ?? 0) + 1;
     }
     const groups3 = (db2.groups?.(mailbox2.account.id) ?? []).map((g) => plain ? { ...g, filter: { awaiting: false, answered: false } } : g);
     const groupCounts = {};
@@ -1058,7 +1097,7 @@
       }
       groupCounts[g.id] = n;
     }
-    return { all, counts, tagCounts, groupCounts, groups: groups3 };
+    return { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3 };
   }
   var forPage = (items) => items.map(({ addresses, ...c }) => c);
   var newestFirst = (a, b) => b.lastAt - a.lastAt;
@@ -1067,28 +1106,33 @@
     return reverse ? kept.reverse() : kept;
   }
   function listConversations(config2, db2, mailbox2, category, limit, now = Date.now(), filters = {}) {
-    const { all, counts, tagCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
+    const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
     const order = [NEW, WAITING, SNOOZED].includes(category) ? (a, b) => a.since - b.since : newestFirst;
     const items = shape(all.filter((c) => category === ALL || c.status === category), order, filters);
-    return { category, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    return { category, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
   }
   function listTagged(config2, db2, mailbox2, tagId, limit, now = Date.now(), filters = {}) {
-    const { all, counts, tagCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
+    const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
     const items = shape(all.filter((c) => c.tags.includes(tagId)), newestFirst, filters);
-    return { tag: tagId, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    return { tag: tagId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+  }
+  function listFiled(config2, db2, mailbox2, folderId, limit, now = Date.now(), filters = {}) {
+    const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
+    const items = shape(all.filter((c) => (c.userFolder ?? 0) === folderId), newestFirst, filters);
+    return { userFolder: folderId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
   }
   function listGrouped(config2, db2, mailbox2, groupId, limit, now = Date.now(), filters = {}, plain = false) {
-    const { all, counts, tagCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now, plain);
+    const { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now, plain);
     const group = groups3.find((g) => g.id === groupId);
     if (!group) return null;
     const items = shape(all.filter((c) => groupShows(c, group)).map(asInGroup), newestFirst, filters);
-    return { group: groupId, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    return { group: groupId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
   }
   function searchConversations(config2, db2, mailbox2, text, limit, now = Date.now(), filters = {}) {
     const q = parseQuery(text, now);
     const self = mailbox2.address;
     const accountId = mailbox2.account.id;
-    const { all, counts, tagCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now);
+    const { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now);
     const named = q.group ? groups3.filter((g) => g.name.toLowerCase() === q.group).length ? groups3.filter((g) => g.name.toLowerCase() === q.group) : groups3.filter((g) => g.name.toLowerCase().includes(q.group)) : null;
     const tagIds = q.tag ? db2.tags(accountId).filter((t2) => t2.name.toLowerCase().includes(q.tag)).map((t2) => t2.id) : null;
     let candidates = null;
@@ -1124,7 +1168,7 @@
       items.push(c);
     }
     const shown = shape(named ? items.map(asInGroup) : items, newestFirst, filters);
-    return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), counts, tagCounts, groupCounts, total: shown.length, items: forPage(shown.slice(0, limit)) };
+    return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), counts, tagCounts, folderCounts, groupCounts, total: shown.length, items: forPage(shown.slice(0, limit)) };
   }
   function showConversation(config2, db2, mailbox2, id, now = Date.now()) {
     const conversation = db2.conversation(mailbox2.account.id, id);
@@ -1260,6 +1304,8 @@
   var arrivals;
   var answers;
   var signedIn = true;
+  var userFolders = [];
+  var nextFolder = 1;
   var tags;
   var nextTag;
   var groups;
@@ -1326,11 +1372,41 @@
       return tag;
     });
     nextGroup = 1;
-    groups = SAMPLE_GROUPS.map(([name, members]) => ({ id: nextGroup++, name, members, filter: { awaiting: false, answered: false } }));
+    groups = SAMPLE_GROUPS.map(([name, members]) => ({ id: nextGroup++, name, color: "gray", members, filter: { awaiting: false, answered: false } }));
     archive = [makeMail({ from: person(ARCHIVE.from), to: [person("ann")], subject: ARCHIVE.subject, text: ARCHIVE.text, at: now - ARCHIVE.hours * HOUR2 })];
   }
   reset();
   var db = { conversations: () => conversations, conversation: (_, id) => conversations.find((c) => c.id === id) ?? null, tags: () => tags, groups: () => groups };
+  function answerFolders(method, path, body) {
+    const byOrder = (a, b) => (a.position ?? 0) - (b.position ?? 0) || a.name.localeCompare(b.name);
+    if (method === "GET") return { items: [...userFolders].sort(byOrder) };
+    if (path === "user-folders/order") {
+      for (const f of userFolders) if (f.parent === body.parent && body.ids.includes(f.id)) f.position = body.ids.indexOf(f.id) + 1;
+      changed();
+      return { items: [...userFolders].sort(byOrder) };
+    }
+    const id = Number(path.split("/")[1]);
+    const folder = userFolders.find((f) => f.id === id);
+    if (path.includes("/") && !folder) throw new Refusal(404, "This folder no longer exists.");
+    const inside = (x) => [x, ...userFolders.filter((f) => f.parent === x).flatMap((f) => inside(f.id))];
+    if (method === "DELETE") {
+      const gone2 = inside(id);
+      for (const c of conversations) if (gone2.includes(c.userFolder)) c.userFolder = folder.parent;
+      userFolders = userFolders.filter((f) => !gone2.includes(f.id));
+      changed();
+      return { ok: true };
+    }
+    const name = body.name === void 0 ? folder.name : String(body.name).replace(/\s+/g, " ").trim().slice(0, 40);
+    const parent = body.parent === void 0 ? folder?.parent ?? null : body.parent;
+    if (!name) throw new Refusal(400, "Give the folder a name.");
+    if (folder && inside(id).includes(parent)) throw new Refusal(409, "A folder cannot be moved into itself.");
+    if (userFolders.some((f) => f !== folder && f.parent === parent && f.name.toLowerCase() === name.toLowerCase())) throw new Refusal(409, "There is already a folder with this name here.");
+    const color = COLORS.includes(body.color) ? body.color : folder?.color ?? "gray";
+    const saved = folder ? Object.assign(folder, { name, parent, color }) : { id: nextFolder++, name, parent, color };
+    if (!folder) userFolders.push(saved);
+    changed();
+    return saved;
+  }
   var everything = () => [...conversations.flatMap((c) => c.messages.map((m) => ({ m, conversationId: c.id }))), ...archive.map((m) => ({ m, conversationId: null }))];
   var findMail = (params) => everything().find(({ m }) => m.folder === params.get("folder") && m.uid === Number(params.get("uid")));
   function receiveNew() {
@@ -1454,7 +1530,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (path === "groups" && method === "POST") {
       const name = clean(body.name);
       if (taken(name)) throw new Refusal(409, "You already have a group with this name.");
-      const group2 = { id: nextGroup++, name, members: members(body.members), filter: filterOf(body.filter) };
+      const group2 = { id: nextGroup++, name, color: COLORS.includes(body.color) ? body.color : "gray", members: members(body.members), filter: filterOf(body.filter) };
       groups.push(group2);
       changed();
       return group2;
@@ -1464,7 +1540,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (method === "PATCH") {
       const name = body.name === void 0 ? group.name : clean(body.name);
       if (taken(name, group.id)) throw new Refusal(409, "You already have a group with this name.");
-      Object.assign(group, { name, members: body.members === void 0 ? group.members : members(body.members), filter: filterOf(body.filter, group.filter) });
+      Object.assign(group, { name, color: COLORS.includes(body.color) ? body.color : group.color, members: body.members === void 0 ? group.members : members(body.members), filter: filterOf(body.filter, group.filter) });
     } else if (method === "DELETE") groups = groups.filter((g) => g !== group);
     changed();
     return method === "DELETE" ? { ok: true } : group;
@@ -1494,6 +1570,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         if (!found) throw new Refusal(404, "This group no longer exists.");
         return found;
       }
+      if (params.has("userFolder")) return listFiled(config, db, mailbox, Number(params.get("userFolder")), limit, Date.now(), filters);
       return params.has("tag") ? listTagged(config, db, mailbox, Number(params.get("tag")), limit, Date.now(), filters) : listConversations(config, db, mailbox, params.get("category"), limit, Date.now(), filters);
     }
     const [, id, action] = path.match(/^conversations\/(\d+)(\/move|\/tags)?$/) ?? [];
@@ -1510,6 +1587,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         return { tags: c.tags };
       }
       return showConversation(config, db, mailbox, c.id);
+    }
+    if (path === "user-folders" || path.startsWith("user-folders/")) return answerFolders(method, path, body);
+    if (path === "conversations/folder") {
+      for (const c of conversations) if (body.ids.includes(c.id)) c.userFolder = body.folder;
+      changed();
+      return { changed: body.ids.length };
     }
     if (path === "tags" || path.startsWith("tags/")) return answerTags(method, path, body);
     if (path === "groups" || path.startsWith("groups/")) return answerGroups(method, path, body);
@@ -2402,6 +2485,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     text: ["eunite-inbox-text", ["xsmall", "small", "normal", "large", "larger"], "small"],
     layout: ["eunite-inbox-layout", ["two", "one"], "two"],
     sidebar: ["eunite-inbox-sidebar", ["compact", "tightest"], "tightest"],
+    showGroups: ["eunite-inbox-show-groups", ["on", "off"], "on"],
+    // the sidebar sections
+    showFolders: ["eunite-inbox-show-folders", ["on", "off"], "on"],
+    showTags: ["eunite-inbox-show-tags", ["on", "off"], "on"],
     groupCount: ["eunite-inbox-group-count", ["all", "waiting"], "all"]
   };
   var appearance = (name) => {
@@ -2449,6 +2536,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     { id, onchange: (e) => setAppearance(name, e.target.value) },
     options2.map(([value, label]) => h("option", { value, selected: appearance(name) === value }, label))
   );
+  var sectionBox = (name, label) => h(
+    "label",
+    { class: "check-line", for: name },
+    h("input", { type: "checkbox", id: name, checked: appearance(name) === "on", onchange: (e) => setAppearance(name, e.target.checked ? "on" : "off") }),
+    label
+  );
   var restorePicker = h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: restore });
   var restoreButton = () => h("button", { type: "button", onclick: () => restorePicker.click() }, t("Restore from a file…"));
   async function restore() {
@@ -2469,7 +2562,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     try {
       const r = await api("POST", "backup", data);
       forgetSignature();
-      const parts = [t("{n} conversations", { n: r.conversations }), t("{n} new tags", { n: r.tags }), t("{n} saved replies", { n: r.replies })];
+      const parts = [t("{n} conversations", { n: r.conversations }), t("{n} new tags", { n: r.tags }), t("{n} new folders", { n: r.folders ?? 0 }), t("{n} saved replies", { n: r.replies })];
       if (r.signature) parts.push(t("your signature"));
       toast(`${t("Restored {parts}.", { parts: parts.join(", ") })}${r.unmatched ? ` ${t("{n} conversations are not in this mailbox.", { n: r.unmatched })}` : ""}`, void 0, 1e4);
     } catch (error) {
@@ -2658,6 +2751,15 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
               h("div", {}, h("label", { for: "list-layout" }, t("List layout")), select("list-layout", "layout", [["two", t("Two lines")], ["one", t("One line")]]))
             ),
             h("p", { class: "hint" }, t("Saved on this computer only."))
+          ),
+          h(
+            "fieldset",
+            { class: "notify-settings" },
+            h("legend", {}, t("Sidebar sections")),
+            sectionBox("showGroups", t("Groups")),
+            sectionBox("showFolders", t("Folders")),
+            sectionBox("showTags", t("Tags")),
+            h("p", { class: "hint" }, t("A section you hide keeps everything in it. Saved on this computer only."))
           ),
           h(
             "fieldset",
@@ -2857,15 +2959,15 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   function composer(o) {
     let files = [];
-    const initial = { to: (o.to ?? []).join(", "), cc: (o.cc ?? []).join(", "), subject: o.subject ?? "" };
+    const initial = { to: (o.to ?? []).join(", "), cc: (o.cc ?? []).join(", "), bcc: (o.bcc ?? []).join(", "), subject: o.subject ?? "" };
     const withSuggestions = (label, name, value) => {
       const input = h("input", { name, type: "text", value, autocomplete: "off", spellcheck: "false", id: `field-${name}-${o.draft.replace(/\W/g, "")}` });
       const wrap = h("div", { class: `field${name === "subject" ? "" : " has-suggest"}` }, h("label", { for: input.id }, label), input);
       if (name !== "subject") suggestRecipients(input);
       return wrap;
     };
-    const copies = h("div", { class: "copies" }, withSuggestions(t("Cc"), "cc", initial.cc), withSuggestions(t("Bcc"), "bcc", ""));
-    copies.hidden = !o.cc?.length;
+    const copies = h("div", { class: "copies" }, withSuggestions(t("Cc"), "cc", initial.cc), withSuggestions(t("Bcc"), "bcc", initial.bcc));
+    copies.hidden = !o.cc?.length && !o.bcc?.length;
     const showCopies = h("button", { type: "button", class: "link", onclick: () => {
       copies.hidden = false;
       showCopies.hidden = true;
@@ -2876,6 +2978,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       files.push(...dropped);
       drawFiles();
     } });
+    if (o.body) editor.area.append(...o.body.split("\n").flatMap((line, i) => i ? [h("br"), line] : [line]));
     const signature2 = signaturePreview();
     const fileList = h("ul", { class: "files" });
     const picker = h("input", { type: "file", multiple: true, hidden: true, onchange: () => {
@@ -2951,7 +3054,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const buttons = h(
       "div",
       { class: "send-row" },
-      h("button", { type: "submit", class: "primary", title: `${MOD}+Enter` }, t("Send")),
+      h("button", { type: "submit", class: "primary", title: `${MOD}+S` }, t("Send")),
       undoButton,
       o.canFinish && h("button", { type: "submit", value: "done" }, t("Send and mark done")),
       h("button", { type: "button", onclick: () => picker.click() }, t("Attach files")),
@@ -2997,7 +3100,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       drawFiles();
     });
     form.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") {
         e.preventDefault();
         form.requestSubmit(form.querySelector('button[type="submit"].primary'));
       }
@@ -3014,7 +3117,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (closed || !ready) return Promise.resolve();
       const html = editor.html();
       const now = values();
-      const keep = html || quote !== (o.mode === "new" ? "none" : "kept") || now.to !== initial.to || now.cc !== initial.cc || now.bcc || o.mode !== "reply" && now.subject !== initial.subject;
+      const keep = html || quote !== (o.mode === "new" ? "none" : "kept") || now.to !== initial.to || now.cc !== initial.cc || now.bcc !== initial.bcc || o.mode !== "reply" && now.subject !== initial.subject;
       return (keep ? api("PUT", "draft", { key: o.draft, data: { ...now, html, quote } }) : api("DELETE", draftPath)).catch(() => {
       });
     }
@@ -3162,27 +3265,34 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       onRemove && h("button", { type: "button", class: "chip-remove", title: t("Remove tag"), "aria-label": t("Remove tag {name}", { name: tag.name }), onclick: onRemove }, icon("close"))
     );
   }
+  function colorPicker(selected2) {
+    const inputs = COLORS2.map((c) => h("input", { type: "radio", name: "tag-color", value: c, checked: c === selected2 }));
+    return {
+      element: h("fieldset", { class: "swatches" }, h("legend", {}, t("Colour")), COLORS2.map((c, i) => h(
+        "label",
+        { class: `swatch tag-${c}`, title: t(COLOR_NAMES[c]) },
+        inputs[i],
+        h("span", { class: "sr" }, t(COLOR_NAMES[c]))
+      ))),
+      value: () => inputs.find((input) => input.checked)?.value ?? selected2
+    };
+  }
   function editTag({ tag = null, name = "", used = [] } = {}) {
     return new Promise((resolve) => {
       let saved = null;
       const fresh = ["blue", "green", "orange", "purple", "teal", "pink", "red", "gray"].find((c) => !used.includes(c)) ?? "blue";
+      const colours = colorPicker(tag?.color ?? fresh);
       const input = h("input", { id: "tag-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: tag?.name ?? name });
-      const swatches = COLORS2.map((c) => h(
-        "label",
-        { class: `swatch tag-${c}`, title: t(COLOR_NAMES[c]) },
-        h("input", { type: "radio", name: "tag-color", value: c, checked: c === (tag?.color ?? fresh) }),
-        h("span", { class: "sr" }, t(COLOR_NAMES[c]))
-      ));
       const dialog = openDialog({
         title: tag ? t("Edit tag") : t("New tag"),
         submit: tag ? t("Save") : t("Create tag"),
         body: [
           h("label", { for: "tag-name" }, t("Name")),
           input,
-          h("fieldset", { class: "swatches" }, h("legend", {}, t("Colour")), swatches)
+          colours.element
         ],
         async onSubmit() {
-          const color = dialog.element.querySelector('input[name="tag-color"]:checked')?.value ?? fresh;
+          const color = colours.value();
           saved = tag ? await api("PATCH", `tags/${tag.id}`, { name: input.value, color }) : await api("POST", "tags", { name: input.value, color });
         },
         onClose: () => resolve(saved)
@@ -3473,6 +3583,142 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     } };
   }
 
+  // public/js/mailto.js
+  var decode = (text) => {
+    try {
+      return decodeURIComponent(text);
+    } catch {
+      return text;
+    }
+  };
+  var oneLine = (text) => text.replace(/[\r\n]+/g, " ").trim();
+  function parseMailto(href) {
+    const [path, ...rest] = String(href).trim().replace(/^mailto:/i, "").split("#")[0].split("?");
+    const found = { to: [decode(path)], cc: [], bcc: [], subject: [], body: [] };
+    for (const pair of rest.join("?").split("&")) {
+      const [name, ...value] = pair.split("=");
+      found[decode(name).toLowerCase()]?.push(decode(value.join("=")));
+    }
+    const people = (list2) => list2.flatMap((text) => oneLine(text).split(/[,;]/)).map((address) => address.trim()).filter(Boolean);
+    return {
+      to: people(found.to),
+      cc: people(found.cc),
+      bcc: people(found.bcc),
+      subject: oneLine(found.subject[0] ?? ""),
+      body: (found.body[0] ?? "").replace(/\r\n?/g, "\n")
+    };
+  }
+
+  // public/js/user-folders.js
+  var MAX_DEPTH = 8;
+  function folderTree(folders2, open = null, parent = null, depth = 1) {
+    return folders2.filter((f) => f.parent === parent).flatMap((f) => [
+      { folder: f, depth, children: folders2.some((c) => c.parent === f.id) },
+      ...!open || open.has(f.id) ? folderTree(folders2, open, f.id, depth + 1) : []
+    ]);
+  }
+  function folderPath(folders2, id) {
+    const folder = folders2.find((f) => f.id === id);
+    return folder ? [...folderPath(folders2, folder.parent), folder] : [];
+  }
+  var folderTitle = (folders2, id) => [t("Inbox"), ...folderPath(folders2, id).map((f) => f.name)].join(" / ");
+  function canMove(folders2, id, parent) {
+    const folder = folders2.find((f) => f.id === id);
+    if (!folder || folder.parent === parent || folderPath(folders2, parent).some((f) => f.id === id)) return false;
+    const height = 1 + Math.max(0, ...folderTree(folders2, null, id).map((x) => x.depth));
+    return folderPath(folders2, parent).length + height <= MAX_DEPTH;
+  }
+  var folderIcon = (folder) => folder ? h("span", { class: `icon icon-folder folder-tint tag-${folder.color}`, "aria-hidden": "true" }) : icon("inbox");
+  var indent = (element, depth) => {
+    element.style.setProperty("--depth", depth);
+    return element;
+  };
+  function editFolder({ folder = null, parent = null, folders: folders2 = [] } = {}) {
+    return new Promise((resolve) => {
+      let saved = null;
+      const input = h("input", { id: "folder-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: folder?.name ?? "" });
+      const colours = colorPicker(folder?.color ?? "gray");
+      openDialog({
+        title: folder ? t("Edit folder") : t("New folder"),
+        submit: folder ? t("Save") : t("Create folder"),
+        body: [
+          !folder && h("p", { class: "hint" }, t("Inside {where}", { where: folderTitle(folders2, parent) })),
+          h("label", { for: "folder-name" }, t("Name")),
+          input,
+          colours.element
+        ],
+        async onSubmit() {
+          const body = { name: input.value, color: colours.value() };
+          saved = folder ? await api("PATCH", `user-folders/${folder.id}`, body) : await api("POST", "user-folders", { ...body, parent });
+        },
+        onClose: () => resolve(saved)
+      });
+      input.focus();
+      input.select();
+    });
+  }
+  function moveFolderDialog(folder, folders2) {
+    return new Promise((resolve) => {
+      let done = false;
+      const places = [{ id: null, depth: 0, name: t("Inbox") }, ...folderTree(folders2).map((x) => ({ id: x.folder.id, depth: x.depth, name: x.folder.name, folder: x.folder }))].filter((p) => canMove(folders2, folder.id, p.id));
+      const choices = places.map((p, i) => h("input", { type: "radio", name: "folder-place", value: String(p.id ?? 0), checked: i === 0 }));
+      openDialog({
+        title: t("Move the folder “{name}”", { name: folder.name }),
+        submit: places.length ? t("Move") : null,
+        cancel: places.length ? t("Cancel") : t("Close"),
+        body: places.length ? h("ul", { class: "folder-choices" }, places.map((p, i) => indent(h("li", {}, h("label", { class: "check-line" }, choices[i], folderIcon(p.folder), p.name)), p.depth))) : h("p", {}, t("There is no other place to move it to.")),
+        async onSubmit() {
+          const chosen2 = Number(choices.find((c) => c.checked).value);
+          await api("PATCH", `user-folders/${folder.id}`, { parent: chosen2 || null });
+          done = true;
+        },
+        onClose: () => resolve(done)
+      });
+    });
+  }
+  function deleteFolder(folder, folders2) {
+    return new Promise((resolve) => {
+      let done = false;
+      openDialog({
+        title: t("Delete the folder “{name}”?", { name: folder.name }),
+        body: h("p", {}, t("Folders inside it are deleted too. Their conversations move to {where}. No mail is deleted.", { where: folderTitle(folders2, folder.parent) })),
+        submit: t("Delete folder"),
+        danger: true,
+        async onSubmit() {
+          await api("DELETE", `user-folders/${folder.id}`);
+          done = true;
+        },
+        onClose: () => resolve(done)
+      });
+    });
+  }
+  function pickFolder(anchor, o) {
+    let picker;
+    const item = (folder, depth, id = folder?.id ?? null, name = folder?.name ?? t("Inbox")) => indent(h("li", {}, h("button", {
+      type: "button",
+      class: "menu-item folder-choice",
+      "aria-current": o.current === void 0 ? null : (o.current ?? 0) === (id ?? 0) ? "true" : null,
+      onclick: () => {
+        picker.close();
+        o.onPick(id);
+      }
+    }, folderIcon(folder), h("span", { class: "chip-name" }, name))), depth);
+    const create = h("button", { type: "button", class: "menu-item picker-create", onclick: async () => {
+      picker.close();
+      const folder = await o.onCreate();
+      if (folder) o.onPick(folder.id);
+    } }, icon("plus"), t("New folder"));
+    picker = openPopover(anchor, h(
+      "div",
+      { class: "picker" },
+      h("p", { class: "picker-title" }, t("Move to a folder")),
+      h("ul", { class: "picker-list" }, item(null, 0), folderTree(o.folders).map((x) => item(x.folder, x.depth))),
+      create
+    ), { label: t("Folders"), className: "picker-popover" });
+    (picker.element.querySelector("[aria-current]") ?? picker.element.querySelector("button"))?.focus();
+    return picker;
+  }
+
   // public/js/thread.js
   var DAY6 = 864e5;
   var IMAGE_TYPE = /^data:(image\/(?:png|jpe?g|gif|webp));base64,/i;
@@ -3575,14 +3821,15 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var ThreadView = class {
     #messages = /* @__PURE__ */ new Map();
     #composer = null;
-    constructor({ settings: settings2, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, role = null }) {
-      Object.assign(this, { settings: settings2, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, role });
+    constructor({ settings: settings2, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role = null }) {
+      Object.assign(this, { settings: settings2, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
       this.title = h("h1", { tabindex: "-1" });
       this.chips = h("span", { class: "thread-tags" });
       this.standing = h("p", { class: "standing" });
       this.moves = h("div", { class: "moves" });
       this.snoozeButton = h("button", { type: "button", "aria-haspopup": "true", onclick: () => snoozeMenu(this.snoozeButton, (until) => this.onMove(this.data, "snoozed", until)) }, icon("snooze"), t("Snooze"));
       this.tagButton = h("button", { type: "button", class: "tag-button", "aria-haspopup": "dialog", onclick: () => this.onPickTags(this.tagButton, this.data) }, icon("tag"), t("Tags"));
+      this.folderButton = h("button", { type: "button", class: "tag-button folder-button", "aria-haspopup": "dialog", title: t("Move to a folder"), onclick: () => this.onPickFolder(this.folderButton, this.data) });
       this.unreadButton = h("button", { type: "button", class: "tag-button", onclick: () => this.onUnread(this.data) });
       this.moreButton = h("button", { type: "button", class: "icon-button more-actions", title: t("More actions"), "aria-label": t("More actions"), "aria-haspopup": "true", onclick: () => this.#more() }, icon("more"));
       this.list = h("ol", { class: "turns" });
@@ -3597,7 +3844,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h("button", { type: "button", class: "back", onclick: onBack }, icon("back"), t("Back to list")),
           h("div", { class: "thread-title" }, this.title, this.chips),
           this.standing,
-          h("div", { class: "thread-actions" }, this.moves, this.snoozeButton, this.tagButton, this.unreadButton, this.moreButton)
+          h("div", { class: "thread-actions" }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.unreadButton, this.moreButton)
         ),
         this.composeArea,
         this.list,
@@ -3630,6 +3877,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     #drawTags(conversation) {
       const ids = conversation.tags ?? [];
+      this.folderButton.hidden = !conversation.status;
+      const folder = this.userFolder(conversation.userFolder);
+      this.folderButton.replaceChildren(folder ? folderIcon(folder) : icon("folder"), h("span", { class: "chip-name" }, folder?.name ?? t("Folder")));
       this.tagButton.hidden = !conversation.status;
       this.unreadButton.hidden = !conversation.status;
       this.snoozeButton.hidden = this.settings.support === false || !["new", "waiting", "responded", "other"].includes(conversation.status);
@@ -3657,7 +3907,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       [...conversation.messages].reverse().forEach((m, at2) => {
         const key = mailRef(m);
         keys.add(key);
-        if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at2 === 0 || !m.seen && !m.mine, (kind) => this.write(kind, m)));
+        if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at2 === 0 || !m.seen && !m.mine, (kind) => this.write(kind, m), this.onMailto));
         const { element } = this.#messages.get(key);
         if (this.list.children[at2] !== element) this.list.insertBefore(element, this.list.children[at2] ?? null);
       });
@@ -3715,9 +3965,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   };
   var MessageView = class {
     #loaded = false;
-    constructor(message, open, onWrite) {
+    constructor(message, open, onWrite, onMailto) {
       this.message = message;
       this.onWrite = onWrite;
+      this.onMailto = onMailto;
       this.ready = Promise.resolve();
       const side = message.mine || message.label === "reply" || message.label === "internal" ? "team" : "client";
       const note = { internal: t("Not sent to the client"), auto: t("Automatic message") }[message.label];
@@ -3753,6 +4004,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
               const img = e.target?.closest?.("img");
               if (img) pictureMenu(frame, e, img);
             });
+            const writeTo = (e) => {
+              const link = e.button === 2 ? null : e.target?.closest?.('a[href^="mailto:" i]');
+              if (!link) return;
+              e.preventDefault();
+              this.onMailto(parseMailto(link.getAttribute("href")));
+            };
+            frame.contentDocument.addEventListener("click", writeTo);
+            frame.contentDocument.addEventListener("auxclick", writeTo);
             const fit = () => {
               frame.style.height = `${Math.ceil(frame.contentDocument.body.getBoundingClientRect().height) + 20}px`;
             };
@@ -3814,6 +4073,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       };
       const awaiting = box("group-awaiting", group?.filter?.awaiting, t("Waiting for Respond"), t("The client wrote last and is waiting for your reply."));
       const answered = box("group-answered", group?.filter?.answered, t("Responded"), t("You or a colleague wrote last, however long ago."));
+      const colours = colorPicker(group?.color ?? "gray");
       const draw = () => chips.replaceChildren(...members.length ? members.map((m) => h(
         "li",
         { class: "chip member" },
@@ -3851,6 +4111,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h("p", { class: "hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.")),
           h("label", { for: "group-name" }, t("Name")),
           name,
+          colours.element,
           supportMode() && h(
             "fieldset",
             { class: "group-filter" },
@@ -3862,7 +4123,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         ],
         async onSubmit() {
           add();
-          const body = { name: name.value, members, filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
+          const body = { name: name.value, color: colours.value(), members, filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
           saved = group ? await api("PATCH", `groups/${group.id}`, body) : await api("POST", "groups", body);
         },
         onClose: () => resolve(saved)
@@ -3954,19 +4215,19 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 
   // public/js/shortcuts.js
   var SHORTCUTS = [
-    ["j / k", "Open the next / previous conversation"],
-    ["↑ ↓", "Move through the list (when the list has focus)"],
+    ["d / e", "Open the next / previous conversation"],
     ["x", "Select the open conversation, for batch actions"],
-    ["e", "Mark done (the selected conversations, or the open one)"],
-    ["u", "Mark unread, and return to the list"],
+    ["g", "Mark done (the selected conversations, or the open one)"],
+    ["w", "Mark unread, and return to the list"],
     ["r", "Reply"],
     ["a", "Reply all"],
     ["f", "Forward"],
     ["c", "Compose mail"],
-    ["/", "Search"],
-    [`${MOD} + Enter`, "Send the mail you are writing"],
+    ["v", "Move to a folder (the selected conversations, or the open one)"],
+    ["s", "Search"],
+    [`${MOD} + S`, "Send the mail you are writing"],
     ["Tab", "Indent in the mail you are writing (Shift + Tab: back; Esc, then Tab: leave the box)"],
-    ["?", "Show this list"]
+    ["q", "Show this list"]
   ];
   function showShortcuts() {
     openDialog({
@@ -3974,7 +4235,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       cancel: t("Close"),
       body: [
         h("p", { class: "hint" }, t("They work when you are not typing in a field.")),
-        h("dl", { class: "shortcuts" }, SHORTCUTS.filter(([keys]) => keys !== "e" || supportMode()).flatMap(([keys, what]) => [h("dt", {}, keys.split(" / ").map((k) => h("kbd", {}, k))), h("dd", {}, t(what, { mod: MOD }))]))
+        h("dl", { class: "shortcuts" }, SHORTCUTS.filter(([keys]) => keys !== "g" || supportMode()).flatMap(([keys, what]) => [h("dt", {}, keys.split(" / ").map((k) => h("kbd", {}, k))), h("dd", {}, t(what, { mod: MOD }))]))
       ]
     });
   }
@@ -4271,13 +4532,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var NO_FILTERS = { unread: false, attachments: false, reverse: false };
   var SUPPORT2 = supportMode();
   var HOME = SUPPORT2 ? "new" : "all";
-  var state = { category: HOME, tag: null, group: null, folder: null, open: null, query: "", limit: PAGE, filters: NO_FILTERS };
+  var state = { category: HOME, tag: null, group: null, folder: null, filed: null, open: null, query: "", limit: PAGE, filters: NO_FILTERS };
   var folders = [];
   var foldersLoaded = false;
   var online = true;
   var list = { items: [], counts: {}, tagCounts: {}, groupCounts: {}, total: 0 };
   var tags2 = [];
   var groups2 = [];
+  var userFolders2 = [];
   var thread = null;
   var request = 0;
   var lastSync = null;
@@ -4295,11 +4557,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     if (first === "tag" && Number(rest[0])) return { category: "tag", tag: Number(rest[0]), group: null, folder: null, query: "", open: openFrom(rest[1]) };
     if (first === "group" && Number(rest[0])) return { category: "group", tag: null, group: Number(rest[0]), folder: null, query: "", open: openFrom(rest[1]) };
+    if (first === "my-folder" && /^\d+$/.test(rest[0])) return { category: "filed", tag: null, group: null, folder: null, filed: Number(rest[0]), query: "", open: openFrom(rest[1]) };
     if (first === "folder" && rest[0]) return { category: "folder", tag: null, group: null, folder: rest[0], query: "", open: rest[1] === "m" ? { folder: rest[0], uid: Number(rest[2]) } : openFrom(rest[1]) };
     const category = SUPPORT2 ? first in CATEGORIES2 || first === "all" || first === "snoozed" ? first : "new" : "all";
     return { category, tag: null, group: null, folder: null, query: "", open: openFrom(rest[0]) };
   }
-  var base = () => state.category === "search" ? `#/search/${encodeURIComponent(state.query)}` : state.category === "tag" ? `#/tag/${state.tag}` : state.category === "group" ? `#/group/${state.group}` : state.category === "folder" ? `#/folder/${encodeURIComponent(state.folder)}` : `#/${state.category}`;
+  var base = () => state.category === "search" ? `#/search/${encodeURIComponent(state.query)}` : state.category === "tag" ? `#/tag/${state.tag}` : state.category === "group" ? `#/group/${state.group}` : state.category === "filed" ? `#/my-folder/${state.filed}` : state.category === "folder" ? `#/folder/${encodeURIComponent(state.folder)}` : `#/${state.category}`;
   var viewOf = (key) => CATEGORIES2[key] ?? (key === "snoozed" ? SNOOZED2 : ALL_MAIL);
   var folderRole = () => folders.find((f) => f.path === state.folder)?.role ?? null;
   var folderName = (f) => FOLDER_ROLES[f.role] ?? f.path.split(f.delimiter || "/").join(" / ");
@@ -4439,7 +4702,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   for (const query of ["(min-width: 1180px)", "(min-width: 900px)"]) matchMedia(query).addEventListener("change", updateNav);
   function accountMenu(button) {
     openMenu(button, t("Account"), [
-      { label: t("Settings"), icon: "settings", run: () => openSettings(settings) },
       { label: t("Keyboard shortcuts"), icon: "keyboard", run: showShortcuts },
       { label: t("Sign out"), icon: "signout", run: signOut }
     ]);
@@ -4462,8 +4724,9 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       links,
       search,
       menu: h("button", { type: "button", class: "icon-button", "aria-label": t("Show or hide the menu"), "aria-controls": "sidebar", onclick: toggleNav }, icon("menu")),
-      tagList: h("ul", { class: "tag-list" }),
-      groupList: h("ul", { class: "tag-list group-list" }),
+      tagList: h("ul", { class: "tag-list section-tags" }),
+      groupList: h("ul", { class: "tag-list group-list section-groups" }),
+      userFolderList: h("ul", { class: "tag-list folder-tree section-folders", "aria-label": t("Folders") }),
       folderList: h("ul", { class: "folder-list", "aria-label": t("Folders on the mail server") }),
       banner: h("p", { class: "connection", role: "status", hidden: true }),
       heading: h("h2", {}),
@@ -4487,6 +4750,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     } }, icon("compose"), h("span", { class: "compose-label" }, t("Compose mail")));
     const addGroup = h("button", { type: "button", class: "icon-button small", title: t("New group"), "aria-label": t("New group"), onclick: () => newGroup() }, icon("plus"));
     const addTag = h("button", { type: "button", class: "icon-button small", title: t("New tag"), "aria-label": t("New tag"), onclick: () => newTag() }, icon("plus"));
+    const addFolder = h("button", { type: "button", class: "icon-button small", title: t("New folder"), "aria-label": t("New folder"), onclick: () => newFolder(null) }, icon("plus"));
     let searchForm;
     ui.shell = h(
       "div",
@@ -4540,9 +4804,11 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
         { class: "sidebar", id: "sidebar", "aria-label": t("Mail") },
         h("div", { class: "categories" }, Object.values(links).map((l) => l.element)),
         ui.folderList,
-        h("div", { class: "tags-head" }, h("h2", { class: "nav-label" }, t("Groups")), addGroup),
+        h("div", { class: "tags-head section-groups" }, h("h2", { class: "nav-label" }, t("Groups")), addGroup),
         ui.groupList,
-        h("div", { class: "tags-head" }, h("h2", { class: "nav-label" }, t("Tags")), addTag),
+        h("div", { class: "tags-head section-folders" }, h("h2", { class: "nav-label" }, t("Folders")), addFolder),
+        ui.userFolderList,
+        h("div", { class: "tags-head section-tags" }, h("h2", { class: "nav-label" }, t("Tags")), addTag),
         ui.tagList,
         h("p", { class: "account-line nav-label", title: settings.email }, settings.email)
       ),
@@ -4586,7 +4852,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     online = settings.online !== false;
     drawBanner();
     loadFolders();
-    await Promise.all([loadTags(), loadGroups()]);
+    await Promise.all([loadTags(), loadGroups(), loadUserFolders()]);
     navigate();
     checkArrivals();
   }
@@ -4606,7 +4872,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       const link = h(
         "a",
         { href: `#/group/${g.id}`, class: "nav-item tag-item group-item", title: [g.name, ...g.members].join("\n"), "data-focus": `link-${g.id}`, onclick: closeDrawer },
-        icon("group"),
+        h("span", { class: `icon icon-group tag-${g.color}`, "aria-hidden": "true" }),
         h("span", { class: "nav-label" }, g.name),
         h("span", { class: "count" }, groupCount(g.id))
       );
@@ -4746,7 +5012,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   async function navigate() {
     if (!ui) return;
     const next = readAddress();
-    const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || !list.loaded;
+    const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || next.filed !== state.filed || !list.loaded;
     const openChanged = !sameOpen(next.open, state.open) || !ui.reading.hasChildNodes();
     if (next.category === "search" && next.query !== state.query) rememberSearch(settings.email, next.query);
     state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? NO_FILTERS : state.filters };
@@ -4768,6 +5034,11 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       if (state.category === "group" && a.getAttribute("href") === `#/group/${state.group}`) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
+    for (const a of ui.userFolderList.querySelectorAll("a")) {
+      if (state.category === "filed" && a.getAttribute("href") === `#/my-folder/${state.filed}`) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+    if (listChanged && next.category === "filed") revealFolder(next.filed);
     if (listChanged) {
       selected.clear();
       lastTicked = null;
@@ -4782,7 +5053,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   var FOLDER_PAGE = 50;
   async function loadList() {
     const ticket = ++request;
-    const { category, query, limit, tag, group, folder } = state;
+    const { category, query, limit, tag, group, folder, filed } = state;
     const current = () => ticket === request && ui;
     try {
       if (category === "search") {
@@ -4820,7 +5091,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
         drawList();
         return;
       }
-      const from = category === "tag" ? `tag=${tag}` : category === "group" ? `group=${group}` : `category=${category}`;
+      const from = category === "filed" ? `userFolder=${filed}` : category === "tag" ? `tag=${tag}` : category === "group" ? `group=${group}` : `category=${category}`;
       const data = await api("GET", `conversations?${from}&limit=${limit}${filterQuery()}${SUPPORT2 ? "" : "&plain=true"}`);
       if (!current()) return;
       list = { ...data, total: data.total ?? data.items.length, loaded: true };
@@ -4834,6 +5105,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
           if (!ui) return;
           list.counts = d.counts;
           list.tagCounts = d.tagCounts;
+          list.folderCounts = d.folderCounts;
           list.groupCounts = d.groupCounts;
           drawCounts();
         }, () => {
@@ -4853,6 +5125,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       const count = ui.groupList.querySelector(`a[href="#/group/${g.id}"] .count`);
       if (count) count.textContent = groupCount(g.id);
     }
+    for (const a of ui.userFolderList.querySelectorAll("a[data-folder]")) a.querySelector(".count").textContent = list.folderCounts?.[a.dataset.folder] || "";
     const waiting = SUPPORT2 ? (list.counts?.new ?? 0) + (list.counts?.waiting ?? 0) : list.counts?.unread ?? 0;
     document.title = waiting ? `(${waiting}) eUnite Inbox` : "eUnite Inbox";
   }
@@ -4882,6 +5155,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const folder = inFolder ? folders.find((f) => f.path === state.folder) : null;
     if (tag) ui.heading.replaceChildren(tagDot(tag), tag.name);
     else if (group) ui.heading.replaceChildren(icon("group"), group.name, groupFilterName(group) && h("span", { class: "heading-filter" }, ` · ${groupFilterName(group)}`));
+    else if (category === "filed") ui.heading.replaceChildren(folderIcon(userFolders2.find((f) => f.id === state.filed)), folderTitle(userFolders2, state.filed));
     else if (searching) ui.heading.replaceChildren(h("span", {}, t("Results for “{query}”", { query: state.query })), list.query === state.query && datesText(list.dates) && h("span", { class: "heading-dates" }, datesText(list.dates)));
     else ui.heading.textContent = category === "tag" ? t("Tag") : category === "group" ? t("Group") : inFolder ? folder ? folderName(folder) : state.folder : viewOf(category).name;
     if (!list.loaded) {
@@ -4893,7 +5167,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     for (const id of [...selected]) if (!list.items.some((c) => c.id === id)) selected.delete(id);
     const focused = ui.rows.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
     const filtered = Object.values(state.filters).some(Boolean);
-    const empty = searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
+    const empty = searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "filed" ? state.filed ? t("No conversation is in this folder yet. Open one and choose Folder, or drag it here.") : t("Every conversation is in a folder.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
     const rows = list.items.map(inFolder ? folderRow : conversationRow);
     if (searching) {
       if (list.server === null) rows.push(h("li", { class: "section-head", role: "status" }, t("Searching the mail text on the mail server…")));
@@ -4938,7 +5212,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const when = !SUPPORT2 ? h("time", {}, shortDate(c.lastAt)) : c.status === "snoozed" ? h("time", { class: "wake", title: t("Comes back") }, wakeText(c.since)) : !unanswered(c.status) && h("time", {}, shortDate(c.lastAt));
     return h("li", { class: selected.has(c.id) ? "is-picked" : "" }, pick, h(
       "a",
-      { href: `${base()}/${c.id}`, class: `row${c.unread ? " unread" : ""}`, draggable: SUPPORT2 ? "true" : null, ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
+      { href: `${base()}/${c.id}`, class: `row${c.unread ? " unread" : ""}`, draggable: "true", ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
       h(
         "span",
         { class: "row-text" },
@@ -5070,6 +5344,252 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     event.currentTarget.classList.remove("is-dragged");
     ui?.shell.classList.remove("dragging");
     for (const el of ui?.shell.querySelectorAll(".drop-over") ?? []) el.classList.remove("drop-over");
+  }
+  var OPEN_FOLDERS = "eunite-inbox-open-folders";
+  var FOLDER_TYPE = "application/x-eunite-folder";
+  var movingFolder = null;
+  var openFolders = (() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(OPEN_FOLDERS)) ?? []);
+    } catch {
+      return /* @__PURE__ */ new Set();
+    }
+  })();
+  var keepOpen = () => {
+    try {
+      localStorage.setItem(OPEN_FOLDERS, JSON.stringify([...openFolders]));
+    } catch {
+    }
+  };
+  function revealFolder(id) {
+    const above = folderPath(userFolders2, id).slice(0, -1).filter((f) => !openFolders.has(f.id));
+    if (!above.length) return;
+    for (const f of above) openFolders.add(f.id);
+    keepOpen();
+    drawUserFolders();
+  }
+  async function loadUserFolders() {
+    try {
+      userFolders2 = (await api("GET", "user-folders")).items;
+    } catch {
+      return;
+    }
+    drawUserFolders();
+    if (state.category === "filed" && list.loaded) drawList();
+  }
+  function drawUserFolders() {
+    if (!ui) return;
+    const listEl = ui.userFolderList;
+    const focused = listEl.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    const row = (folder, depth, children) => {
+      const id = folder?.id ?? 0;
+      const name = folder?.name ?? t("Inbox");
+      const link = h(
+        "a",
+        { href: `#/my-folder/${id}`, class: "nav-item tag-item folder-row-item", title: folder ? folderTitle(userFolders2, id) : t("Conversations in no folder"), "data-focus": `link-${id}`, "data-folder": String(id), onclick: closeDrawer, draggable: "false" },
+        folderIcon(folder),
+        h("span", { class: "nav-label" }, name),
+        h("span", { class: "count" }, list.folderCounts?.[id] || "")
+      );
+      if (state.category === "filed" && state.filed === id) link.setAttribute("aria-current", "page");
+      const open = openFolders.has(id);
+      const toggle = children && h("button", {
+        type: "button",
+        class: "folder-toggle",
+        "data-focus": `toggle-${id}`,
+        "aria-expanded": String(open),
+        "aria-label": t("Folders inside {name}", { name }),
+        onclick: () => {
+          if (open) openFolders.delete(id);
+          else openFolders.add(id);
+          keepOpen();
+          drawUserFolders();
+        }
+      }, icon("chevron"));
+      const more = folder && h("button", {
+        type: "button",
+        class: "icon-button small tag-more",
+        "data-focus": `more-${id}`,
+        title: t("Options for {name}", { name }),
+        "aria-label": t("Options for folder {name}", { name }),
+        onclick: (e) => openMenu(e.currentTarget, t("Folder {name}", { name }), [
+          folderPath(userFolders2, id).length < 8 && { label: t("New folder inside"), icon: "plus", run: () => newFolder(id) },
+          { label: t("Edit folder"), icon: "edit", run: () => changeFolder(folder) },
+          ...folderSteps(folder),
+          { label: t("Move to…"), icon: "folder", run: () => moveUserFolder(folder) },
+          { label: t("Delete folder"), icon: "trash", danger: true, run: () => removeFolder(folder) }
+        ].filter(Boolean))
+      }, icon("more"));
+      const li = indent(h("li", {}, toggle, link, more), depth);
+      acceptIntoFolder(li, folder);
+      if (folder) {
+        li.draggable = true;
+        li.addEventListener("dragstart", (e) => {
+          movingFolder = id;
+          e.dataTransfer.setData(FOLDER_TYPE, String(id));
+          e.dataTransfer.effectAllowed = "move";
+          li.classList.add("is-moving");
+        });
+        li.addEventListener("dragend", () => {
+          movingFolder = null;
+          li.classList.remove("is-moving");
+          for (const x of listEl.querySelectorAll(".drop-before, .drop-after")) x.classList.remove("drop-before", "drop-after");
+        });
+      }
+      return li;
+    };
+    listEl.replaceChildren(row(null, 0, false), ...folderTree(userFolders2, openFolders).map((x) => row(x.folder, x.depth, x.children)));
+    if (focused) listEl.querySelector(`[data-focus="${focused}"]`)?.focus();
+  }
+  var levelOf = (parent) => userFolders2.filter((f) => f.parent === parent);
+  async function orderFolders(parent, level) {
+    let at2 = 0;
+    userFolders2 = userFolders2.map((f) => f.parent === parent ? level[at2++] : f);
+    drawUserFolders();
+    try {
+      await api("PUT", "user-folders/order", { parent, ids: level.map((f) => f.id) });
+    } catch (error) {
+      toast(error.message);
+      await loadUserFolders();
+    }
+  }
+  function folderSteps(folder) {
+    const level = levelOf(folder.parent);
+    const at2 = level.findIndex((f) => f.id === folder.id);
+    const to = (i) => () => {
+      const next = level.slice();
+      next.splice(i, 0, next.splice(at2, 1)[0]);
+      return orderFolders(folder.parent, next);
+    };
+    return [
+      at2 > 0 && { label: t("Move up"), icon: "up", run: to(at2 - 1) },
+      at2 < level.length - 1 && { label: t("Move down"), icon: "down", run: to(at2 + 1) }
+    ].filter(Boolean);
+  }
+  function acceptIntoFolder(li, folder) {
+    const link = li.querySelector("a");
+    const folderId = folder?.id ?? null;
+    const clear = () => {
+      link.classList.remove("drop-over");
+      for (const x of ui.userFolderList.querySelectorAll(".drop-before, .drop-after")) x.classList.remove("drop-before", "drop-after");
+    };
+    const kind = (e) => {
+      if (dragged && e.dataTransfer.types.includes(DRAG_TYPE)) return "inside";
+      const moving2 = movingFolder && e.dataTransfer.types.includes(FOLDER_TYPE) && userFolders2.find((f) => f.id === movingFolder);
+      if (!moving2 || moving2.id === folderId) return null;
+      if (folder && moving2.parent === folder.parent) {
+        const box = li.getBoundingClientRect();
+        const part = (e.clientY - box.top) / box.height;
+        if (part < 0.3) return "before";
+        if (part > 0.7) return "after";
+      }
+      return canMove(userFolders2, moving2.id, folderId) ? "inside" : null;
+    };
+    const lastInside = () => {
+      let last = li;
+      while (last.nextElementSibling && Number(last.nextElementSibling.style.getPropertyValue("--depth")) > Number(li.style.getPropertyValue("--depth"))) last = last.nextElementSibling;
+      return last;
+    };
+    li.addEventListener("dragover", (e) => {
+      const what = kind(e);
+      clear();
+      if (!what) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      if (what === "inside") link.classList.add("drop-over");
+      else if (what === "before") li.classList.add("drop-before");
+      else lastInside().classList.add("drop-after");
+    });
+    li.addEventListener("dragleave", (e) => {
+      if (!li.contains(e.relatedTarget)) clear();
+    });
+    li.addEventListener("drop", async (e) => {
+      const what = kind(e);
+      clear();
+      if (!what) return;
+      e.preventDefault();
+      if (dragged) {
+        const c = dragged;
+        dragged = null;
+        fileConversations(selected.has(c.id) ? chosen() : [c], folderId);
+        return;
+      }
+      const moving2 = userFolders2.find((f) => f.id === movingFolder);
+      movingFolder = null;
+      if (what !== "inside") {
+        const level = levelOf(folder.parent).filter((f) => f.id !== moving2.id);
+        level.splice(level.findIndex((f) => f.id === folder.id) + (what === "after" ? 1 : 0), 0, moving2);
+        await orderFolders(folder.parent, level);
+        return;
+      }
+      try {
+        await api("PATCH", `user-folders/${moving2.id}`, { parent: folderId });
+      } catch (error) {
+        toast(error.message);
+      }
+      if (folderId) openFolders.add(folderId);
+      keepOpen();
+      await loadUserFolders();
+    });
+  }
+  async function newFolder(parent) {
+    const folder = await editFolder({ parent, folders: userFolders2 });
+    if (!folder) return null;
+    if (parent) openFolders.add(parent);
+    keepOpen();
+    toast(t("Folder “{name}” created", { name: folder.name }));
+    await loadUserFolders();
+    return folder;
+  }
+  async function changeFolder(folder) {
+    if (await editFolder({ folder, folders: userFolders2 })) await loadUserFolders();
+  }
+  async function moveUserFolder(folder) {
+    if (!await moveFolderDialog(folder, userFolders2)) return;
+    await loadUserFolders();
+    revealFolder(folder.id);
+  }
+  async function removeFolder(folder) {
+    const gone2 = state.category === "filed" && folderPath(userFolders2, state.filed).some((f) => f.id === folder.id);
+    if (!await deleteFolder(folder, userFolders2)) return;
+    toast(t("Folder “{name}” deleted", { name: folder.name }));
+    await loadUserFolders();
+    if (gone2) go(`#/my-folder/${folder.parent ?? 0}`);
+    else refresh();
+  }
+  async function fileConversations(items, folderId) {
+    const moved = items.filter((c) => (c.userFolder ?? null) !== folderId);
+    if (!moved.length) return;
+    const file = (ids, folder) => api("PUT", "conversations/folder", { ids, folder });
+    try {
+      await file(moved.map((c) => c.id), folderId);
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    selected.clear();
+    const undo = async () => {
+      const before = /* @__PURE__ */ new Map();
+      for (const c of moved) before.set(c.userFolder ?? null, [...before.get(c.userFolder ?? null) ?? [], c.id]);
+      try {
+        for (const [folder, ids] of before) await file(ids, folder);
+      } catch (error) {
+        toast(error.message);
+      }
+      refresh();
+    };
+    toast(t("{n} conversations moved to {where}", { n: moved.length, where: folderTitle(userFolders2, folderId) }), { label: t("Undo"), run: undo });
+    if (state.category === "filed" && moved.some((c) => c.id === state.open?.id)) go(base());
+    refresh();
+  }
+  function chooseFolder(anchor, items) {
+    const places = new Set(items.map((c) => c.userFolder ?? 0));
+    pickFolder(anchor, {
+      folders: userFolders2,
+      current: places.size === 1 ? [...places][0] : void 0,
+      onPick: (id) => fileConversations(items, id),
+      onCreate: () => newFolder(null)
+    });
   }
   var ORDER_TYPE = "application/x-eunite-order";
   var moving = null;
@@ -5211,6 +5731,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       SUPPORT2 && state.category !== "done" && h("button", { type: "button", class: "tool", onclick: () => bulkMove("done") }, t("Mark done")),
       SUPPORT2 && h("button", { type: "button", class: "tool", "aria-haspopup": "true", onclick: (e) => openMenu(e.currentTarget, t("Move to"), moveTargets.map(([to, label]) => ({ label, run: () => bulkMove(to) }))) }, t("Move to…")),
       h("button", { type: "button", class: "tool", "aria-haspopup": "dialog", onclick: (e) => bulkTags(e.currentTarget) }, t("Tags")),
+      h("button", { type: "button", class: "tool tool-folder", "aria-haspopup": "dialog", onclick: (e) => chooseFolder(e.currentTarget, chosen()) }, t("Folder")),
       h("button", { type: "button", class: "tool tool-more", "aria-haspopup": "true", "aria-label": t("More actions"), title: t("More actions"), onclick: (e) => openMenu(e.currentTarget, t("More actions"), [
         { label: t("Mark as read"), run: () => bulkRead(true) },
         { label: t("Mark as unread"), run: () => bulkRead(false) },
@@ -5411,8 +5932,8 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     next?.querySelector("a")?.focus();
   }
   installShortcuts({
-    j: () => step(1),
-    k: () => step(-1),
+    d: () => step(1),
+    e: () => step(-1),
     ArrowDown: () => focusRow(1),
     ArrowUp: () => focusRow(-1),
     x: () => {
@@ -5422,14 +5943,19 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       else selected.add(c.id);
       syncPicks();
     },
-    e: () => !SUPPORT2 ? false : selected.size ? bulkMove("done") : thread?.data?.status && thread.data.status !== "done" ? move(thread.data, "done") : false,
-    u: () => thread?.data?.status ? toggleUnread({ ...thread.data, unread: false }) : false,
+    g: () => !SUPPORT2 ? false : selected.size ? bulkMove("done") : thread?.data?.status && thread.data.status !== "done" ? move(thread.data, "done") : false,
+    w: () => thread?.data?.status ? toggleUnread({ ...thread.data, unread: false }) : false,
     r: () => thread ? thread.write("reply") : false,
     a: () => thread ? thread.write("all") : false,
     f: () => thread ? thread.write("forward") : false,
     c: () => newMail(),
-    "/": () => ui.search.focus(),
-    "?": () => showShortcuts()
+    v: () => {
+      const button = selected.size ? ui.tools.querySelector(".tool-folder") : thread?.data?.status ? thread.folderButton : null;
+      if (!button) return false;
+      button.click();
+    },
+    s: () => ui.search.focus(),
+    q: () => showShortcuts()
   }, () => !!ui);
   function drawLastFetch() {
     if (!ui) return;
@@ -5517,7 +6043,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       return;
     }
     closeNewMail();
-    const view = new ThreadView({ settings: { ...settings, support: SUPPORT2 }, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
+    const view = new ThreadView({ settings: { ...settings, support: SUPPORT2 }, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders2.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
     thread = view;
     ui.reading.replaceChildren(placeholder(t("Loading…")));
     try {
@@ -5543,24 +6069,28 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     newMailDialog = null;
     dialog.close();
   }
-  function showNewMail() {
+  function showNewMail(prefill = null) {
     if (newMailDialog) return;
     let leaving = false;
     const finish = (hash) => {
       leaving = true;
       newMailDialog = null;
       dialog.close();
-      go(hash);
+      if (hash) go(hash);
     };
     const form = composer({
       mode: "new",
       draft: "new",
       maxBytes: settings.maxAttachmentBytes,
       canFinish: false,
-      onCancel: () => finish(base()),
+      ...prefill && { ...prefill, draft: `new:${prefill.to.join(",").toLowerCase()}`.slice(0, 500) },
+      onCancel: () => finish(prefill ? null : base()),
       onSent: (result) => {
         report(t("Sent"), result.warnings);
-        finish(result.conversationId ? `#/responded/${result.conversationId}` : base());
+        if (prefill) {
+          finish(null);
+          refresh();
+        } else finish(result.conversationId ? `#/responded/${result.conversationId}` : base());
       }
     });
     const titleId = "compose-title";
@@ -5646,7 +6176,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   }
   async function refreshOnce() {
     if (!ui) return;
-    const work = [loadTags(), loadGroups()];
+    const work = [loadTags(), loadGroups(), loadUserFolders()];
     if (state.category !== "search" && list.loaded) work.push(loadList());
     if (state.category === "folder" || !foldersLoaded) work.push(loadFolders());
     await Promise.all(work);

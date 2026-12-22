@@ -4,6 +4,7 @@ import { h, api } from './util.js';
 import { icon, openDialog } from './ui.js';
 import { t } from './i18n.js';
 import { supportMode } from './settings.js';
+import { colorPicker } from './tags.js';
 
 /** As typed, written the way the server keeps it: 'ABC.com' → '@abc.com'. The server checks it properly on Save. */
 const tidy = (text) => {
@@ -26,6 +27,8 @@ export function editGroup({ group = null } = {}) {
     };
     const awaiting = box('group-awaiting', group?.filter?.awaiting, t('Waiting for Respond'), t('The client wrote last and is waiting for your reply.'));
     const answered = box('group-answered', group?.filter?.answered, t('Responded'), t('You or a colleague wrote last, however long ago.'));
+
+    const colours = colorPicker(group?.color ?? 'gray');
 
     const draw = () => chips.replaceChildren(...(members.length ? members.map((m) => h('li', { class: 'chip member' },
       h('span', { class: 'chip-name' }, m),
@@ -56,12 +59,13 @@ export function editGroup({ group = null } = {}) {
         h('div', { class: 'member-add' }, entry, h('button', { type: 'button', onclick: () => { add(); entry.focus(); } }, icon('plus'), t('Add'))),
         h('p', { class: 'hint', id: 'group-member-hint' }, t('@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.')),
         h('label', { for: 'group-name' }, t('Name')), name,
+        colours.element,
         supportMode() && h('fieldset', { class: 'group-filter' }, h('legend', {}, t('Filter')), ...awaiting.element, ...answered.element,
           h('p', { class: 'hint' }, t('Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected.'))),
       ],
       async onSubmit() {
         add(); // what is still in the field counts too
-        const body = { name: name.value, members, filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
+        const body = { name: name.value, color: colours.value(), members, filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
         saved = group ? await api('PATCH', `groups/${group.id}`, body) : await api('POST', 'groups', body);
       },
       onClose: () => resolve(saved),

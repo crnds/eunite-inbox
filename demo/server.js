@@ -1,6 +1,6 @@
 // Stands in for the server inside the browser. Storage, mail and sending are simulated;
 // sorting, conversation views and reply recipients are the product's own code.
-import { listConversations, listTagged, listGrouped, searchConversations, showConversation } from '../src/mail/view.js';
+import { listConversations, listTagged, listGrouped, listFiled, searchConversations, showConversation } from '../src/mail/view.js';
 import { parseQuery, localOnly } from '../src/mail/query.js';
 import { excerpt } from '../src/mail/excerpt.js';
 import { normalizeMember, isTeamMember } from '../src/mail/groups.js';
@@ -15,7 +15,7 @@ const config = { teamDomains: [TEAM], autoDoneDays: 14 };
 const mailbox = { address: SELF, account: { id: 1, since: 0 } };
 
 let conversations; let archive; let nextId; let nextConversation; let arrivals; let answers; let signedIn = true;
-let tags; let nextTag; let groups; let nextGroup; let signature = ''; let replies = []; let nextReply = 1; const drafts = new Map();
+let userFolders = []; let nextFolder = 1; let tags; let nextTag; let groups; let nextGroup; let signature = ''; let replies = []; let nextReply = 1; const drafts = new Map();
 const COLORS = ['gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'];
 // Sample tags, so the sidebar shows what tags look like. Keyed by thread subject.
 const SAMPLE_TAGS = [['Billing', 'blue', ['Update our invoice address', 'ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้']], ['Payroll', 'purple', ['Payroll export is missing two employees', 'Payslips show the old logo']]];
@@ -53,12 +53,44 @@ export function reset() {
     return tag;
   });
   nextGroup = 1;
-  groups = SAMPLE_GROUPS.map(([name, members]) => ({ id: nextGroup++, name, members, filter: { awaiting: false, answered: false } }));
+  groups = SAMPLE_GROUPS.map(([name, members]) => ({ id: nextGroup++, name, color: 'gray', members, filter: { awaiting: false, answered: false } }));
   archive = [makeMail({ from: person(ARCHIVE.from), to: [person('ann')], subject: ARCHIVE.subject, text: ARCHIVE.text, at: now - ARCHIVE.hours * HOUR })];
 }
 reset();
 
 const db = { conversations: () => conversations, conversation: (_, id) => conversations.find((c) => c.id === id) ?? null, tags: () => tags, groups: () => groups };
+
+/** The agent's folders: the same rules as src/db.js, without the depth limit. */
+function answerFolders(method, path, body) {
+  const byOrder = (a, b) => (a.position ?? 0) - (b.position ?? 0) || a.name.localeCompare(b.name);
+  if (method === 'GET') return { items: [...userFolders].sort(byOrder) };
+  if (path === 'user-folders/order') {
+    for (const f of userFolders) if (f.parent === body.parent && body.ids.includes(f.id)) f.position = body.ids.indexOf(f.id) + 1;
+    changed();
+    return { items: [...userFolders].sort(byOrder) };
+  }
+  const id = Number(path.split('/')[1]);
+  const folder = userFolders.find((f) => f.id === id);
+  if (path.includes('/') && !folder) throw new Refusal(404, 'This folder no longer exists.');
+  const inside = (x) => [x, ...userFolders.filter((f) => f.parent === x).flatMap((f) => inside(f.id))];
+  if (method === 'DELETE') {
+    const gone = inside(id);
+    for (const c of conversations) if (gone.includes(c.userFolder)) c.userFolder = folder.parent;
+    userFolders = userFolders.filter((f) => !gone.includes(f.id));
+    changed();
+    return { ok: true };
+  }
+  const name = body.name === undefined ? folder.name : String(body.name).replace(/\s+/g, ' ').trim().slice(0, 40);
+  const parent = body.parent === undefined ? folder?.parent ?? null : body.parent;
+  if (!name) throw new Refusal(400, 'Give the folder a name.');
+  if (folder && inside(id).includes(parent)) throw new Refusal(409, 'A folder cannot be moved into itself.');
+  if (userFolders.some((f) => f !== folder && f.parent === parent && f.name.toLowerCase() === name.toLowerCase())) throw new Refusal(409, 'There is already a folder with this name here.');
+  const color = COLORS.includes(body.color) ? body.color : folder?.color ?? 'gray';
+  const saved = folder ? Object.assign(folder, { name, parent, color }) : { id: nextFolder++, name, parent, color };
+  if (!folder) userFolders.push(saved);
+  changed();
+  return saved;
+}
 const everything = () => [...conversations.flatMap((c) => c.messages.map((m) => ({ m, conversationId: c.id }))), ...archive.map((m) => ({ m, conversationId: null }))];
 const findMail = (params) => everything().find(({ m }) => m.folder === params.get('folder') && m.uid === Number(params.get('uid')));
 
@@ -182,7 +214,7 @@ function answerGroups(method, path, body) {
   if (path === 'groups' && method === 'POST') {
     const name = clean(body.name);
     if (taken(name)) throw new Refusal(409, 'You already have a group with this name.');
-    const group = { id: nextGroup++, name, members: members(body.members), filter: filterOf(body.filter) };
+    const group = { id: nextGroup++, name, color: COLORS.includes(body.color) ? body.color : 'gray', members: members(body.members), filter: filterOf(body.filter) };
     groups.push(group);
     changed();
     return group;
@@ -192,7 +224,7 @@ function answerGroups(method, path, body) {
   if (method === 'PATCH') {
     const name = body.name === undefined ? group.name : clean(body.name);
     if (taken(name, group.id)) throw new Refusal(409, 'You already have a group with this name.');
-    Object.assign(group, { name, members: body.members === undefined ? group.members : members(body.members), filter: filterOf(body.filter, group.filter) });
+    Object.assign(group, { name, color: COLORS.includes(body.color) ? body.color : group.color, members: body.members === undefined ? group.members : members(body.members), filter: filterOf(body.filter, group.filter) });
   } else if (method === 'DELETE') groups = groups.filter((g) => g !== group);
   changed();
   return method === 'DELETE' ? { ok: true } : group;
@@ -217,6 +249,7 @@ function answer(method, url, body) {
       if (!found) throw new Refusal(404, 'This group no longer exists.');
       return found;
     }
+    if (params.has('userFolder')) return listFiled(config, db, mailbox, Number(params.get('userFolder')), limit, Date.now(), filters);
     return params.has('tag') ? listTagged(config, db, mailbox, Number(params.get('tag')), limit, Date.now(), filters)
       : listConversations(config, db, mailbox, params.get('category'), limit, Date.now(), filters);
   }
@@ -234,6 +267,12 @@ function answer(method, url, body) {
       return { tags: c.tags };
     }
     return showConversation(config, db, mailbox, c.id);
+  }
+  if (path === 'user-folders' || path.startsWith('user-folders/')) return answerFolders(method, path, body);
+  if (path === 'conversations/folder') {
+    for (const c of conversations) if (body.ids.includes(c.id)) c.userFolder = body.folder;
+    changed();
+    return { changed: body.ids.length };
   }
   if (path === 'tags' || path.startsWith('tags/')) return answerTags(method, path, body);
   if (path === 'groups' || path.startsWith('groups/')) return answerGroups(method, path, body);

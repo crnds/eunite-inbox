@@ -13,6 +13,8 @@ export const EN = {
   '{n} conversations marked unread': { one: '1 conversation marked unread', other: '{n} conversations marked unread' },
   '{n} conversations are not in this mailbox.': { one: '1 conversation is not in this mailbox.', other: '{n} conversations are not in this mailbox.' },
   '{n} new tags': { one: '1 new tag', other: '{n} new tags' },
+  '{n} new folders': { one: '1 new folder', other: '{n} new folders' },
+  '{n} conversations moved to {where}': { one: '1 conversation moved to {where}', other: '{n} conversations moved to {where}' },
   '{n} saved replies': { one: '1 saved reply', other: '{n} saved replies' },
   '{n} seconds': { one: '1 second', other: '{n} seconds' },
   'It is removed from {n} conversations. The conversations and their mail stay as they are.': {
