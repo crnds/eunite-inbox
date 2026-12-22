@@ -121,6 +121,9 @@ function upgrade(db) {
   // groups_seeded: the team's default groups were given once; one the agent deleted does not come back.
   if (!has('accounts', 'groups_seeded')) db.exec('ALTER TABLE accounts ADD COLUMN groups_seeded INTEGER NOT NULL DEFAULT 0');
   if (!has('groups', 'awaiting')) db.exec('ALTER TABLE groups ADD COLUMN awaiting INTEGER NOT NULL DEFAULT 0; ALTER TABLE groups ADD COLUMN answered INTEGER NOT NULL DEFAULT 0');
+  // position: the order the agent gave their groups and tags in the sidebar; 0 everywhere means by name.
+  if (!has('groups', 'position')) db.exec('ALTER TABLE groups ADD COLUMN position INTEGER NOT NULL DEFAULT 0');
+  if (!has('tags', 'position')) db.exec('ALTER TABLE tags ADD COLUMN position INTEGER NOT NULL DEFAULT 0');
   if (!has('messages', 'backfilled')) db.exec('ALTER TABLE messages ADD COLUMN backfilled INTEGER NOT NULL DEFAULT 0');
   if (!has('folders', 'older_than')) {
     // Versions before 0.3 loaded only the last 30 days. Go through each folder again for the older mail.
@@ -157,12 +160,23 @@ export function openDatabase(dataDir) {
 
   /** The account's groups by name, each with its members in alphabetical order (domains first). */
   function groupsOf(accountId) {
-    const groups = q('SELECT id, name, awaiting, answered FROM groups WHERE account_id = ? ORDER BY name COLLATE NOCASE, id').all(accountId)
+    const groups = q('SELECT id, name, awaiting, answered FROM groups WHERE account_id = ? ORDER BY position, name COLLATE NOCASE, id').all(accountId)
       .map((g) => ({ id: g.id, name: g.name, members: [], filter: { awaiting: !!g.awaiting, answered: !!g.answered } }));
     const byId = new Map(groups.map((g) => [g.id, g]));
     for (const r of q('SELECT group_id, member FROM group_members WHERE account_id = ? ORDER BY member').all(accountId)) byId.get(r.group_id)?.members.push(r.member);
     return groups;
   }
+  /** Where a new group or tag goes: last once the agent has put them in an order, else by name (0). */
+  const nextPosition = (table, accountId) => {
+    const top = q(`SELECT max(position) AS top FROM ${table} WHERE account_id = ?`).get(accountId).top ?? 0;
+    return top > 0 ? top + 1 : 0;
+  };
+  /** Saves the order the agent dragged to. Ids not in the list (or not this account's) follow in their current order. */
+  const saveOrder = (table, accountId, ids) => {
+    const current = q(`SELECT id FROM ${table} WHERE account_id = ? ORDER BY position, name COLLATE NOCASE, id`).all(accountId).map((r) => r.id);
+    const first = [...new Set(ids)].filter((id) => current.includes(id));
+    transaction(() => [...first, ...current.filter((id) => !first.includes(id))].forEach((id, i) => q(`UPDATE ${table} SET position = ? WHERE id = ? AND account_id = ?`).run(i + 1, id, accountId)));
+  };
   const setFilter = (accountId, groupId, { awaiting = false, answered = false } = {}) => {
     q('UPDATE groups SET awaiting = ?, answered = ? WHERE id = ? AND account_id = ?').run(+awaiting, +answered, groupId, accountId);
   };
@@ -345,7 +359,7 @@ export function openDatabase(dataDir) {
         });
       }
       return {
-        tags: q('SELECT name, color FROM tags WHERE account_id = ? ORDER BY name').all(accountId).map((r) => ({ ...r })),
+        tags: q('SELECT name, color FROM tags WHERE account_id = ? ORDER BY position, name').all(accountId).map((r) => ({ ...r })),
         groups: groupsOf(accountId).map(({ name, members, filter }) => ({ name, members, filter })),
         replies: q('SELECT name, body FROM replies WHERE account_id = ? ORDER BY name').all(accountId).map((r) => ({ ...r })),
         signature: q('SELECT html FROM signatures WHERE account_id = ?').get(accountId)?.html ?? '',
@@ -363,7 +377,7 @@ export function openDatabase(dataDir) {
         const tagIds = new Map(q('SELECT id, name FROM tags WHERE account_id = ?').all(accountId).map((t) => [t.name.toLowerCase(), t.id]));
         for (const t of data.tags) {
           if (tagIds.has(t.name.toLowerCase())) continue;
-          tagIds.set(t.name.toLowerCase(), Number(q('INSERT INTO tags (account_id, name, color) VALUES (?, ?, ?)').run(accountId, t.name, t.color).lastInsertRowid));
+          tagIds.set(t.name.toLowerCase(), Number(q('INSERT INTO tags (account_id, name, color, position) VALUES (?, ?, ?, ?)').run(accountId, t.name, t.color, nextPosition('tags', accountId)).lastInsertRowid));
           result.tags += 1;
         }
         // Groups by name: a missing one is added, one that is here gets the members it lacks.
@@ -371,7 +385,7 @@ export function openDatabase(dataDir) {
         for (const g of data.groups ?? []) {
           let id = groupIds.get(g.name.toLowerCase());
           if (!id) {
-            id = Number(q('INSERT INTO groups (account_id, name) VALUES (?, ?)').run(accountId, g.name).lastInsertRowid);
+            id = Number(q('INSERT INTO groups (account_id, name, position) VALUES (?, ?, ?)').run(accountId, g.name, nextPosition('groups', accountId)).lastInsertRowid);
             setFilter(accountId, id, g.filter); // a group already here keeps its own filter
             groupIds.set(g.name.toLowerCase(), id);
             result.groups += 1;
@@ -469,12 +483,14 @@ export function openDatabase(dataDir) {
     // ---- groups: no touch(), since which conversations are in a group is worked out on every read ----
 
     groups: (accountId) => groupsOf(accountId),
+    setGroupOrder: (accountId, ids) => saveOrder('groups', accountId, ids),
+    setTagOrder: (accountId, ids) => saveOrder('tags', accountId, ids),
 
     /** @throws DuplicateGroup */
     createGroup(accountId, name, members, filter) {
       return transaction(() => {
         let id;
-        try { id = Number(q('INSERT INTO groups (account_id, name) VALUES (?, ?)').run(accountId, name).lastInsertRowid); } catch (error) { throw duplicateGroup(error); }
+        try { id = Number(q('INSERT INTO groups (account_id, name, position) VALUES (?, ?, ?)').run(accountId, name, nextPosition('groups', accountId)).lastInsertRowid); } catch (error) { throw duplicateGroup(error); }
         setMembers(accountId, id, members);
         setFilter(accountId, id, filter);
         return groupsOf(accountId).find((g) => g.id === id);
@@ -510,7 +526,7 @@ export function openDatabase(dataDir) {
           q('INSERT INTO seeded_groups (account_id, name) VALUES (?, ?)').run(accountId, g.name);
           if (before012 && g.plain) continue;
           if (q('SELECT 1 FROM groups WHERE account_id = ? AND name = ? COLLATE NOCASE').get(accountId, g.name)) continue;
-          const id = Number(q('INSERT INTO groups (account_id, name) VALUES (?, ?)').run(accountId, g.name).lastInsertRowid);
+          const id = Number(q('INSERT INTO groups (account_id, name, position) VALUES (?, ?, ?)').run(accountId, g.name, nextPosition('groups', accountId)).lastInsertRowid);
           setMembers(accountId, id, g.members);
           setFilter(accountId, id, g.filter);
         }
@@ -519,12 +535,12 @@ export function openDatabase(dataDir) {
 
     // ---- tags ----
 
-    tags: (accountId) => q('SELECT id, name, color FROM tags WHERE account_id = ? ORDER BY name COLLATE NOCASE, id').all(accountId).map((r) => ({ ...r })),
+    tags: (accountId) => q('SELECT id, name, color FROM tags WHERE account_id = ? ORDER BY position, name COLLATE NOCASE, id').all(accountId).map((r) => ({ ...r })),
 
     /** @throws DuplicateTag */
     createTag(accountId, name, color) {
       try {
-        const id = Number(q('INSERT INTO tags (account_id, name, color) VALUES (?, ?, ?)').run(accountId, name, color).lastInsertRowid);
+        const id = Number(q('INSERT INTO tags (account_id, name, color, position) VALUES (?, ?, ?, ?)').run(accountId, name, color, nextPosition('tags', accountId)).lastInsertRowid);
         return { id, name, color };
       } catch (error) { throw duplicate(error); }
     },

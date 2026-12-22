@@ -23,45 +23,18 @@ test('keeps the password encrypted and gives it back', () => {
   store.save('ann@team.test', 'secret-1');
   assert.ok(!readFileSync(file, 'utf8').includes('secret-1'), 'the plain password is never written');
   assert.deepEqual(store.load(), { address: 'ann@team.test', password: 'secret-1' });
-  assert.deepEqual(store.status(), { saved: true, address: 'ann@team.test', autoRevoke: true, days: 7, handoff: null });
+  assert.deepEqual(store.status(), { saved: true, address: 'ann@team.test', handoff: null });
   done();
 });
 
-test('forgets the password after 7 days without the app running signed in', () => {
+test('never expires: a year later it is still there, until forgotten', () => {
   const { store, clock, file, done } = setup();
   store.save('ann@team.test', 'secret-1');
-  clock.now += 7 * DAY;
-  assert.ok(store.load(), 'exactly 7 days is still fine');
-  clock.now += 1;
-  assert.equal(store.load(), null);
-  assert.equal(existsSync(file), false, 'the file is removed');
-  done();
-});
-
-test('use keeps it: touch starts the 7 days again, at most one write an hour', () => {
-  const { store, clock, file, done } = setup();
-  store.save('ann@team.test', 'secret-1');
-  const saved = readFileSync(file, 'utf8');
-  clock.now += 30 * 60 * 1000;
-  store.touch();
-  assert.equal(readFileSync(file, 'utf8'), saved, 'no write within the hour');
-  for (let i = 0; i < 10; i += 1) { clock.now += 6 * DAY; store.touch(); }
-  assert.ok(store.load(), 'used every 6 days for two months');
-  done();
-});
-
-test('with auto-forget off it stays until forgotten', () => {
-  const { store, clock, done } = setup();
-  assert.equal(store.setAutoRevoke(false), false, 'nothing saved: nothing to change');
-  store.save('ann@team.test', 'secret-1');
-  assert.equal(store.setAutoRevoke(false), true);
-  clock.now += 100 * DAY;
+  clock.now += 365 * DAY;
   assert.deepEqual(store.load(), { address: 'ann@team.test', password: 'secret-1' });
-  assert.equal(store.status().autoRevoke, false);
-  store.save('ann@team.test', 'secret-2');
-  assert.equal(store.status().autoRevoke, false, 'a new password keeps the choice');
   store.forget();
   assert.equal(store.load(), null);
+  assert.equal(existsSync(file), false, 'the file is removed');
   done();
 });
 

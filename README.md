@@ -8,7 +8,7 @@ Also: search with filters (`from:` `to:` `subject:` `has:attachment` `is:unread`
 
 In Settings: the app's language (English or Thai, also switchable on the sign-in screen) and Buddhist or Gregorian years in dates; the theme can follow the computer's light or dark setting, the list can be compact and the text larger, and **Backup** saves tags, hand moves, snoozes, saved replies and the signature to a file, to restore on another computer.
 
-In the desktop app, **Remember me** on the sign-in screen keeps the password encrypted by the system (Keychain on a Mac, DPAPI on Windows), so the app signs in by itself. It is forgotten on Sign out, when the password stops working, and after 7 days without the app running signed in (Settings → Sign-in on this PC can turn that off).
+In the desktop app, **Sign me in automatically** on the sign-in screen keeps the password encrypted by the system (Keychain on a Mac, DPAPI on Windows), so the app signs in by itself. It is kept until Sign out, until the password stops working, or until you choose Forget in Settings → Sign-in on this PC.
 
 Each agent installs it on their Windows PC or Mac and signs in with their own mail account. It talks to the mail server over IMAP and SMTP, like Outlook, so nothing is installed on the mail server.
 

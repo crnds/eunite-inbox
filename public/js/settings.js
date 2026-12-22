@@ -14,9 +14,9 @@ const read = (key) => { try { return localStorage.getItem(key); } catch { return
 const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private mode: not remembered */ } };
 
 // Appearance: applied by theme.js (also before the page paints). Each is kept on this computer only.
-const APPEARANCE = { theme: [THEME, ['light', 'dark', 'system'], 'light'], density: ['eunite-inbox-density', ['comfortable', 'compact'], 'comfortable'], text: ['eunite-inbox-text', ['xsmall', 'small', 'normal', 'large', 'larger'], 'normal'],
+const APPEARANCE = { theme: [THEME, ['light', 'dark', 'system'], 'light'], density: ['eunite-inbox-density', ['comfortable', 'compact'], 'compact'], text: ['eunite-inbox-text', ['xsmall', 'small', 'normal', 'large', 'larger'], 'small'],
   layout: ['eunite-inbox-layout', ['two', 'one'], 'two'],
-  sidebar: ['eunite-inbox-sidebar', ['compact', 'tightest'], 'compact'],
+  sidebar: ['eunite-inbox-sidebar', ['compact', 'tightest'], 'tightest'],
   groupCount: ['eunite-inbox-group-count', ['all', 'waiting'], 'all'] }; // the number next to each group: all conversations, or New + Waiting
 export const appearance = (name) => { const [key, values, fallback] = APPEARANCE[name]; const v = read(key); return values.includes(v) ? v : fallback; };
 export function setAppearance(name, value) {
@@ -24,6 +24,9 @@ export function setAppearance(name, value) {
   window.euniteAppearance?.();
   window.dispatchEvent(new Event('eunite-appearance')); // for what the page draws itself, e.g. the group counts
 }
+/** Customer-support mode (the 5 categories and their tools). On unless the agent turned it off; kept on this computer, read when the page loads. */
+const SUPPORT = 'eunite-inbox-support';
+export const supportMode = () => read(SUPPORT) !== 'off';
 export const theme = () => appearance('theme');
 export const setTheme = (value) => setAppearance('theme', value);
 
@@ -86,32 +89,26 @@ function rulesSection({ autoDoneDays, historyDays } = {}) {
 }
 
 /**
- * Remember me on this PC (desktop app only): whether the password is kept, and whether it is forgotten
- * after 7 days without the app running. Hidden where the system cannot encrypt it (or on a shared server).
+ * Remember me on this PC (desktop app only): whether the password is kept (until Sign out or Forget).
+ * Hidden where the system cannot encrypt it (or on a shared server).
  */
 async function rememberSection() {
   let status;
   try { status = await api('GET', 'remember'); } catch { status = { available: false }; }
   if (!status.available) return { element: '', save: async () => {} };
-  const autoRevoke = h('input', { type: 'checkbox', id: 'auto-revoke', checked: status.autoRevoke !== false, disabled: !status.saved });
   const line = h('p', { class: 'hint remember-status' });
   const forgetButton = h('button', { type: 'button', hidden: !status.saved, onclick: async () => {
     try { status = await api('DELETE', 'remember'); draw(); toast(t('Your password is no longer kept on this PC.')); } catch (error) { toast(error.message); }
   } }, t('Forget my password now'));
   const draw = () => {
     line.textContent = status.saved ? t('Your password is remembered for {email}, so the app signs in by itself.', { email: status.address })
-      : t('Your password is not kept on this PC. Tick Remember me when you sign in to keep it.');
-    autoRevoke.disabled = !status.saved;
+      : t('Your password is not kept on this PC. Tick Sign me in automatically when you sign in to keep it.');
     forgetButton.hidden = !status.saved;
   };
   draw();
   return {
-    element: h('fieldset', { class: 'notify-settings remember-settings' }, h('legend', {}, t('Sign-in on this PC')), line,
-      h('label', { class: 'check-line', for: 'auto-revoke' }, autoRevoke, t('Forget my password after {n} days without using the app', { n: status.days ?? 7 })),
-      h('p', { class: 'hint' }, t('Recommended. The days count from the last time the app was open and signed in.')), forgetButton),
-    async save() {
-      if (status.saved && autoRevoke.checked !== (status.autoRevoke !== false)) status = await api('PUT', 'remember', { autoRevoke: autoRevoke.checked });
-    },
+    element: h('fieldset', { class: 'notify-settings remember-settings' }, h('legend', {}, t('Sign-in on this PC')), line, forgetButton),
+    async save() {},
   };
 }
 
@@ -182,6 +179,8 @@ export async function openSettings(session = {}) {
   const years = h('select', { id: 'calendar', onchange: () => { yearsChosen = true; } }, [['gregory', t('Gregorian (2026)')], ['buddhist', t('Buddhist (2569)')]].map(([value, label]) => h('option', { value, selected: calendar() === value }, label)));
   const [signIn, version, mailbox] = await Promise.all([rememberSection(), versionSection(), mailboxSection()]);
   const delay = h('select', { id: 'send-delay' }, DELAYS.map((v) => h('option', { value: String(v), selected: v === sendDelay() }, v ? t('{n} seconds', { n: v }) : t('Off: send at once'))));
+  const support = h('input', { type: 'checkbox', id: 'support-mode', checked: supportMode() });
+  const plain = !supportMode();
   openDialog({
     title: t('Settings'),
     kind: 'settings',
@@ -194,9 +193,12 @@ export async function openSettings(session = {}) {
             h('div', {}, h('label', { for: 'calendar' }, t('Years in dates')), years)),
           h('p', { class: 'hint' }, t('Mail you send stays as you write it; only the app’s own words change. Saved on this computer only.'))),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Notifications')),
-          h('label', { class: 'check-line', for: 'notify' }, notify, t('Tell me when new mail is waiting for a reply')),
+          h('label', { class: 'check-line', for: 'notify' }, notify, plain ? t('Tell me when new mail arrives') : t('Tell me when new mail is waiting for a reply')),
           h('p', { class: 'hint' }, MAC ? t('A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.')
             : t('A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only.'))),
+        h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Customer support')),
+          h('label', { class: 'check-line', for: 'support-mode' }, support, t('Customer-support mode: sort mail into New, Waiting for Respond, Responded, Done and Other')),
+          h('p', { class: 'hint' }, t('Turn it off to use eUnite Inbox as a normal mail client: All mail is the main view, and the sorting, Mark done, Move to and Snooze tools are hidden. Groups and Tags stay. Saved on this computer only. The page reloads when you save.'))),
       ] },
       { id: 'appearance', label: t('Appearance'), icon: 'image', content: [
         h('fieldset', { class: 'themes' }, h('legend', {}, t('Appearance')),
@@ -211,11 +213,11 @@ export async function openSettings(session = {}) {
             h('div', {}, h('label', { for: 'list-layout' }, t('List layout')), select('list-layout', 'layout', [['two', t('Two lines')], ['one', t('One line')]]))),
           h('p', { class: 'hint' }, t('Saved on this computer only.'))),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Groups')),
-          h('label', { for: 'group-count' }, t('Number next to each group')),
-          select('group-count', 'groupCount', [['all', t('All conversations')], ['waiting', t('Waiting for a reply (New and Waiting for Respond)')]]),
+          !plain && h('label', { for: 'group-count' }, t('Number next to each group')),
+          !plain && select('group-count', 'groupCount', [['all', t('All conversations')], ['waiting', t('Waiting for a reply (New and Waiting for Respond)')]]),
           h('p', { class: 'hint' }, t('Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only.'))),
       ] },
-      { id: 'sorting', label: t('Sorting'), icon: 'inbox', content: [rulesSection(session)] },
+      !plain && { id: 'sorting', label: t('Sorting'), icon: 'inbox', content: [rulesSection(session)] },
       { id: 'writing', label: t('Writing'), icon: 'compose', content: [
         h('fieldset', { class: 'signature-settings' }, h('legend', {}, t('Signature')),
           h('p', { class: 'hint' }, t('Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.')),
@@ -242,6 +244,12 @@ export async function openSettings(session = {}) {
       write(SEND_DELAY, delay.value);
       if (notify.checked && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission();
       saved = true;
+      if (support.checked !== supportMode()) { // the sidebar and every list change: draw the whole app again, at the home view
+        write(SUPPORT, support.checked ? 'on' : 'off');
+        location.hash = support.checked ? '#/new' : '#/all';
+        location.reload();
+        return;
+      }
       // A new language or year style: draw the whole app again. The session stays signed in.
       if (language.value !== lang() || (yearsChosen && years.value !== calendar())) {
         setLang(language.value);

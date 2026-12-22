@@ -61,3 +61,46 @@ test('a rich message goes out as HTML with its pictures inline, and a plain-text
   assert.equal(parsed.attachments[0].filename, 'image-1.png');
   assert.equal(parsed.attachments[0].contentDisposition, 'inline');
 });
+
+const reply = (over = {}) => ({ mode: 'reply', to: 'kim@client.com', subject: 'Re: Broken export', files: [], ...over });
+const original = { subject: 'Broken export', from: { text: 'kim@client.com' }, to: { text: 'ann@team.com' }, date: new Date(0), text: 'It is broken.', html: '<p>It is broken.</p>', attachments: [], messageId: '<o@client.com>', references: ['<r0@client.com>'] };
+const sender = { address: 'ann@team.com', senderName: 'Ann' };
+
+for (const quote of ['true', 'false', undefined]) {
+  test(`a reply carries the signature below the message${quote === 'false' ? '' : ' and above the quoted mail'} (quote ${quote})`, async () => {
+    const { raw } = await buildMail(sender, reply({ html: '<p>Fixed now.</p>', quote, signature: `<p>Ann Lee</p><img src="${PNG}">` }), original);
+    const mail = await simpleParser(raw);
+    assert.equal(mail.inReplyTo, '<o@client.com>');
+    for (const body of [mail.text, mail.html]) {
+      assert.ok(body.indexOf('Fixed now.') >= 0 && body.indexOf('Fixed now.') < body.indexOf('Ann Lee'));
+      if (quote !== 'false') assert.ok(body.indexOf('Ann Lee') < body.indexOf('It is broken.'));
+      else assert.doesNotMatch(body, /It is broken/);
+    }
+    assert.equal(mail.attachments.filter((a) => a.contentType === 'image/png' && a.contentDisposition === 'inline').length, 1);
+  });
+}
+
+test('a reply with pictures in the message and in the signature keeps every picture, with its own cid', async () => {
+  const { raw } = await buildMail(sender, reply({ html: `<p>Look</p><img src="${PNG}">`, signature: `<p>Ann</p><img src="${PNG}">` }), original);
+  const mail = await simpleParser(raw);
+  const images = mail.attachments.filter((a) => a.contentType === 'image/png');
+  assert.equal(images.length, 2);
+  assert.notEqual(images[0].cid, images[1].cid);
+  const source = raw.toString().replace(/=\r?\n/g, '');
+  for (const image of images) assert.ok(source.includes(`cid:${image.cid}`), 'the HTML points at it');
+});
+
+test('a Thai signature and a very long thread do not lose the signature', async () => {
+  const long = { ...original, text: 'ข้อความเดิม\n'.repeat(5000), html: `<p>${'ข้อความเดิม<br>'.repeat(5000)}</p>` };
+  const { raw } = await buildMail(sender, reply({ text: 'ตอบแล้ว', signature: '<p>อันนา ซัพพอร์ต</p>' }), long);
+  const mail = await simpleParser(raw);
+  assert.match(mail.text, /ตอบแล้ว\s+อันนา ซัพพอร์ต/);
+  assert.ok(mail.html.indexOf('อันนา ซัพพอร์ต') < mail.html.indexOf('ข้อความเดิม'));
+});
+
+test('an empty or missing signature adds nothing to a reply', async () => {
+  for (const signature of ['', undefined, '<div><br></div>']) {
+    const mail = await simpleParser((await buildMail(sender, reply({ text: 'Done', signature }), original)).raw);
+    assert.doesNotMatch(mail.html, /class="signature"/);
+  }
+});

@@ -30,6 +30,7 @@ test('the kept summaries follow every change, and statuses that change with time
   const row = db.conversation(account.id, s2.id).messages[0];
   sync({ seen: [{ id: row.id, seen: true }] });
   assert.equal(list('new').items.find((c) => c.id === s2.id).unread, false);
+  assert.equal(list('all').counts.unread, list('all').items.filter((c) => c.unread).length, 'counts.unread is what a plain mail client shows');
   db.move(account.id, s2.id, 'done', row.id, T0);
   assert.deepEqual(subjects('done'), ['S2']);
   const tag = db.createTag(account.id, 'VIP', 'red');
@@ -51,7 +52,7 @@ test('the kept summaries follow every change, and statuses that change with time
   sync({ added: [mail(6, { subject: 'Re: S5', links: ['<5>'] })] });
   assert.deepEqual(subjects('new', T0 + 4 * DAY), []);
   assert.deepEqual(subjects('waiting', T0 + 4 * DAY), ['S3', 'S5']);
-  assert.deepEqual(list('waiting', T0 + 4 * DAY).counts, { new: 0, waiting: 2, responded: 1, done: 0, other: 0, snoozed: 0 });
+  assert.deepEqual({ ...list('waiting', T0 + 4 * DAY).counts, unread: 0 }, { unread: 0, new: 0, waiting: 2, responded: 1, done: 0, other: 0, snoozed: 0 });
 });
 
 test('a group lists every conversation with one of its addresses, and its counts follow a changed group at once', () => {
@@ -92,7 +93,7 @@ test('a group’s own filter: Waiting for Respond and Responded by who wrote las
     db.updateGroup(account.id, group.id, { filter });
     return listGrouped(config, db, mailbox, group.id, 100, at).items.map((c) => c.subject).sort();
   };
-  const categories = () => listConversations(config, db, mailbox, 'new', 100, at).counts;
+  const categories = () => { const { unread, ...rest } = listConversations(config, db, mailbox, 'new', 100, at).counts; return rest; };
   const before = categories();
   assert.deepEqual(before, { new: 1, waiting: 0, responded: 0, done: 2, other: 0, snoozed: 0 }, 'bob is Done after 14 days');
 
@@ -117,9 +118,10 @@ test('in a group, unanswered mail is unanswered however old: history Done shows 
   db.updateGroup(account.id, group.id, { filter: { awaiting: true } });
   const at = T0 + 30 * DAY;
   const listed = listConversations(config, db, mailbox, 'new', 100, at);
-  assert.deepEqual(listed.counts, { new: 1, waiting: 0, responded: 0, done: 1, other: 0, snoozed: 0 }, 'the categories keep the history rule');
+  assert.deepEqual(listed.counts, { new: 1, waiting: 0, responded: 0, done: 1, other: 0, snoozed: 0, unread: 2 }, 'the categories keep the history rule');
   const alice = listGrouped(config, db, mailbox, group.id, 100, at).items.find((c) => c.subject === 'S1');
   assert.equal(alice.status, 'waiting');
   assert.equal(alice.since, T0 + DAY, 'the wait counts from the client’s latest mail');
+  assert.equal(listGrouped(config, db, mailbox, group.id, 100, at, {}, true).items.length, 2, 'a plain mail client ignores the group’s filter');
   assert.deepEqual(listed.groupCounts[group.id], { all: 2, waiting: 2 }, 'and the group’s New + Waiting number counts it');
 });

@@ -4,6 +4,8 @@ import { signaturePreview, signatureEditor } from './signature.js';
 import { suggestRecipients } from './contacts.js';
 import { repliesMenu } from './replies.js';
 import { t, serverText } from './i18n.js';
+import { icon } from './ui.js';
+import { fileKind, FILE_ICONS } from './file-kind.js';
 
 const SAVE_AFTER_MS = 600;
 
@@ -39,8 +41,14 @@ export function composer(o) {
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { files.push(...picker.files); picker.value = ''; drawFiles(); } });
   const problem = h('p', { class: 'problem', role: 'alert' });
   const total = () => files.reduce((sum, f) => sum + f.size, 0) + editor.pictureBytes(); // pictures in the text go out as attachments too
+  // The same icon and colour as the attachment cards in a mail, smaller.
+  const fileChip = (f) => {
+    const { kind, label } = fileKind(f.name, f.type);
+    return h('span', { class: 'file-chip' }, h('span', { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind])),
+      h('span', { class: 'file-chip-name' }, f.name), h('small', {}, [label, fileSize(f.size)].filter(Boolean).join(' · ')));
+  };
   function drawFiles() {
-    fileList.replaceChildren(...files.map((f) => h('li', {}, h('span', {}, `${f.name} (${fileSize(f.size)})`),
+    fileList.replaceChildren(...files.map((f) => h('li', {}, fileChip(f),
       h('button', { type: 'button', class: 'link', 'aria-label': t('Remove {name}', { name: f.name }), onclick: () => { files = files.filter((x) => x !== f); drawFiles(); } }, t('Remove')))));
     checkSize();
   }
@@ -135,6 +143,7 @@ export function composer(o) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (total() > o.maxBytes) { checkSize(); return; }
+    await signature.settled();
     const data = new FormData();
     for (const name of ['to', 'cc', 'bcc', 'subject']) data.append(name, form.elements[name].value);
     data.append('text', editor.text());

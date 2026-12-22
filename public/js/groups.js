@@ -3,6 +3,7 @@
 import { h, api } from './util.js';
 import { icon, openDialog } from './ui.js';
 import { t } from './i18n.js';
+import { supportMode } from './settings.js';
 
 /** As typed, written the way the server keeps it: 'ABC.com' → '@abc.com'. The server checks it properly on Save. */
 const tidy = (text) => {
@@ -55,7 +56,7 @@ export function editGroup({ group = null } = {}) {
         h('div', { class: 'member-add' }, entry, h('button', { type: 'button', onclick: () => { add(); entry.focus(); } }, icon('plus'), t('Add'))),
         h('p', { class: 'hint', id: 'group-member-hint' }, t('@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.')),
         h('label', { for: 'group-name' }, t('Name')), name,
-        h('fieldset', { class: 'group-filter' }, h('legend', {}, t('Filter')), ...awaiting.element, ...answered.element,
+        supportMode() && h('fieldset', { class: 'group-filter' }, h('legend', {}, t('Filter')), ...awaiting.element, ...answered.element,
           h('p', { class: 'hint' }, t('Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected.'))),
       ],
       async onSubmit() {

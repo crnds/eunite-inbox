@@ -8,10 +8,11 @@
     const theme = read('eunite-inbox-theme');
     const text = read('eunite-inbox-text');
     root.dataset.theme = theme === 'dark' || (theme === 'system' && systemDark.matches) ? 'dark' : 'light';
-    root.dataset.density = read('eunite-inbox-density') === 'compact' ? 'compact' : 'comfortable';
+    root.dataset.density = read('eunite-inbox-density') === 'comfortable' ? 'comfortable' : 'compact';
     root.dataset.layout = read('eunite-inbox-layout') === 'one' ? 'one' : 'two';
-    root.dataset.sidebar = read('eunite-inbox-sidebar') === 'tightest' ? 'tightest' : 'compact';
-    root.dataset.text = ['xsmall', 'small', 'large', 'larger'].includes(text) ? text : 'normal';
+    root.dataset.sidebar = read('eunite-inbox-sidebar') === 'compact' ? 'compact' : 'tightest';
+    root.dataset.text = ['xsmall', 'normal', 'large', 'larger'].includes(text) ? text : 'small';
+    root.dataset.support = read('eunite-inbox-support') === 'off' ? 'off' : 'on';
     root.lang = read('eunite-inbox-lang') === 'th' ? 'th' : 'en'; // Thai fonts and line breaking from the first frame
   };
   apply();

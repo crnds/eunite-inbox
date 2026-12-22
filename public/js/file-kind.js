@@ -26,3 +26,6 @@ export function fileKind(name = '', type = '') {
   const kind = KIND_OF_EXT.get(ext) ?? BY_TYPE.find(([re]) => re.test(type.toLowerCase()))?.[1] ?? 'other';
   return { kind, label };
 }
+
+/** The icon name (see `.icon-*` in app.css) for each kind. */
+export const FILE_ICONS = { sheet: 'file-sheet', doc: 'file-doc', slides: 'file-slides', pdf: 'file-pdf', archive: 'file-zip', image: 'file-image', text: 'file-text', audio: 'file-audio', video: 'file-video', calendar: 'file-calendar', other: 'file' };

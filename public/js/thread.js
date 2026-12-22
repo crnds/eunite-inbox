@@ -7,7 +7,7 @@ import { snoozeMenu, wakeText } from './snooze.js';
 import { t } from './i18n.js';
 import { pdfViewer } from './pdf-viewer.js';
 import { imageViewer } from './image-viewer.js';
-import { fileKind } from './file-kind.js';
+import { fileKind, FILE_ICONS } from './file-kind.js';
 
 const DAY = 86_400_000;
 
@@ -84,8 +84,6 @@ async function preview(ref, a) {
     body: [body, h('a', { class: 'preview-download', href: source.attachmentUrl(ref, a.index), download: a.name }, t('Download ({size})', { size: fileSize(a.size) }))] });
 }
 
-const FILE_ICONS = { sheet: 'file-sheet', doc: 'file-doc', slides: 'file-slides', pdf: 'file-pdf', archive: 'file-zip', image: 'file-image', text: 'file-text', audio: 'file-audio', video: 'file-video', calendar: 'file-calendar', other: 'file' };
-
 /** One attachment: a square with its type's icon (or, for a picture that may be previewed, the picture itself), its name and size, and Preview. */
 function attachmentCard(ref, a) {
   const { kind, label } = fileKind(a.name, a.type);
@@ -160,7 +158,7 @@ export class ThreadView {
     const ids = conversation.tags ?? [];
     this.tagButton.hidden = !conversation.status; // a mail found by search is not a sorted conversation
     this.unreadButton.hidden = !conversation.status;
-    this.snoozeButton.hidden = !['new', 'waiting', 'responded', 'other'].includes(conversation.status);
+    this.snoozeButton.hidden = this.settings.support === false || !['new', 'waiting', 'responded', 'other'].includes(conversation.status);
     this.unreadButton.textContent = conversation.unread ? t('Mark read') : t('Mark unread');
     const focused = this.chips.contains(document.activeElement);
     this.chips.replaceChildren(...ids.map(this.tagById).filter(Boolean).map((tg) =>
@@ -176,9 +174,10 @@ export class ThreadView {
     this.#drawTags(conversation);
     if (conversation.status) {
       this.element.dataset.status = conversation.status;
-      this.standing.textContent = standing(conversation, this.settings.autoDoneDays);
+      this.standing.textContent = this.settings.support === false ? '' : standing(conversation, this.settings.autoDoneDays);
+      this.standing.hidden = this.settings.support === false;
       const focused = this.moves.contains(document.activeElement) && document.activeElement.value;
-      this.moves.replaceChildren(...MOVES[conversation.status].map(([to, label], i) =>
+      this.moves.replaceChildren(...(this.settings.support === false ? [] : MOVES[conversation.status]).map(([to, label], i) =>
         h('button', { type: 'button', value: to, class: i === 0 ? 'primary' : '', onclick: () => this.onMove(this.data, to) }, label)));
       if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
     } else this.standing.textContent = this.role ? t('In {folder} on the mail server.', { folder: FOLDER_ROLES[this.role] ?? t('this folder') }) : t('From the mail server. This mail is not in a sorted conversation.');

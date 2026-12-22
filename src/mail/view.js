@@ -106,16 +106,19 @@ function cachedSummaries(config, db, mailbox, now) {
   return [...cache.items.values()];
 }
 
-function summaries(config, db, mailbox, now) {
+/** `plain`: a plain mail client, where a group's Waiting/Responded filter is ignored. */
+function summaries(config, db, mailbox, now, plain = false) {
   const all = cachedSummaries(config, db, mailbox, now);
   const counts = Object.fromEntries(VIEWS.map((c) => [c, 0]));
   const tagCounts = {};
+  counts.unread = 0; // conversations with unread mail: the number a plain mail client shows
   for (const c of all) {
     counts[c.status] += 1;
+    if (c.unread) counts.unread += 1;
     for (const t of c.tags) tagCounts[t] = (tagCounts[t] ?? 0) + 1;
   }
   // Groups are read fresh each time, so a changed group needs no re-sorting. `waiting`: New and Waiting for Respond.
-  const groups = db.groups?.(mailbox.account.id) ?? [];
+  const groups = (db.groups?.(mailbox.account.id) ?? []).map((g) => (plain ? { ...g, filter: { awaiting: false, answered: false } } : g));
   const groupCounts = {};
   for (const g of groups) {
     const n = { all: 0, waiting: 0 };
@@ -159,8 +162,8 @@ export function listTagged(config, db, mailbox, tagId, limit, now = Date.now(), 
 }
 
 /** Every conversation with an address of this group in it, whatever its category, newest first. Null if there is no such group. */
-export function listGrouped(config, db, mailbox, groupId, limit, now = Date.now(), filters = {}) {
-  const { all, counts, tagCounts, groupCounts, groups } = summaries(config, db, mailbox, now);
+export function listGrouped(config, db, mailbox, groupId, limit, now = Date.now(), filters = {}, plain = false) {
+  const { all, counts, tagCounts, groupCounts, groups } = summaries(config, db, mailbox, now, plain);
   const group = groups.find((g) => g.id === groupId);
   if (!group) return null;
   const items = shape(all.filter((c) => groupShows(c, group)).map(asInGroup), newestFirst, filters);

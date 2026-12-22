@@ -142,6 +142,59 @@ test('the signature is kept per account, cleaned, and added to mail with its log
   assert.equal((await ann.get('/api/signature')).body.html, '', 'an empty editor removes the signature');
 });
 
+test('a reply and a reply-all carry the stored signature; another account never gets it', async () => {
+  const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  await ann.request('PUT', '/api/signature', { html: `<p><b>Ann Reply Sig</b></p><img src="${logo}" width="120">` });
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Signed reply please', text: 'Question?' });
+  const c = await ann.until('new', 'Signed reply please');
+  const last = (await ann.get(`/api/conversations/${c.id}`)).body.messages.at(-1);
+  for (const quote of ['true', 'false']) {
+    const sent = await ann.send({ mode: 'reply', folder: last.folder, uid: last.uid, to: KIM, subject: 'Re: Signed reply please', text: `Answer ${quote}`, quote, signature: true });
+    assert.deepEqual(sent.body.warnings, []);
+    const kim = (await received(KIM)).replace(/=\r?\n/g, '');
+    assert.match(kim, /Ann Reply Sig/);
+    assert.match(kim, /cid:signature-1-/);
+    assert.match(kim, new RegExp(`Answer ${quote}`));
+  }
+  const sentCopy = await withImap(ANN, 'Sent', async (client) => (await client.fetchOne('*', { source: true })).source.toString());
+  assert.match(sentCopy, /Ann Reply Sig/, 'the copy in Sent has it too');
+  assert.match((await received(KIM)), /In-Reply-To: <[^>]+>/i);
+
+  // Another account, no signature saved: nothing is borrowed, and the agent is told.
+  const other = await bob.send({ mode: 'new', to: KIM, subject: 'Bob mail', text: 'hi', signature: true });
+  assert.match(other.body.warnings.join(' '), /signature is not saved/);
+  assert.doesNotMatch(await received(KIM), /Ann Reply Sig/);
+  await ann.request('PUT', '/api/signature', { html: '' });
+});
+
+test('tags and groups keep the order the agent gave them; new ones go last; each account has its own order', async () => {
+  const names = async (kind, who = ann) => (await who.get(`/api/${kind}`)).body.items.map((x) => x.name);
+  const mine = async (kind, who = ann) => (await names(kind, who)).filter((n) => /^(Zed order|Aaa added)/.test(n));
+  const make = async (kind, name, who = ann) => (await who.request('POST', `/api/${kind}`, kind === 'tags' ? { name, color: 'blue' } : { name, members: [] })).body;
+  for (const kind of ['tags', 'groups']) {
+    const [b, a, c] = [await make(kind, 'Zed order B'), await make(kind, 'Zed order A'), await make(kind, 'Zed order C')];
+    const before = await names(kind);
+    assert.deepEqual(before.filter((n) => n.startsWith('Zed order')), ['Zed order A', 'Zed order B', 'Zed order C'], 'by name until the agent orders them');
+    const all = (await ann.get(`/api/${kind}`)).body.items.map((x) => x.id);
+    const wanted = [c.id, b.id, a.id, ...all.filter((id) => ![a.id, b.id, c.id].includes(id))];
+    const saved = await ann.request('PUT', `/api/${kind}/order`, { ids: wanted });
+    assert.equal(saved.status, 200);
+    assert.deepEqual((await ann.get(`/api/${kind}`)).body.items.map((x) => x.id), wanted);
+    const fresh = await make(kind, 'Aaa added later');
+    assert.equal((await names(kind)).at(-1), 'Aaa added later', 'a new one goes last');
+    // Unknown ids and other accounts' ids are ignored; the rest keep their order.
+    const half = await ann.request('PUT', `/api/${kind}/order`, { ids: [a.id, 999999] });
+    assert.equal(half.status, 200);
+    assert.equal((await mine(kind))[0], 'Zed order A');
+    assert.equal((await ann.request('PUT', `/api/${kind}/order`, { ids: ['x'] })).status, 400);
+    // Bob cannot move Ann's, and has his own order.
+    await bob.request('PUT', `/api/${kind}/order`, { ids: [fresh.id, a.id] });
+    assert.equal((await mine(kind))[0], 'Zed order A');
+    assert.deepEqual(await mine(kind, bob), []);
+    for (const x of [a, b, c, fresh]) await ann.request('DELETE', `/api/${kind}/${x.id}`);
+  }
+});
+
 test('read and unread are set on the mail server too, for one or many conversations', async () => {
   await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Flag me', text: 'x' });
   const c = await ann.until('new', 'Flag me');

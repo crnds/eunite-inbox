@@ -83,6 +83,7 @@ test('a conversation reads newest first: only the newest mail is open, and the r
 });
 
 test('a link in a mail opens in the default browser, not in a new app window', async () => {
+  await page.evaluate(() => { document.documentElement.dataset.text = 'normal'; }); // Playwright cannot click inside a zoomed frame (Small text zooms the mail)
   await page.getByRole('link', { name: /Report is blank/ }).click();
   const first = page.locator('.turns > .turn').last(); // the client's first mail, at the bottom
   await first.waitFor();
@@ -101,6 +102,7 @@ test('a link in a mail opens in the default browser, not in a new app window', a
 });
 
 test('right-click a picture in a mail: a menu to save it', async () => {
+  await page.evaluate(() => { document.documentElement.dataset.text = 'normal'; }); // Playwright cannot click inside a zoomed frame (Small text zooms the mail)
   const first = page.locator('.turns > .turn').last();
   const picture = first.frameLocator('iframe[title^="Mail from"]').getByRole('img', { name: 'Chart' });
   await picture.waitFor();
@@ -441,6 +443,131 @@ test('a signature with a pasted logo is made in Settings and shown in new mail',
   await page.getByRole('button', { name: 'Discard' }).click();
 });
 
+test('a reply is signed even when the signature loads late or fails at first; unticking leaves it out', async () => {
+  const sentSignature = async (arrange, act) => {
+    let body = null;
+    const capture = (route) => { body = route.request().postData(); return route.continue(); };
+    await page.route('**/api/send', capture);
+    await page.evaluate(() => { location.hash = '#/responded'; });
+    await arrange();
+    await page.getByRole('link', { name: /Report is blank/ }).click();
+    await page.locator('.answer.offer').getByRole('button', { name: 'Reply', exact: true }).click();
+    await page.getByLabel('Message').fill('Signed answer');
+    await act();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    for (let i = 0; i < 100 && body === null; i += 1) await page.waitForTimeout(100);
+    await page.unroute('**/api/send', capture);
+    assert.ok(body, 'the mail was sent');
+    return /name="signature"\r\n\r\n(true|false)/.exec(body)[1];
+  };
+  const reload = async () => { await page.reload(); await page.getByRole('link', { name: /Report is blank/ }).waitFor(); };
+
+  // Normal: the preview shows, the mail is signed.
+  assert.equal(await sentSignature(reload, () => page.locator('.signature-preview').getByText('Ann Support').waitFor()), 'true');
+
+  // The signature cannot be read twice in a row: it is retried, then shown.
+  let failures = 0;
+  const flaky = (route) => (failures++ < 2 ? route.abort() : route.continue());
+  await page.route('**/api/signature', flaky);
+  assert.equal(await sentSignature(reload, () => page.locator('.signature-preview').getByText('Ann Support').waitFor()), 'true');
+  assert.ok(failures >= 3, 'it tried again');
+  await page.unroute('**/api/signature', flaky);
+
+  // Send pressed at once, while the signature is still being fetched.
+  const slow = async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); };
+  await page.route('**/api/signature', slow);
+  assert.equal(await sentSignature(reload, async () => {}), 'true');
+  await page.unroute('**/api/signature', slow);
+
+  // Always failing: the note shows and the mail is still signed (the server holds the signature).
+  const dead = (route) => route.abort();
+  await page.route('**/api/signature', dead);
+  assert.equal(await sentSignature(reload, () => page.getByText('Your signature could not be loaded here').waitFor({ timeout: 10000 })), 'true');
+  await page.unroute('**/api/signature', dead);
+
+  // Left out by the agent.
+  assert.equal(await sentSignature(reload, async () => {
+    await page.locator('.signature-preview').getByText('Ann Support').waitFor();
+    await page.getByRole('checkbox', { name: 'Add my signature' }).uncheck();
+  }), 'false');
+  await page.evaluate(() => { location.hash = '#/all'; });
+});
+
+test('Compose mail is a circle with an icon, and opens into a pill with its label on hover', async () => {
+  const compose = page.locator('.topbar .compose');
+  await page.mouse.move(600, 400);
+  await page.waitForTimeout(400);
+  const circle = await compose.boundingBox();
+  assert.ok(Math.abs(circle.width - circle.height) < 2 && circle.height <= 44, `Compose is a circle until hovered: ${circle.width}x${circle.height}`);
+  await compose.hover();
+  await page.waitForTimeout(500);
+  const pill = await compose.boundingBox();
+  assert.ok(pill.width > circle.width * 2.5 && pill.height === circle.height && await compose.evaluate((e) => getComputedStyle(e).borderRadius) === '9999px', `hover opens it into a pill: ${pill.width}px`);
+  assert.equal(await compose.getByText('Compose mail').evaluate((e) => getComputedStyle(e).opacity), '1');
+  await page.mouse.move(600, 400);
+});
+
+test('groups and tags are put in the agent’s own order: drag in the sidebar, or Move up / Move down; it is kept', async () => {
+  const api = (method, path, body) => page.evaluate(([m, p, b]) => fetch(`/api/${p}`, { method: m, body: b && JSON.stringify(b), headers: b ? { 'Content-Type': 'application/json' } : {} }).then((r) => r.json()), [method, path, body]);
+  const made = [];
+  for (const name of ['Order one', 'Order two', 'Order three']) made.push((await api('POST', 'tags', { name, color: 'blue' })).id);
+  await page.reload();
+  const tagNames = () => page.locator('.tag-list:not(.group-list) li[data-id] .nav-label').allTextContents();
+  const mine = async () => (await tagNames()).filter((n) => n.startsWith('Order '));
+  await page.locator('.tag-list:not(.group-list) li[data-id]').first().waitFor();
+  assert.deepEqual(await mine(), ['Order one', 'Order three', 'Order two'], 'by name at first');
+
+  const row = (name) => page.locator('.tag-list:not(.group-list) li[data-id]', { hasText: name });
+  await row('Order two').dragTo(row('Order one'), { targetPosition: { x: 40, y: 2 } }); // upper half: before it
+  await page.waitForFunction(async () => (await fetch('/api/tags').then((r) => r.json())).items.map((t) => t.name).filter((n) => n.startsWith('Order '))[0] === 'Order two');
+  assert.deepEqual(await mine(), ['Order two', 'Order one', 'Order three']);
+
+  await row('Order two').dragTo(row('Order three'), { targetPosition: { x: 40, y: 20 } }); // lower half: after it
+  await page.waitForFunction(async () => (await fetch('/api/tags').then((r) => r.json())).items.map((t) => t.name).filter((n) => n.startsWith('Order ')).join() === 'Order one,Order three,Order two');
+  assert.deepEqual(await mine(), ['Order one', 'Order three', 'Order two']);
+
+  await page.reload();
+  await page.locator('.tag-list:not(.group-list) li[data-id]').first().waitFor();
+  assert.deepEqual(await mine(), ['Order one', 'Order three', 'Order two'], 'kept after a reload');
+
+  // The menu does the same for keyboards.
+  await row('Order two').hover();
+  await row('Order two').getByRole('button', { name: /Options for tag/ }).click();
+  await page.getByRole('menuitem', { name: 'Move up' }).or(page.getByRole('button', { name: 'Move up' })).click();
+  await page.waitForFunction(async () => (await fetch('/api/tags').then((r) => r.json())).items.map((t) => t.name).filter((n) => n.startsWith('Order ')).join() === 'Order one,Order two,Order three');
+  assert.deepEqual(await mine(), ['Order one', 'Order two', 'Order three']);
+
+  // Groups too.
+  const groupNames = () => page.locator('.group-list li[data-id] .nav-label').allTextContents();
+  const [firstGroup, ...others] = await groupNames();
+  const lastGroup = others.at(-1);
+  await page.locator('.group-list li[data-id]', { hasText: lastGroup }).dragTo(page.locator('.group-list li[data-id]').first(), { targetPosition: { x: 40, y: 2 } });
+  await page.waitForFunction((n) => document.querySelector('.group-list li[data-id] .nav-label')?.textContent === n, lastGroup);
+  assert.deepEqual((await groupNames()).slice(0, 2), [lastGroup, firstGroup]);
+  await page.reload();
+  await page.locator('.group-list li[data-id]').first().waitFor();
+  assert.equal((await groupNames())[0], lastGroup, 'kept after a reload');
+
+  for (const id of made) await api('DELETE', `tags/${id}`);
+  await page.evaluate(() => { location.hash = '#/all'; });
+});
+
+test('files attached to a new mail show the same type icons as the cards in a mail', async () => {
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  await page.locator('.compose-dialog input[type=file][multiple]').setInputFiles([
+    { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') },
+    { name: 'sheet.xlsx', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('x') },
+    { name: 'notes.bin', mimeType: 'application/octet-stream', buffer: Buffer.from('x') },
+  ]);
+  const icons = page.locator('.compose-dialog .files .file-icon');
+  await icons.nth(2).waitFor();
+  assert.deepEqual(await icons.evaluateAll((els) => els.map((e) => [...e.classList].find((c) => c.startsWith('file-kind-')))), ['file-kind-image', 'file-kind-sheet', 'file-kind-other']);
+  for (const el of await icons.all()) assert.ok((await el.locator('.icon').boundingBox()).width > 10, 'the icon is drawn');
+  await page.getByRole('button', { name: 'Remove logo.svg' }).click();
+  assert.equal(await icons.count(), 2);
+  await page.getByRole('button', { name: 'Discard' }).click();
+});
+
 test('appearance: the theme can follow Windows or macOS; the list can be compact; text size scales the whole screen', async () => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await openSettings('Appearance');
@@ -448,15 +575,19 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
   await page.getByRole('combobox', { name: 'List density' }).selectOption('compact');
   const compose = page.locator('.topbar .compose');
   assert.equal(await page.locator('nav .compose').count(), 0, 'Compose mail is in the top bar, not the sidebar');
-  assert.ok((await compose.boundingBox()).height <= 44 && await compose.evaluate((e) => getComputedStyle(e).borderRadius) === '9999px', 'Compose is a pill');
+  assert.ok((await compose.boundingBox()).height <= 44 && await compose.evaluate((e) => getComputedStyle(e).borderRadius) === '9999px', 'Compose is round');
   const first = page.locator('nav .small-item').first();
   const size = async () => [(await first.boundingBox()).height, await first.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))];
+  await page.getByRole('combobox', { name: 'Text size' }).selectOption('normal');
+  await page.getByRole('combobox', { name: 'Sidebar spacing' }).selectOption('compact');
   const normal = await size();
   // Sidebar spacing: Compact is the default; Tightest packs the sidebar closer, and the choice is on <html>.
   const category = page.locator('nav .category').first();
   const compactRows = [normal[0], (await category.boundingBox()).height];
-  assert.ok(compactRows[0] < 44 && compactRows[1] < 40, `Compact is the default: Compose ${compactRows[0]}px, a category ${compactRows[1]}px`);
+  assert.ok(compactRows[0] < 44 && compactRows[1] < 40, `Compact: Compose ${compactRows[0]}px, a category ${compactRows[1]}px`);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.sidebar), 'compact');
+  const heights = await page.locator('nav .category, nav .all-mail, nav .small-item, nav .tag-item').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height)));
+  assert.ok(heights.length > 8 && new Set(heights).size === 1, `every sidebar row has the same height: ${[...new Set(heights)]}`);
   await page.getByRole('combobox', { name: 'Sidebar spacing' }).selectOption('tightest');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.sidebar), 'tightest');
   assert.ok((await size())[0] < compactRows[0] && (await category.boundingBox()).height < compactRows[1], 'Tightest is shorter still');
@@ -484,8 +615,8 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
   await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light'); // follows the system while the app is open
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await page.waitForFunction(() => document.documentElement.dataset.density === 'comfortable');
-  assert.deepEqual(await look(), { theme: 'light', density: 'comfortable', layout: 'two', sidebar: 'compact', text: 'normal' }, 'Cancel puts it all back');
+  await page.waitForFunction(() => document.documentElement.dataset.text === 'small');
+  assert.deepEqual(await look(), { theme: 'light', density: 'compact', layout: 'two', sidebar: 'tightest', text: 'small' }, 'Cancel puts it all back');
 });
 
 test('the dark theme is chosen in Settings and kept after a reload', async () => {
@@ -596,7 +727,7 @@ test('a spinner shows while signing in and while the list waits for the mail ser
   await page.unroute('**/api/session');
 });
 
-test('Remember me: the app signs in by itself after a restart, until 7 days without use or Sign out', async () => {
+test('Sign me in automatically: the app signs in by itself after a restart, with no time limit, until Sign out', async () => {
   const file = path.join(dir, 'remember.json');
   const signOut = async () => {
     await page.getByRole('button', { name: /^Account/ }).click();
@@ -607,10 +738,10 @@ test('Remember me: the app signs in by itself after a restart, until 7 days with
   const inbox = () => page.locator('nav').getByRole('link', { name: /^Waiting for Respond/ }).waitFor();
 
   await signOut();
-  assert.equal(await page.getByLabel('Remember me on this PC').isChecked(), false, 'unticked unless the agent ticks it');
+  assert.equal(await page.getByLabel('Sign me in automatically').isChecked(), false, 'unticked unless the agent ticks it');
   await page.getByLabel('Email').fill(ANN);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByLabel('Remember me on this PC').check();
+  await page.getByLabel('Sign me in automatically').check();
   await page.getByRole('button', { name: 'Sign in' }).click();
   await inbox();
   assert.ok(existsSync(file));
@@ -619,26 +750,20 @@ test('Remember me: the app signs in by itself after a restart, until 7 days with
   await restart();
   await inbox(); // no sign-in form
 
-  // Settings: auto-forget is on, and can be turned off.
+  // Settings: the password is kept, with no expiry option.
   await openSettings('Account and data');
   const box = page.getByRole('group', { name: 'Sign-in on this PC' });
   await box.getByText(`Your password is remembered for ${ANN}`).waitFor();
-  assert.equal(await box.getByLabel('Forget my password after 7 days without using the app').isChecked(), true, 'on by default');
+  assert.equal(await box.getByLabel(/Forget my password after/).count(), 0, 'no expiry option');
   await page.getByRole('button', { name: 'Cancel' }).click();
 
-  // 8 days without the app: forgotten, and the form is back with the address filled in.
-  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), lastActive: Date.now() - 8 * 86_400_000 }));
+  // A year without the app (an old file with lastActive): still signed in.
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), lastActive: Date.now() - 365 * 86_400_000 }));
   await restart();
-  await page.getByLabel('Password').waitFor();
-  assert.equal(existsSync(file), false);
-
-  // Sign out forgets it too.
-  await page.getByLabel('Email').fill(ANN);
-  await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByLabel('Remember me on this PC').check();
-  await page.getByRole('button', { name: 'Sign in' }).click();
   await inbox();
   assert.ok(existsSync(file));
+
+  // Sign out forgets it.
   await signOut();
   assert.equal(existsSync(file), false);
   await page.getByLabel('Email').fill(ANN);
@@ -752,14 +877,15 @@ test('a new client mail lands on top of the open conversation, and Collapse all 
   await page.getByRole('link', { name: /Report is blank/ }).click();
   const turns = page.locator('.turns > .turn');
   await turns.nth(1).waitFor();
+  const before = await turns.count(); // earlier tests add replies of their own
   await deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject: 'Re: Report is blank', inReplyTo: '<blank@client.test>', references: '<blank@client.test>', text: 'Still blank today.' });
   await page.getByRole('button', { name: 'Fetch new mail' }).click();
-  await page.waitForFunction(() => document.querySelectorAll('.turns > .turn').length === 3);
+  await page.waitForFunction((n) => document.querySelectorAll('.turns > .turn').length === n + 1, before);
   assert.match(await turns.nth(0).locator('.turn-head').textContent(), /^Kim Lee/);
   assert.equal(await turns.nth(0).locator('.turn-head').getAttribute('aria-expanded'), 'true');
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('button', { name: 'Collapse all' }).click();
-  assert.deepEqual(await turns.locator('.turn-head').evaluateAll((heads) => heads.map((b) => b.getAttribute('aria-expanded'))), ['true', 'false', 'false'], 'Collapse all keeps the newest open');
+  assert.deepEqual(await turns.locator('.turn-head').evaluateAll((heads) => heads.map((b) => b.getAttribute('aria-expanded'))), ['true', ...Array(before).fill('false')], 'Collapse all keeps the newest open');
   await turns.nth(2).locator('.turn-head').click();
   assert.equal(await turns.nth(2).locator('.turn-head').getAttribute('aria-expanded'), 'true', 'a click opens an older one');
 });

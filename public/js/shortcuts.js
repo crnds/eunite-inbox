@@ -2,6 +2,7 @@
 import { h, MOD } from './util.js';
 import { openDialog } from './ui.js';
 import { t } from './i18n.js';
+import { supportMode } from './settings.js';
 
 /** Keys and what they do; the words are translated when shown. */
 export const SHORTCUTS = [
@@ -24,7 +25,7 @@ export function showShortcuts() {
   openDialog({
     title: t('Keyboard shortcuts'), cancel: t('Close'),
     body: [h('p', { class: 'hint' }, t('They work when you are not typing in a field.')),
-      h('dl', { class: 'shortcuts' }, SHORTCUTS.flatMap(([keys, what]) => [h('dt', {}, keys.split(' / ').map((k) => h('kbd', {}, k))), h('dd', {}, t(what, { mod: MOD }))]))],
+      h('dl', { class: 'shortcuts' }, SHORTCUTS.filter(([keys]) => keys !== 'e' || supportMode()).flatMap(([keys, what]) => [h('dt', {}, keys.split(' / ').map((k) => h('kbd', {}, k))), h('dd', {}, t(what, { mod: MOD }))]))],
   });
 }
 

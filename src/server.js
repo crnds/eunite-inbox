@@ -50,7 +50,6 @@ export async function createServer(config, { logger = true, remember = null, upd
   const byAccount = new AttemptLimiter({ limit: 8, windowMs: QUARTER_HOUR });
   const sweeper = setInterval(() => {
     sessions.sweep(); byIp.sweep(); byAccount.sweep();
-    if (mailboxes.size) remember?.touch(); // the app is running signed in: Remember me's 7 days start again
   }, 60_000);
   sweeper.unref();
 
@@ -176,11 +175,6 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   app.get('/api/remember', { config: { open: true } }, async () => (remember?.available() ? { available: true, ...remember.status() } : { available: false }));
 
-  app.put('/api/remember', { schema: { body: { type: 'object', required: ['autoRevoke'], properties: { autoRevoke: { type: 'boolean' } } } } }, async (req) => {
-    if (!remember?.available() || !remember.setAutoRevoke(req.body.autoRevoke)) throw new HttpError(404, 'No password is remembered on this PC.');
-    return remember.status();
-  });
-
   app.delete('/api/remember', async () => {
     remember?.forget();
     return { available: Boolean(remember?.available()), ...(remember?.available() ? remember.status() : {}) };
@@ -240,15 +234,15 @@ export async function createServer(config, { logger = true, remember = null, upd
   app.get('/api/conversations', {
     schema: { querystring: { type: 'object', properties: {
       category: { enum: [...VIEWS, ALL] }, tag: { type: 'integer' }, group: { type: 'integer' }, limit: { type: 'integer', minimum: 1, maximum: 5000, default: 100 },
-      unread: { type: 'boolean' }, attachments: { type: 'boolean' }, reverse: { type: 'boolean' },
+      unread: { type: 'boolean' }, attachments: { type: 'boolean' }, reverse: { type: 'boolean' }, plain: { type: 'boolean' },
     } } },
   }, async (req) => {
-    const { category, tag, group, limit, unread, attachments, reverse } = req.query;
+    const { category, tag, group, limit, unread, attachments, reverse, plain } = req.query;
     const filters = { unread, attachments, reverse };
     if (!category && tag === undefined && group === undefined) throw new HttpError(400, 'Choose a category, a tag or a group.');
     // On the very first visit, wait for the newest mail instead of showing an empty list.
     if (!db.folder(req.mailbox.account.id, config.incomingFolders[0])) await req.mailbox.sync();
-    const found = group !== undefined ? listGrouped(config, db, req.mailbox, group, limit, Date.now(), filters)
+    const found = group !== undefined ? listGrouped(config, db, req.mailbox, group, limit, Date.now(), filters, plain)
       : tag !== undefined ? listTagged(config, db, req.mailbox, tag, limit, Date.now(), filters)
         : listConversations(config, db, req.mailbox, category, limit, Date.now(), filters);
     if (!found) throw new NotFound('This group no longer exists.');
@@ -319,6 +313,12 @@ export async function createServer(config, { logger = true, remember = null, upd
     return tag;
   });
 
+  // The order the agent dragged their tags to in the sidebar.
+  app.put('/api/tags/order', { schema: { body: { type: 'object', required: ['ids'], additionalProperties: false, properties: { ids: { type: 'array', maxItems: 1000, items: { type: 'integer' } } } } } }, async (req) => {
+    db.setTagOrder(req.mailbox.account.id, req.body.ids);
+    return { items: db.tags(req.mailbox.account.id) };
+  });
+
   app.patch('/api/tags/:id', {
     schema: { params: idParams, body: { type: 'object', properties: { name: tagName, color: tagColor } } },
   }, async (req) => {
@@ -363,6 +363,11 @@ export async function createServer(config, { logger = true, remember = null, upd
     const group = groupWork(() => db.createGroup(req.mailbox.account.id, cleanName(req.body.name, 'group'), cleanMembers(req.body.members ?? []), req.body.filter));
     req.mailbox.emit('change');
     return group;
+  });
+
+  app.put('/api/groups/order', { schema: { body: { type: 'object', required: ['ids'], additionalProperties: false, properties: { ids: { type: 'array', maxItems: 1000, items: { type: 'integer' } } } } } }, async (req) => {
+    db.setGroupOrder(req.mailbox.account.id, req.body.ids);
+    return { items: db.groups(req.mailbox.account.id) };
   });
 
   app.patch('/api/groups/:id', { schema: { params: idParams, body: groupBody } }, async (req) => {
@@ -609,6 +614,7 @@ export async function createServer(config, { logger = true, remember = null, upd
 
     // From here on the mail is out. Problems become warnings, never an error that invites sending twice.
     const warnings = [];
+    if (fields.signature === 'true' && !signature) warnings.push('Your signature is not saved on this account, so none was added.');
     if (rejected.length) warnings.push(`The mail server refused these recipients: ${rejected.join(', ')}.`);
     let saved = true;
     try {

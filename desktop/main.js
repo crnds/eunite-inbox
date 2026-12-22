@@ -148,7 +148,6 @@ async function start() {
       encrypt: (text) => safeStorage.encryptString(text),
       decrypt: (buffer) => safeStorage.decryptString(buffer),
     } });
-    remember.status(); // removes a password unused for too long right away, not at the next sign-in
     // Update Version: new versions from GitHub Releases; see updater.js. The two variables are for tests.
     const updater = createUpdater({
       current: app.getVersion(), dir: path.join(dataDir(), 'update'), packaged: app.isPackaged,

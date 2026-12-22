@@ -6,12 +6,13 @@ import { composer, flushDrafts } from './composer.js';
 import { icon, openMenu, openDialog } from './ui.js';
 import { tagChip, tagDot, editTag, deleteTag, pickTags } from './tags.js';
 import { editGroup, deleteGroup } from './groups.js';
-import { openSettings, navCollapsed, setNavCollapsed, notifyEnabled, appearance } from './settings.js';
+import { openSettings, navCollapsed, setNavCollapsed, notifyEnabled, appearance, supportMode } from './settings.js';
 import { resizer } from './resize.js';
 import { installShortcuts, showShortcuts } from './shortcuts.js';
 import { t, serverText, lang, setLang, LANGUAGES, dateLocale } from './i18n.js';
 import { updateButton } from './update.js';
 import { openSearchOptions, scopeOf, withoutScope, quoteValue } from './search-options.js';
+import { forgetSignature } from './signature.js';
 import { recentSearches, rememberSearch } from './recent-searches.js';
 
 const root = document.getElementById('app');
@@ -20,7 +21,9 @@ let ui = null;        // elements of the signed-in screen
 let settings = null;  // from /api/session
 let events = null;
 const NO_FILTERS = { unread: false, attachments: false, reverse: false };
-let state = { category: 'new', tag: null, group: null, folder: null, open: null, query: '', limit: PAGE, filters: NO_FILTERS };
+const SUPPORT = supportMode(); // customer-support mode: the 5 categories and their tools (Settings turns it off for a plain mail client)
+const HOME = SUPPORT ? 'new' : 'all';
+let state = { category: HOME, tag: null, group: null, folder: null, open: null, query: '', limit: PAGE, filters: NO_FILTERS };
 let folders = [];     // the mail server's folders, from /api/folders
 let foldersLoaded = false;
 let online = true;    // whether the app reaches the mail server
@@ -41,7 +44,7 @@ const unanswered = (status) => status === 'new' || status === 'waiting';
 
 const openFrom = (part) => (part === 'new' ? { compose: true } : part ? { id: Number(part) } : null);
 function readAddress() {
-  const [first = 'new', ...rest] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const [first = HOME, ...rest] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   if (first === 'search' && rest[0]) {
     const open = rest.length === 2 ? { id: Number(rest[1]) } : rest.length > 2 ? { folder: rest.slice(1, -1).join('/'), uid: Number(rest.at(-1)) } : null;
     return { category: 'search', tag: null, group: null, query: rest[0], open };
@@ -50,7 +53,7 @@ function readAddress() {
   if (first === 'group' && Number(rest[0])) return { category: 'group', tag: null, group: Number(rest[0]), folder: null, query: '', open: openFrom(rest[1]) };
   // #/folder/<path>, #/folder/<path>/12 (a conversation), #/folder/<path>/m/5 (one mail by uid)
   if (first === 'folder' && rest[0]) return { category: 'folder', tag: null, group: null, folder: rest[0], query: '', open: rest[1] === 'm' ? { folder: rest[0], uid: Number(rest[2]) } : openFrom(rest[1]) };
-  const category = first in CATEGORIES || first === 'all' || first === 'snoozed' ? first : 'new';
+  const category = SUPPORT ? (first in CATEGORIES || first === 'all' || first === 'snoozed' ? first : 'new') : 'all';
   return { category, tag: null, group: null, folder: null, query: '', open: openFrom(rest[0]) };
 }
 const base = () => (state.category === 'search' ? `#/search/${encodeURIComponent(state.query)}` : state.category === 'tag' ? `#/tag/${state.tag}` : state.category === 'group' ? `#/group/${state.group}`
@@ -64,6 +67,7 @@ const tagById = (id) => tags.find((tg) => tg.id === id);
 const groupById = (id) => groups.find((g) => g.id === id);
 /** The group's own filter as the heading shows it, or '' when it shows every conversation. */
 const groupFilterName = (group) => {
+  if (!SUPPORT) return '';
   const { awaiting, answered } = group.filter ?? {};
   return awaiting === answered ? '' : awaiting ? t('Waiting for Respond') : t('Responded');
 };
@@ -74,13 +78,14 @@ const groupFilterName = (group) => {
 function showSignIn(message = '', { email: address = '' } = {}) {
   events?.close();
   events = null; ui = null; thread = null; settings = null;
+  forgetSignature(); // the next sign-in may be another account
   const problem = h('p', { class: 'problem', role: 'alert' }, message);
   const button = h('button', { type: 'submit', class: 'primary' }, t('Sign in'));
   const email = h('input', { id: 'email', type: 'email', name: 'email', autocomplete: 'username', required: true, value: address });
   const password = h('input', { id: 'password', type: 'password', name: 'password', autocomplete: 'current-password', required: true });
-  // Remember me: only in the desktop app, where the system can encrypt the password. Unticked unless the agent ticks it.
+  // Sign me in automatically: only in the desktop app, where the system can encrypt the password. Unticked unless the agent ticks it.
   const remember = h('input', { id: 'remember', type: 'checkbox', name: 'remember' });
-  const rememberLine = h('label', { class: 'check-line remember', for: 'remember', hidden: true }, remember, t('Remember me on this PC'));
+  const rememberLine = h('label', { class: 'check-line remember', for: 'remember', hidden: true }, remember, t('Sign me in automatically'));
   api('GET', 'remember').then((r) => { rememberLine.hidden = !r.available; }, () => {});
   // ไทย | English: before signing in, so a Thai agent can read this screen too.
   const languages = h('div', { class: 'language-switch', role: 'group', 'aria-label': t('Language') }, LANGUAGES.map(([value, label]) =>
@@ -177,12 +182,13 @@ async function start() {
   settings = await api('GET', 'session');
   // Hovering a row shows its sorting rule; the full rules are in Settings.
   const rules = sortingRules(settings.autoDoneDays, settings.historyDays);
-  const links = Object.fromEntries(Object.entries(CATEGORIES).map(([key, c]) => {
+  const links = Object.fromEntries((SUPPORT ? Object.entries(CATEGORIES) : []).map(([key, c]) => {
     const count = h('span', { class: 'count' });
     return [key, { count, element: h('a', { href: `#/${key}`, class: 'nav-item category', title: [c.name, rules.rules[key], DROP_TARGETS.includes(key) && rules.byHand].filter(Boolean).join('\n'), onclick: closeDrawer }, icon(key), h('span', { class: 'nav-label' }, c.name), count) }];
   }));
-  links.all = { count: h('span', { class: 'count' }), element: h('a', { href: '#/all', class: 'nav-item all-mail', title: `${ALL_MAIL.name}\n${rules.allMail}`, onclick: closeDrawer }, icon('all'), h('span', { class: 'nav-label' }, ALL_MAIL.name)) };
-  links.snoozed = { count: h('span', { class: 'count' }), element: h('a', { href: '#/snoozed', class: 'nav-item small-item', title: `${SNOOZED.name}\n${rules.snoozed}`, onclick: closeDrawer }, icon('snooze'), h('span', { class: 'nav-label' }, SNOOZED.name)) };
+  const allCount = h('span', { class: 'count' });
+  links.all = { count: allCount, element: h('a', { href: '#/all', class: 'nav-item all-mail', title: SUPPORT ? `${ALL_MAIL.name}\n${rules.allMail}` : ALL_MAIL.name, onclick: closeDrawer }, icon('all'), h('span', { class: 'nav-label' }, ALL_MAIL.name), SUPPORT ? '' : allCount) };
+  if (SUPPORT) links.snoozed = { count: h('span', { class: 'count' }), element: h('a', { href: '#/snoozed', class: 'nav-item small-item', title: `${SNOOZED.name}\n${rules.snoozed}`, onclick: closeDrawer }, icon('snooze'), h('span', { class: 'nav-label' }, SNOOZED.name)) };
   const search = h('input', { type: 'search', name: 'q', placeholder: t('Search all mail'), 'aria-label': t('Search all mail'), minlength: '2', title: t('Words, names, addresses or a date (17 Dec, 17/12/2026, 1/12/2026 - 17/12/2026), or filters: from: to: subject: date:2026-12-01..2026-12-17 has:attachment is:unread tag: in:waiting') });
   const initial = (settings.name || settings.email).trim().charAt(0).toUpperCase();
   ui = {
@@ -213,11 +219,11 @@ async function start() {
     h('header', { class: 'topbar' },
       ui.menu,
       h('p', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('span', { class: 'brand-name' }, 'eUnite Inbox')),
-      searchForm = h('form', { class: 'search', role: 'search', onsubmit: (e) => { e.preventDefault(); const q = scoped(search.value.trim()); if (q.length >= 2) go(`#/search/${encodeURIComponent(q)}`); else if (!q) go('#/new'); } }, icon('search'), search,
-        h('button', { type: 'button', class: 'icon-button small clear-search', title: t('Clear search'), 'aria-label': t('Clear search'), onclick: () => { search.value = ''; search.focus(); if (state.category === 'search') go('#/new'); } }, icon('close')),
+      compose,
+      searchForm = h('form', { class: 'search', role: 'search', onsubmit: (e) => { e.preventDefault(); const q = scoped(search.value.trim()); if (q.length >= 2) go(`#/search/${encodeURIComponent(q)}`); else if (!q) go(`#/${HOME}`); } }, icon('search'), search,
+        h('button', { type: 'button', class: 'icon-button small clear-search', title: t('Clear search'), 'aria-label': t('Clear search'), onclick: () => { search.value = ''; search.focus(); if (state.category === 'search') go(`#/${HOME}`); } }, icon('close')),
         h('button', { type: 'button', class: 'icon-button small search-options-button', title: t('Search options'), 'aria-label': t('Search options'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
           onclick: (e) => openSearchOptions(e.currentTarget, searchForm, scoped(search.value.trim()), searchLists(), (q) => { search.value = q; if (q) go(`#/search/${encodeURIComponent(q)}`); }) }, icon('filter'))),
-      compose,
       h('div', { class: 'topbar-end' },
         updateButton(), ui.lastFetch, ui.fetch,
         h('button', { type: 'button', class: 'icon-button', title: t('Settings'), 'aria-label': t('Settings'), onclick: () => openSettings(settings) }, icon('settings')),
@@ -267,7 +273,7 @@ async function loadGroups() {
 }
 
 /** The number next to a group, as chosen in Settings: all its conversations, or those in New and Waiting. */
-const groupCount = (id) => list.groupCounts?.[id]?.[appearance('groupCount')] || '';
+const groupCount = (id) => list.groupCounts?.[id]?.[SUPPORT ? appearance('groupCount') : 'all'] || '';
 
 function drawGroups() {
   if (!ui) return;
@@ -279,10 +285,12 @@ function drawGroups() {
     const more = h('button', { type: 'button', class: 'icon-button small tag-more', 'data-focus': `more-${g.id}`, title: t('Options for {name}', { name: g.name }), 'aria-label': t('Options for group {name}', { name: g.name }),
       onclick: (e) => openMenu(e.currentTarget, t('Group {name}', { name: g.name }), [
         { label: t('Edit group'), icon: 'edit', run: () => changeGroup(g) },
+        ...moveItems(g, () => groups, (next) => { groups = next; drawGroups(); }, 'groups'),
         { label: t('Delete group'), icon: 'trash', danger: true, run: () => removeGroup(g) },
       ]) }, icon('more'));
-    return h('li', {}, link, more);
+    return h('li', { 'data-id': g.id }, link, more);
   }));
+  reorderable(ui.groupList, 'group', () => groups, (next) => { groups = next; drawGroups(); }, 'groups');
   if (!groups.length) ui.groupList.append(h('li', { class: 'tag-empty nav-label' }, t('Add a client’s domain to see all their mail together.')));
   if (focused) ui.groupList.querySelector(`[data-focus="${focused}"]`)?.focus();
 }
@@ -307,7 +315,7 @@ async function removeGroup(group) {
   if (!(await deleteGroup(group))) return;
   toast(t('Group “{name}” deleted', { name: group.name }));
   await loadGroups();
-  if (state.category === 'group' && state.group === group.id) go('#/new'); else refresh();
+  if (state.category === 'group' && state.group === group.id) go(`#/${HOME}`); else refresh();
 }
 
 window.addEventListener('eunite-appearance', () => { if (ui) drawCounts(); });
@@ -330,10 +338,12 @@ function drawTags() {
     const more = h('button', { type: 'button', class: 'icon-button small tag-more', 'data-focus': `more-${tg.id}`, title: t('Options for {name}', { name: tg.name }), 'aria-label': t('Options for tag {name}', { name: tg.name }),
       onclick: (e) => openMenu(e.currentTarget, t('Tag {name}', { name: tg.name }), [
         { label: t('Edit tag'), icon: 'edit', run: () => changeTag(tg) },
+        ...moveItems(tg, () => tags, (next) => { tags = next; drawTags(); }, 'tags'),
         { label: t('Delete tag'), icon: 'trash', danger: true, run: () => removeTag(tg) },
       ]) }, icon('more'));
-    return h('li', {}, link, more);
+    return h('li', { 'data-id': tg.id }, link, more);
   }));
+  reorderable(ui.tagList, 'tag', () => tags, (next) => { tags = next; drawTags(); }, 'tags');
   if (!tags.length) ui.tagList.append(h('li', { class: 'tag-empty nav-label' }, t('Make tags to group conversations your way.')));
   if (focused) ui.tagList.querySelector(`[data-focus="${focused}"]`)?.focus();
 }
@@ -353,7 +363,7 @@ async function removeTag(tag) {
   if (!(await deleteTag(tag, list.tagCounts?.[tag.id] ?? 0))) return;
   toast(t('Tag “{name}” deleted', { name: tag.name }));
   await loadTags();
-  if (state.category === 'tag' && state.tag === tag.id) go('#/new'); else refresh();
+  if (state.category === 'tag' && state.tag === tag.id) go(`#/${HOME}`); else refresh();
 }
 
 /** Sets a conversation's tags and redraws what shows them. */
@@ -442,7 +452,7 @@ async function loadList() {
       return;
     }
     const from = category === 'tag' ? `tag=${tag}` : category === 'group' ? `group=${group}` : `category=${category}`;
-    const data = await api('GET', `conversations?${from}&limit=${limit}${filterQuery()}`);
+    const data = await api('GET', `conversations?${from}&limit=${limit}${filterQuery()}${SUPPORT ? '' : '&plain=true'}`);
     if (!current()) return;
     list = { ...data, total: data.total ?? data.items.length, loaded: true };
     drawList();
@@ -451,7 +461,7 @@ async function loadList() {
     ui.rows.replaceChildren(h('li', { class: 'empty' }, error.message, ' ', h('button', { type: 'button', class: 'link', onclick: loadList }, t('Try again'))));
   } finally {
     if (current() && (category === 'search' || category === 'folder') && !Object.keys(list.counts ?? {}).length) {
-      api('GET', 'conversations?category=new&limit=1').then((d) => { if (!ui) return; list.counts = d.counts; list.tagCounts = d.tagCounts; list.groupCounts = d.groupCounts; drawCounts(); }, () => {});
+      api('GET', `conversations?category=${HOME}&limit=1${SUPPORT ? '' : '&plain=true'}`).then((d) => { if (!ui) return; list.counts = d.counts; list.tagCounts = d.tagCounts; list.groupCounts = d.groupCounts; drawCounts(); }, () => {});
     }
   }
 }
@@ -459,7 +469,8 @@ async function loadList() {
 function drawCounts() {
   for (const [key, { count }] of Object.entries(ui.links)) count.textContent = list.counts?.[key] || (key in CATEGORIES ? list.counts?.[key] ?? '' : '');
   // Clients waiting for us: the counts are white on a red circle, whenever there are any.
-  for (const key of ['new', 'waiting']) ui.links[key].count.classList.toggle('alert', list.counts?.[key] > 0);
+  if (SUPPORT) for (const key of ['new', 'waiting']) ui.links[key].count.classList.toggle('alert', list.counts?.[key] > 0);
+  else ui.links.all.count.textContent = list.counts?.unread || ''; // a plain mail client: unread conversations
   for (const tg of tags) {
     const count = ui.tagList.querySelector(`a[href="#/tag/${tg.id}"] .count`);
     if (count) count.textContent = list.tagCounts?.[tg.id] || '';
@@ -468,7 +479,7 @@ function drawCounts() {
     const count = ui.groupList.querySelector(`a[href="#/group/${g.id}"] .count`);
     if (count) count.textContent = groupCount(g.id);
   }
-  const waiting = (list.counts?.new ?? 0) + (list.counts?.waiting ?? 0);
+  const waiting = SUPPORT ? (list.counts?.new ?? 0) + (list.counts?.waiting ?? 0) : list.counts?.unread ?? 0;
   document.title = waiting ? `(${waiting}) eUnite Inbox` : 'eUnite Inbox';
 }
 
@@ -537,15 +548,15 @@ const terms = () => (state.category === 'search' ? list.terms ?? [] : []);
 function conversationRow(c) {
   const waited = Date.now() - c.since;
   // New and Waiting: when the client wrote, and above it how long they have waited since.
-  const lead = unanswered(c.status) && h('span', { class: 'lead' },
+  const lead = SUPPORT && unanswered(c.status) && h('span', { class: 'lead' },
     h('time', { class: 'sent', datetime: new Date(c.since).toISOString() }, sentDate(c.since)),
     h('time', { class: 'sent-short', 'aria-hidden': 'true', title: sentDate(c.since) }, sentShort(c.since)),
     h('span', { class: `wait heat-${heat(waited)}` }, h('span', { 'aria-hidden': 'true' }, shortSpan(waited)), h('span', { class: 'sr' }, t('Waiting {time}.', { time: longSpan(waited) }))));
   const chips = c.tags.filter((id) => !(state.category === 'tag' && id === state.tag)).map(tagById).filter(Boolean).map((tg) => tagChip(tg));
-  const where = ['tag', 'group', 'all', 'search'].includes(state.category) && c.status !== 'waiting' && h('span', { class: 'badge' }, viewOf(c.status).short); // New keeps its badge, next to the wait
+  const where = ['tag', 'group', 'all', 'search'].includes(state.category) && c.status !== 'waiting' && SUPPORT && h('span', { class: 'badge' }, viewOf(c.status).short); // New keeps its badge, next to the wait
   const pick = h('input', { type: 'checkbox', class: 'pick', 'aria-label': t('Select {subject}', { subject: subjectOf(c.subject) }), checked: selected.has(c.id), onclick: (e) => tick(e, c) });
-  const when = c.status === 'snoozed' ? h('time', { class: 'wake', title: t('Comes back') }, wakeText(c.since)) : !unanswered(c.status) && h('time', {}, shortDate(c.lastAt));
-  return h('li', { class: selected.has(c.id) ? 'is-picked' : '' }, pick, h('a', { href: `${base()}/${c.id}`, class: `row${c.unread ? ' unread' : ''}`, draggable: 'true', ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
+  const when = !SUPPORT ? h('time', {}, shortDate(c.lastAt)) : c.status === 'snoozed' ? h('time', { class: 'wake', title: t('Comes back') }, wakeText(c.since)) : !unanswered(c.status) && h('time', {}, shortDate(c.lastAt));
+  return h('li', { class: selected.has(c.id) ? 'is-picked' : '' }, pick, h('a', { href: `${base()}/${c.id}`, class: `row${c.unread ? ' unread' : ''}`, draggable: SUPPORT ? 'true' : null, ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
     h('span', { class: 'row-text' },
       h('span', { class: 'row-top' }, h('span', { class: 'row-who' }, marked(peopleNames(c.people), terms())), h('span', { class: 'row-count' }, c.count > 1 && [h('span', { 'aria-hidden': 'true' }, String(c.count)), h('span', { class: 'sr' }, t('{n} mails', { n: c.count }))]), c.unread && h('span', { class: 'sr' }, t('Unread.')), when),
       h('span', { class: 'row-subject' }, marked(subjectOf(c.subject), terms())),
@@ -657,6 +668,67 @@ function endDrag(event) {
   for (const el of ui?.shell.querySelectorAll('.drop-over') ?? []) el.classList.remove('drop-over');
 }
 
+// ---- putting groups and tags in the agent's own order (drag in the sidebar, or Move up / Move down in the menu) ----
+
+const ORDER_TYPE = 'application/x-eunite-order';
+let moving = null; // { kind, id } while a sidebar row is being dragged
+
+async function saveOrder(path, next, reload) {
+  try { await api('PUT', `${path}/order`, { ids: next.map((x) => x.id) }); } catch (error) { toast(error.message); await reload(); }
+}
+
+/** Move up / Move down for the menu of a group or tag: the same change as dragging, for keyboards. */
+function moveItems(item, items, apply, path) {
+  const all = items();
+  const at = all.findIndex((x) => x.id === item.id);
+  const to = (i) => () => { const next = all.slice(); next.splice(i, 0, next.splice(at, 1)[0]); apply(next); return saveOrder(path, next, path === 'groups' ? loadGroups : loadTags); };
+  return [
+    at > 0 && { label: t('Move up'), icon: 'up', run: to(at - 1) },
+    at < all.length - 1 && { label: t('Move down'), icon: 'down', run: to(at + 1) },
+  ].filter(Boolean);
+}
+
+/** Rows of a sidebar list can be dragged above or below each other. Dropping saves the order on the server. */
+function reorderable(listEl, kind, items, apply, path) {
+  const clear = () => { for (const li of listEl.querySelectorAll('.drop-before, .drop-after')) li.classList.remove('drop-before', 'drop-after'); };
+  for (const li of listEl.querySelectorAll('li[data-id]')) {
+    li.draggable = true;
+    li.addEventListener('dragstart', (e) => {
+      moving = { kind, id: Number(li.dataset.id) };
+      e.dataTransfer.setData(ORDER_TYPE, String(moving.id));
+      e.dataTransfer.effectAllowed = 'move';
+      li.classList.add('is-moving');
+    });
+    li.addEventListener('dragend', () => { moving = null; li.classList.remove('is-moving'); clear(); });
+    li.addEventListener('dragover', (e) => {
+      if (!moving || moving.kind !== kind || moving.id === Number(li.dataset.id)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const box = li.getBoundingClientRect();
+      const after = e.clientY > box.top + box.height / 2;
+      clear();
+      li.classList.add(after ? 'drop-after' : 'drop-before');
+    });
+    li.addEventListener('dragleave', (e) => { if (!li.contains(e.relatedTarget)) li.classList.remove('drop-before', 'drop-after'); });
+    li.addEventListener('drop', (e) => {
+      if (!moving || moving.kind !== kind) return;
+      e.preventDefault();
+      const after = li.classList.contains('drop-after');
+      const dragging = moving.id;
+      moving = null;
+      clear();
+      const target = Number(li.dataset.id);
+      if (dragging === target) return;
+      const rest = items().filter((x) => x.id !== dragging);
+      const moved = items().find((x) => x.id === dragging);
+      if (!moved) return;
+      rest.splice(rest.findIndex((x) => x.id === target) + (after ? 1 : 0), 0, moved);
+      apply(rest);
+      saveOrder(path, rest, path === 'groups' ? loadGroups : loadTags);
+    });
+  }
+}
+
 function acceptDrops(element, to) {
   const accepts = (e) => dragged && dragged.status !== to && e.dataTransfer.types.includes(DRAG_TYPE);
   element.addEventListener('dragover', (e) => {
@@ -678,7 +750,7 @@ function acceptDrops(element, to) {
 
 // ---- ticking conversations for batch actions ----
 
-const newMail = () => go(`${state.category === 'search' ? '#/new' : base()}/new`);
+const newMail = () => go(`${state.category === 'search' ? `#/${HOME}` : base()}/new`);
 const chosen = () => list.items.filter((c) => selected.has(c.id));
 
 function syncPicks() {
@@ -716,23 +788,23 @@ function drawTools() {
   const moveTargets = [['waiting', t('Move to Waiting')], ['other', t('Move to Other')]].filter(([to]) => to !== state.category);
   ui.tools.replaceChildren(all, ...(n ? [
     h('span', { class: 'picked-count' }, t('{n} selected', { n })),
-    state.category !== 'done' && h('button', { type: 'button', class: 'tool', onclick: () => bulkMove('done') }, t('Mark done')),
-    h('button', { type: 'button', class: 'tool', 'aria-haspopup': 'true', onclick: (e) => openMenu(e.currentTarget, t('Move to'), moveTargets.map(([to, label]) => ({ label, run: () => bulkMove(to) }))) }, t('Move to…')),
+    SUPPORT && state.category !== 'done' && h('button', { type: 'button', class: 'tool', onclick: () => bulkMove('done') }, t('Mark done')),
+    SUPPORT && h('button', { type: 'button', class: 'tool', 'aria-haspopup': 'true', onclick: (e) => openMenu(e.currentTarget, t('Move to'), moveTargets.map(([to, label]) => ({ label, run: () => bulkMove(to) }))) }, t('Move to…')),
     h('button', { type: 'button', class: 'tool', 'aria-haspopup': 'dialog', onclick: (e) => bulkTags(e.currentTarget) }, t('Tags')),
     h('button', { type: 'button', class: 'tool tool-more', 'aria-haspopup': 'true', 'aria-label': t('More actions'), title: t('More actions'), onclick: (e) => openMenu(e.currentTarget, t('More actions'), [
       { label: t('Mark as read'), run: () => bulkRead(true) }, { label: t('Mark as unread'), run: () => bulkRead(false) },
-      { label: t('Snooze…'), icon: 'snooze', run: () => snoozeMenu(ui.tools.querySelector('.tool-more'), (until) => bulkMove('snoozed', until)) },
+      SUPPORT && { label: t('Snooze…'), icon: 'snooze', run: () => snoozeMenu(ui.tools.querySelector('.tool-more'), (until) => bulkMove('snoozed', until)) },
       { label: t('Report spam'), icon: 'spam', run: () => bulkMail('junk') },
       { label: t('Delete'), icon: 'trash', danger: true, run: () => bulkMail('trash') },
       { label: t('Clear selection'), run: () => { selected.clear(); syncPicks(); } },
-    ]) }, icon('more')),
+    ].filter(Boolean)) }, icon('more')),
   ] : filterButtons()));
 }
 
 /** Unread only, with attachments only, and the order. Applied by the server, so they cover the whole list. */
 function filterButtons() {
   const { filters } = state;
-  const oldestFirst = ['new', 'waiting', 'snoozed'].includes(state.category) !== filters.reverse;
+  const oldestFirst = (SUPPORT && ['new', 'waiting', 'snoozed'].includes(state.category)) !== filters.reverse;
   const toggle = (key, label, extra = {}) => h('button', { type: 'button', class: 'tool filter', 'aria-pressed': String(!!filters[key]), ...extra,
     onclick: () => { state.filters = { ...filters, [key]: !filters[key] }; state.limit = PAGE; loadList(); } }, label);
   return [h('span', { class: 'filters', role: 'group', 'aria-label': t('Show and sort') },
@@ -855,7 +927,7 @@ async function toggleUnread(c) {
 async function checkArrivals() {
   if (!ui) return;
   let lists;
-  try { lists = await Promise.all(['new', 'waiting'].map((category) => api('GET', `conversations?category=${category}&limit=50`))); } catch { return; }
+  try { lists = await Promise.all((SUPPORT ? ['new', 'waiting'] : ['all']).map((category) => api('GET', `conversations?category=${category}&limit=50`))); } catch { return; }
   const data = { items: lists.flatMap((d) => d.items), loadingOlder: lists.some((d) => d.loadingOlder) };
   const unread = data.items.filter((c) => c.unread);
   const before = knownWaiting;
@@ -869,7 +941,7 @@ async function checkArrivals() {
     const note = new Notification(one ? personName(fresh[0].people[0]) : t('{n} new mails are waiting', { n: fresh.length }), {
       body: one ? subjectOf(fresh[0].subject) : fresh.slice(0, 3).map((c) => subjectOf(c.subject)).join('\n'), tag: 'eunite-inbox-waiting',
     });
-    note.onclick = () => { window.focus(); go(`#/${fresh[0].status}/${fresh[0].id}`); note.close(); };
+    note.onclick = () => { window.focus(); go(`#/${SUPPORT ? fresh[0].status : 'all'}/${fresh[0].id}`); note.close(); };
   } catch { /* notices are a convenience */ }
 }
 
@@ -900,7 +972,7 @@ installShortcuts({
     if (selected.has(c.id)) selected.delete(c.id); else selected.add(c.id);
     syncPicks();
   },
-  e: () => (selected.size ? bulkMove('done') : thread?.data?.status && thread.data.status !== 'done' ? move(thread.data, 'done') : false),
+  e: () => !SUPPORT ? false : (selected.size ? bulkMove('done') : thread?.data?.status && thread.data.status !== 'done' ? move(thread.data, 'done') : false),
   u: () => (thread?.data?.status ? toggleUnread({ ...thread.data, unread: false }) : false),
   r: () => (thread ? thread.write('reply') : false),
   a: () => (thread ? thread.write('all') : false),
@@ -956,7 +1028,7 @@ function scoped(text) {
 
 /** The choices for the Category, Group and Tag menus of Search options. */
 const searchLists = () => ({
-  categories: [...Object.entries(CATEGORIES).map(([key, c]) => [key, c.short]), ['snoozed', SNOOZED.short]],
+  categories: SUPPORT ? [...Object.entries(CATEGORIES).map(([key, c]) => [key, c.short]), ['snoozed', SNOOZED.short]] : [],
   groups: groups.map((g) => g.name), tags: tags.map((tg) => tg.name),
 });
 
@@ -993,7 +1065,7 @@ async function showOpen() {
   if (!open) { closeNewMail(); ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); return; }
   if (open.compose) { ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); showNewMail(); return; }
   closeNewMail();
-  const view = new ThreadView({ settings, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
+  const view = new ThreadView({ settings: { ...settings, support: SUPPORT }, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
   thread = view;
   ui.reading.replaceChildren(placeholder(t('Loading…')));
   try {
@@ -1113,6 +1185,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui?.shel
 window.addEventListener('signed-out', () => { if (ui) signedOut(); });
 setInterval(() => {
   if (!ui || !list.loaded) return;
+  if (!SUPPORT) return;
   if (list.counts?.snoozed) refresh(); // a snooze may have ended
   else if (unanswered(state.category)) drawList(); // the waits grow
 }, 60_000);

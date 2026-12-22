@@ -78,7 +78,7 @@
     "Use your work email and its password.": "ใช้อีเมลที่ทำงานและรหัสผ่านของอีเมลนั้น",
     "Email": "อีเมล",
     "Password": "รหัสผ่าน",
-    "Remember me on this PC": "จดจำฉันไว้บนเครื่องนี้",
+    "Sign me in automatically": "เข้าสู่ระบบให้ฉันอัตโนมัติ",
     "Language": "ภาษา",
     "You were signed out. Sign in again to continue.": "คุณออกจากระบบแล้ว เข้าสู่ระบบอีกครั้งเพื่อใช้งานต่อ",
     // ---- top bar and sidebar ----
@@ -410,6 +410,10 @@
     "Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only.": "กลุ่มแสดงทุกบทสนทนากับโดเมนหรือที่อยู่อีเมลของลูกค้า สร้างและแก้ไขได้ด้วยปุ่ม + ข้างคำว่ากลุ่มในแถบด้านข้าง บันทึกไว้บนเครื่องนี้เท่านั้น",
     "Notifications": "การแจ้งเตือน",
     "Tell me when new mail is waiting for a reply": "แจ้งเตือนเมื่อมีอีเมลใหม่รอคำตอบ",
+    "Tell me when new mail arrives": "แจ้งเตือนเมื่อมีอีเมลใหม่เข้ามา",
+    "Customer support": "งานซัพพอร์ตลูกค้า",
+    "Customer-support mode: sort mail into New, Waiting for Respond, Responded, Done and Other": "โหมดซัพพอร์ตลูกค้า: จัดอีเมลเป็น ใหม่ รอตอบ ตอบแล้ว เสร็จแล้ว และอื่น ๆ",
+    "Turn it off to use eUnite Inbox as a normal mail client: All mail is the main view, and the sorting, Mark done, Move to and Snooze tools are hidden. Groups and Tags stay. Saved on this computer only. The page reloads when you save.": "ปิดเพื่อใช้ eUnite Inbox เป็นโปรแกรมอีเมลทั่วไป: อีเมลทั้งหมดเป็นหน้าหลัก และซ่อนเครื่องมือจัดหมวด ทำเครื่องหมายเสร็จ ย้ายไป และเลื่อนเวลา กลุ่มและแท็กยังอยู่ บันทึกไว้บนเครื่องนี้เท่านั้น หน้าจะโหลดใหม่เมื่อกดบันทึก",
     "A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.": "การแจ้งเตือนของ macOS และตัวเลขบนไอคอนใน Dock แสดงเมื่อหน้าต่างนี้ไม่ได้อยู่ด้านหน้า บันทึกไว้บนเครื่องนี้เท่านั้น",
     "A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only.": "การแจ้งเตือนของ Windows และตัวเลขบนไอคอนในแถบงาน แสดงเมื่อหน้าต่างนี้ไม่ได้อยู่ด้านหน้า บันทึกไว้บนเครื่องนี้เท่านั้น",
     "Undo send": "เลิกส่ง",
@@ -419,9 +423,7 @@
     "Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only.": "เวลาสำหรับกดเลิกทำหลังกดส่ง เช่น เมื่อใส่ผู้รับผิด บันทึกไว้บนเครื่องนี้เท่านั้น",
     "Sign-in on this PC": "การเข้าสู่ระบบบนเครื่องนี้",
     "Your password is remembered for {email}, so the app signs in by itself.": "จดจำรหัสผ่านของ {email} ไว้แล้ว แอปจึงเข้าสู่ระบบให้เอง",
-    "Your password is not kept on this PC. Tick Remember me when you sign in to keep it.": "ไม่ได้เก็บรหัสผ่านไว้บนเครื่องนี้ ติ๊ก “จดจำฉันไว้บนเครื่องนี้” ตอนเข้าสู่ระบบเพื่อเก็บไว้",
-    "Forget my password after {n} days without using the app": "ลืมรหัสผ่านของฉันเมื่อไม่ได้ใช้แอปครบ {n} วัน",
-    "Recommended. The days count from the last time the app was open and signed in.": "แนะนำให้เปิดไว้ นับวันจากครั้งล่าสุดที่เปิดแอปและเข้าสู่ระบบอยู่",
+    "Your password is not kept on this PC. Tick Sign me in automatically when you sign in to keep it.": "ไม่ได้เก็บรหัสผ่านไว้บนเครื่องนี้ ติ๊ก “เข้าสู่ระบบให้ฉันอัตโนมัติ” ตอนเข้าสู่ระบบเพื่อเก็บไว้",
     "Forget my password now": "ลืมรหัสผ่านของฉันตอนนี้",
     "Your password is no longer kept on this PC.": "ไม่ได้เก็บรหัสผ่านไว้บนเครื่องนี้แล้ว",
     "Backup": "สำรองข้อมูล",
@@ -436,6 +438,9 @@
     "Restored {parts}.": "กู้คืน {parts} แล้ว",
     "{n} conversations are not in this mailbox.": "มี {n} บทสนทนาที่ไม่อยู่ในกล่องจดหมายนี้",
     "Signature": "ลายเซ็น",
+    "Move up": "เลื่อนขึ้น",
+    "Move down": "เลื่อนลง",
+    "Your signature could not be loaded here. It is still added when you send.": "โหลดลายเซ็นของคุณที่นี่ไม่ได้ แต่ระบบยังเพิ่มให้เมื่อส่ง",
     "Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.": "เพิ่มไว้ใต้ข้อความในอีเมลใหม่ การตอบกลับ และการส่งต่อ วางโลโก้บริษัทลงไปได้เลย หรือเลือกรูปภาพ",
     "The signature cannot be loaded right now.": "ตอนนี้โหลดลายเซ็นไม่ได้",
     // ---- the text editor (signature and message) ----
@@ -532,6 +537,7 @@
     "Add at least one recipient.": "เพิ่มผู้รับอย่างน้อยหนึ่งคน",
     "The mail server refused to send with your account. Ask your administrator to check sending (SMTP) access.": "เซิร์ฟเวอร์อีเมลไม่ยอมให้ส่งด้วยบัญชีของคุณ ให้ผู้ดูแลระบบตรวจสอบสิทธิ์การส่ง (SMTP)",
     "The mail server is not reachable right now. Trying to reconnect.": "ตอนนี้ติดต่อเซิร์ฟเวอร์อีเมลไม่ได้ กำลังเชื่อมต่อใหม่",
+    "Your signature is not saved on this account, so none was added.": "ยังไม่ได้บันทึกลายเซ็นในบัญชีนี้ จึงไม่ได้เพิ่มลายเซ็น",
     "Sent, but no copy was saved in the Sent folder.": "ส่งแล้ว แต่ไม่ได้บันทึกสำเนาไว้ในโฟลเดอร์ส่งแล้ว",
     "Not part of the demo.": "ไม่มีในตัวอย่างนี้",
     // Update Version (desktop/updater.js)
@@ -1031,15 +1037,17 @@
     for (const at2 of cache2.due.values()) if (at2 < cache2.next) cache2.next = at2;
     return [...cache2.items.values()];
   }
-  function summaries(config2, db2, mailbox2, now) {
+  function summaries(config2, db2, mailbox2, now, plain = false) {
     const all = cachedSummaries(config2, db2, mailbox2, now);
     const counts = Object.fromEntries(VIEWS.map((c) => [c, 0]));
     const tagCounts = {};
+    counts.unread = 0;
     for (const c of all) {
       counts[c.status] += 1;
+      if (c.unread) counts.unread += 1;
       for (const t2 of c.tags) tagCounts[t2] = (tagCounts[t2] ?? 0) + 1;
     }
-    const groups3 = db2.groups?.(mailbox2.account.id) ?? [];
+    const groups3 = (db2.groups?.(mailbox2.account.id) ?? []).map((g) => plain ? { ...g, filter: { awaiting: false, answered: false } } : g);
     const groupCounts = {};
     for (const g of groups3) {
       const n = { all: 0, waiting: 0 };
@@ -1069,8 +1077,8 @@
     const items = shape(all.filter((c) => c.tags.includes(tagId)), newestFirst, filters);
     return { tag: tagId, counts, tagCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
   }
-  function listGrouped(config2, db2, mailbox2, groupId, limit, now = Date.now(), filters = {}) {
-    const { all, counts, tagCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now);
+  function listGrouped(config2, db2, mailbox2, groupId, limit, now = Date.now(), filters = {}, plain = false) {
+    const { all, counts, tagCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now, plain);
     const group = groups3.find((g) => g.id === groupId);
     if (!group) return null;
     const items = shape(all.filter((c) => groupShows(c, group)).map(asInGroup), newestFirst, filters);
@@ -2237,14 +2245,53 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   function signaturePreview() {
     const box = h("div", { class: "signature-preview paper" });
     const include = h("input", { type: "checkbox", checked: true, onchange: () => box.classList.toggle("left-out", !include.checked) });
-    const element = h("div", { class: "signature-block", hidden: true }, h("label", { class: "check" }, include, t("Add my signature")), box);
-    loadSignature().then((html) => {
-      if (!html) return;
-      box.replaceChildren(signatureNodes(html));
+    const note = h(
+      "p",
+      { class: "problem", role: "status", hidden: true },
+      t("Your signature could not be loaded here. It is still added when you send."),
+      " ",
+      h("button", { type: "button", class: "link", onclick: () => start2(true) }, t("Try again"))
+    );
+    const element = h("div", { class: "signature-block", hidden: true }, h("label", { class: "check" }, include, t("Add my signature")), box, note);
+    let state2 = "loading";
+    let running = null;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    async function load2() {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        try {
+          const html = await loadSignature();
+          if (!html) {
+            state2 = "none";
+            return;
+          }
+          box.replaceChildren(signatureNodes(html));
+          state2 = "has";
+          element.hidden = false;
+          note.hidden = true;
+          return;
+        } catch {
+          await wait(300 * 2 ** attempt);
+        }
+      }
+      state2 = "failed";
+      box.replaceChildren();
       element.hidden = false;
-    }, () => {
-    });
-    return { element, included: () => !element.hidden && include.checked };
+      note.hidden = false;
+    }
+    function start2(again) {
+      if (again) {
+        state2 = "loading";
+        note.hidden = true;
+      }
+      running = load2();
+      return running;
+    }
+    start2(false);
+    return {
+      element,
+      settled: () => running,
+      included: () => state2 !== "none" && state2 !== "loading" && include.checked
+    };
   }
 
   // public/js/update.js
@@ -2351,10 +2398,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   };
   var APPEARANCE = {
     theme: [THEME, ["light", "dark", "system"], "light"],
-    density: ["eunite-inbox-density", ["comfortable", "compact"], "comfortable"],
-    text: ["eunite-inbox-text", ["xsmall", "small", "normal", "large", "larger"], "normal"],
+    density: ["eunite-inbox-density", ["comfortable", "compact"], "compact"],
+    text: ["eunite-inbox-text", ["xsmall", "small", "normal", "large", "larger"], "small"],
     layout: ["eunite-inbox-layout", ["two", "one"], "two"],
-    sidebar: ["eunite-inbox-sidebar", ["compact", "tightest"], "compact"],
+    sidebar: ["eunite-inbox-sidebar", ["compact", "tightest"], "tightest"],
     groupCount: ["eunite-inbox-group-count", ["all", "waiting"], "all"]
   };
   var appearance = (name) => {
@@ -2367,6 +2414,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     window.euniteAppearance?.();
     window.dispatchEvent(new Event("eunite-appearance"));
   }
+  var SUPPORT = "eunite-inbox-support";
+  var supportMode = () => read2(SUPPORT) !== "off";
   var theme = () => appearance("theme");
   var setTheme = (value) => setAppearance("theme", value);
   var savedWidth = (key) => Number(read2(`eunite-inbox-${key}-width`)) || null;
@@ -2448,7 +2497,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     if (!status.available) return { element: "", save: async () => {
     } };
-    const autoRevoke = h("input", { type: "checkbox", id: "auto-revoke", checked: status.autoRevoke !== false, disabled: !status.saved });
     const line = h("p", { class: "hint remember-status" });
     const forgetButton = h("button", { type: "button", hidden: !status.saved, onclick: async () => {
       try {
@@ -2460,23 +2508,13 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }
     } }, t("Forget my password now"));
     const draw = () => {
-      line.textContent = status.saved ? t("Your password is remembered for {email}, so the app signs in by itself.", { email: status.address }) : t("Your password is not kept on this PC. Tick Remember me when you sign in to keep it.");
-      autoRevoke.disabled = !status.saved;
+      line.textContent = status.saved ? t("Your password is remembered for {email}, so the app signs in by itself.", { email: status.address }) : t("Your password is not kept on this PC. Tick Sign me in automatically when you sign in to keep it.");
       forgetButton.hidden = !status.saved;
     };
     draw();
     return {
-      element: h(
-        "fieldset",
-        { class: "notify-settings remember-settings" },
-        h("legend", {}, t("Sign-in on this PC")),
-        line,
-        h("label", { class: "check-line", for: "auto-revoke" }, autoRevoke, t("Forget my password after {n} days without using the app", { n: status.days ?? 7 })),
-        h("p", { class: "hint" }, t("Recommended. The days count from the last time the app was open and signed in.")),
-        forgetButton
-      ),
+      element: h("fieldset", { class: "notify-settings remember-settings" }, h("legend", {}, t("Sign-in on this PC")), line, forgetButton),
       async save() {
-        if (status.saved && autoRevoke.checked !== (status.autoRevoke !== false)) status = await api("PUT", "remember", { autoRevoke: autoRevoke.checked });
       }
     };
   }
@@ -2564,6 +2602,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     } }, [["gregory", t("Gregorian (2026)")], ["buddhist", t("Buddhist (2569)")]].map(([value, label]) => h("option", { value, selected: calendar() === value }, label)));
     const [signIn, version, mailbox2] = await Promise.all([rememberSection(), versionSection(), mailboxSection()]);
     const delay = h("select", { id: "send-delay" }, DELAYS.map((v) => h("option", { value: String(v), selected: v === sendDelay() }, v ? t("{n} seconds", { n: v }) : t("Off: send at once"))));
+    const support = h("input", { type: "checkbox", id: "support-mode", checked: supportMode() });
+    const plain = !supportMode();
     openDialog({
       title: t("Settings"),
       kind: "settings",
@@ -2586,8 +2626,15 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             "fieldset",
             { class: "notify-settings" },
             h("legend", {}, t("Notifications")),
-            h("label", { class: "check-line", for: "notify" }, notify, t("Tell me when new mail is waiting for a reply")),
+            h("label", { class: "check-line", for: "notify" }, notify, plain ? t("Tell me when new mail arrives") : t("Tell me when new mail is waiting for a reply")),
             h("p", { class: "hint" }, MAC ? t("A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.") : t("A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only."))
+          ),
+          h(
+            "fieldset",
+            { class: "notify-settings" },
+            h("legend", {}, t("Customer support")),
+            h("label", { class: "check-line", for: "support-mode" }, support, t("Customer-support mode: sort mail into New, Waiting for Respond, Responded, Done and Other")),
+            h("p", { class: "hint" }, t("Turn it off to use eUnite Inbox as a normal mail client: All mail is the main view, and the sorting, Mark done, Move to and Snooze tools are hidden. Groups and Tags stay. Saved on this computer only. The page reloads when you save."))
           )
         ] },
         { id: "appearance", label: t("Appearance"), icon: "image", content: [
@@ -2616,12 +2663,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             "fieldset",
             { class: "notify-settings" },
             h("legend", {}, t("Groups")),
-            h("label", { for: "group-count" }, t("Number next to each group")),
-            select("group-count", "groupCount", [["all", t("All conversations")], ["waiting", t("Waiting for a reply (New and Waiting for Respond)")]]),
+            !plain && h("label", { for: "group-count" }, t("Number next to each group")),
+            !plain && select("group-count", "groupCount", [["all", t("All conversations")], ["waiting", t("Waiting for a reply (New and Waiting for Respond)")]]),
             h("p", { class: "hint" }, t("Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only."))
           )
         ] },
-        { id: "sorting", label: t("Sorting"), icon: "inbox", content: [rulesSection(session)] },
+        !plain && { id: "sorting", label: t("Sorting"), icon: "inbox", content: [rulesSection(session)] },
         { id: "writing", label: t("Writing"), icon: "compose", content: [
           h(
             "fieldset",
@@ -2665,6 +2712,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         write2(SEND_DELAY, delay.value);
         if (notify.checked && typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
         saved = true;
+        if (support.checked !== supportMode()) {
+          write2(SUPPORT, support.checked ? "on" : "off");
+          location.hash = support.checked ? "#/new" : "#/all";
+          location.reload();
+          return;
+        }
         if (language.value !== lang() || yearsChosen && years.value !== calendar()) {
           setLang(language.value);
           if (yearsChosen) setCalendar(years.value);
@@ -2761,6 +2814,41 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
   }
 
+  // public/js/file-kind.js
+  var BY_EXT = {
+    sheet: ["xlsx", "xls", "xlsm", "xlsb", "csv", "ods", "numbers"],
+    doc: ["docx", "doc", "docm", "odt", "rtf", "pages"],
+    slides: ["pptx", "ppt", "pptm", "odp", "key"],
+    pdf: ["pdf"],
+    archive: ["zip", "rar", "7z", "gz", "tar", "tgz", "bz2", "xz"],
+    image: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "heic", "heif", "ico"],
+    text: ["txt", "log", "md", "json", "xml", "html", "htm", "eml"],
+    audio: ["mp3", "wav", "m4a", "aac", "ogg", "flac"],
+    video: ["mp4", "mov", "avi", "mkv", "webm", "wmv"],
+    calendar: ["ics", "vcs"]
+  };
+  var KIND_OF_EXT = new Map(Object.entries(BY_EXT).flatMap(([kind, list2]) => list2.map((ext) => [ext, kind])));
+  var BY_TYPE = [
+    [/spreadsheet|ms-excel|text\/csv/, "sheet"],
+    [/wordprocessing|msword|rtf/, "doc"],
+    [/presentation|powerpoint/, "slides"],
+    [/\/pdf$/, "pdf"],
+    [/zip|compressed|x-tar|gzip|rar/, "archive"],
+    [/^image\//, "image"],
+    [/^audio\//, "audio"],
+    [/^video\//, "video"],
+    [/calendar/, "calendar"],
+    [/^text\/|json|xml/, "text"]
+  ];
+  function fileKind(name = "", type = "") {
+    const dot = name.lastIndexOf(".");
+    const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+    const label = /^[a-z0-9]{1,8}$/.test(ext) ? ext.slice(0, 4).toUpperCase() : "";
+    const kind = KIND_OF_EXT.get(ext) ?? BY_TYPE.find(([re]) => re.test(type.toLowerCase()))?.[1] ?? "other";
+    return { kind, label };
+  }
+  var FILE_ICONS = { sheet: "file-sheet", doc: "file-doc", slides: "file-slides", pdf: "file-pdf", archive: "file-zip", image: "file-image", text: "file-text", audio: "file-audio", video: "file-video", calendar: "file-calendar", other: "file" };
+
   // public/js/composer.js
   var SAVE_AFTER_MS = 600;
   var unsaved = /* @__PURE__ */ new Set();
@@ -2797,11 +2885,21 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     } });
     const problem = h("p", { class: "problem", role: "alert" });
     const total = () => files.reduce((sum, f) => sum + f.size, 0) + editor.pictureBytes();
+    const fileChip = (f) => {
+      const { kind, label } = fileKind(f.name, f.type);
+      return h(
+        "span",
+        { class: "file-chip" },
+        h("span", { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind])),
+        h("span", { class: "file-chip-name" }, f.name),
+        h("small", {}, [label, fileSize(f.size)].filter(Boolean).join(" · "))
+      );
+    };
     function drawFiles() {
       fileList.replaceChildren(...files.map((f) => h(
         "li",
         {},
-        h("span", {}, `${f.name} (${fileSize(f.size)})`),
+        fileChip(f),
         h("button", { type: "button", class: "link", "aria-label": t("Remove {name}", { name: f.name }), onclick: () => {
           files = files.filter((x) => x !== f);
           drawFiles();
@@ -2958,6 +3056,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         checkSize();
         return;
       }
+      await signature2.settled();
       const data = new FormData();
       for (const name of ["to", "cc", "bcc", "subject"]) data.append(name, form.elements[name].value);
       data.append("text", editor.text());
@@ -3374,40 +3473,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     } };
   }
 
-  // public/js/file-kind.js
-  var BY_EXT = {
-    sheet: ["xlsx", "xls", "xlsm", "xlsb", "csv", "ods", "numbers"],
-    doc: ["docx", "doc", "docm", "odt", "rtf", "pages"],
-    slides: ["pptx", "ppt", "pptm", "odp", "key"],
-    pdf: ["pdf"],
-    archive: ["zip", "rar", "7z", "gz", "tar", "tgz", "bz2", "xz"],
-    image: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "heic", "heif", "ico"],
-    text: ["txt", "log", "md", "json", "xml", "html", "htm", "eml"],
-    audio: ["mp3", "wav", "m4a", "aac", "ogg", "flac"],
-    video: ["mp4", "mov", "avi", "mkv", "webm", "wmv"],
-    calendar: ["ics", "vcs"]
-  };
-  var KIND_OF_EXT = new Map(Object.entries(BY_EXT).flatMap(([kind, list2]) => list2.map((ext) => [ext, kind])));
-  var BY_TYPE = [
-    [/spreadsheet|ms-excel|text\/csv/, "sheet"],
-    [/wordprocessing|msword|rtf/, "doc"],
-    [/presentation|powerpoint/, "slides"],
-    [/\/pdf$/, "pdf"],
-    [/zip|compressed|x-tar|gzip|rar/, "archive"],
-    [/^image\//, "image"],
-    [/^audio\//, "audio"],
-    [/^video\//, "video"],
-    [/calendar/, "calendar"],
-    [/^text\/|json|xml/, "text"]
-  ];
-  function fileKind(name = "", type = "") {
-    const dot = name.lastIndexOf(".");
-    const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
-    const label = /^[a-z0-9]{1,8}$/.test(ext) ? ext.slice(0, 4).toUpperCase() : "";
-    const kind = KIND_OF_EXT.get(ext) ?? BY_TYPE.find(([re]) => re.test(type.toLowerCase()))?.[1] ?? "other";
-    return { kind, label };
-  }
-
   // public/js/thread.js
   var DAY6 = 864e5;
   var IMAGE_TYPE = /^data:(image\/(?:png|jpe?g|gif|webp));base64,/i;
@@ -3491,7 +3556,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       body: [body, h("a", { class: "preview-download", href: source.attachmentUrl(ref, a.index), download: a.name }, t("Download ({size})", { size: fileSize(a.size) }))]
     });
   }
-  var FILE_ICONS = { sheet: "file-sheet", doc: "file-doc", slides: "file-slides", pdf: "file-pdf", archive: "file-zip", image: "file-image", text: "file-text", audio: "file-audio", video: "file-video", calendar: "file-calendar", other: "file" };
   function attachmentCard(ref, a) {
     const { kind, label } = fileKind(a.name, a.type);
     const typeIcon = () => h("span", { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind]));
@@ -3568,7 +3632,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const ids = conversation.tags ?? [];
       this.tagButton.hidden = !conversation.status;
       this.unreadButton.hidden = !conversation.status;
-      this.snoozeButton.hidden = !["new", "waiting", "responded", "other"].includes(conversation.status);
+      this.snoozeButton.hidden = this.settings.support === false || !["new", "waiting", "responded", "other"].includes(conversation.status);
       this.unreadButton.textContent = conversation.unread ? t("Mark read") : t("Mark unread");
       const focused = this.chips.contains(document.activeElement);
       this.chips.replaceChildren(...ids.map(this.tagById).filter(Boolean).map((tg) => tagChip(tg, () => this.onSetTags(conversation.id, ids.filter((x) => x !== tg.id)).then(() => this.tagButton.focus(), () => {
@@ -3583,9 +3647,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       this.#drawTags(conversation);
       if (conversation.status) {
         this.element.dataset.status = conversation.status;
-        this.standing.textContent = standing(conversation, this.settings.autoDoneDays);
+        this.standing.textContent = this.settings.support === false ? "" : standing(conversation, this.settings.autoDoneDays);
+        this.standing.hidden = this.settings.support === false;
         const focused = this.moves.contains(document.activeElement) && document.activeElement.value;
-        this.moves.replaceChildren(...MOVES[conversation.status].map(([to, label], i) => h("button", { type: "button", value: to, class: i === 0 ? "primary" : "", onclick: () => this.onMove(this.data, to) }, label)));
+        this.moves.replaceChildren(...(this.settings.support === false ? [] : MOVES[conversation.status]).map(([to, label], i) => h("button", { type: "button", value: to, class: i === 0 ? "primary" : "", onclick: () => this.onMove(this.data, to) }, label)));
         if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
       } else this.standing.textContent = this.role ? t("In {folder} on the mail server.", { folder: FOLDER_ROLES[this.role] ?? t("this folder") }) : t("From the mail server. This mail is not in a sorted conversation.");
       const keys = /* @__PURE__ */ new Set();
@@ -3786,7 +3851,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h("p", { class: "hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.")),
           h("label", { for: "group-name" }, t("Name")),
           name,
-          h(
+          supportMode() && h(
             "fieldset",
             { class: "group-filter" },
             h("legend", {}, t("Filter")),
@@ -3909,7 +3974,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       cancel: t("Close"),
       body: [
         h("p", { class: "hint" }, t("They work when you are not typing in a field.")),
-        h("dl", { class: "shortcuts" }, SHORTCUTS.flatMap(([keys, what]) => [h("dt", {}, keys.split(" / ").map((k) => h("kbd", {}, k))), h("dd", {}, t(what, { mod: MOD }))]))
+        h("dl", { class: "shortcuts" }, SHORTCUTS.filter(([keys]) => keys !== "e" || supportMode()).flatMap(([keys, what]) => [h("dt", {}, keys.split(" / ").map((k) => h("kbd", {}, k))), h("dd", {}, t(what, { mod: MOD }))]))
       ]
     });
   }
@@ -4204,7 +4269,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var settings = null;
   var events = null;
   var NO_FILTERS = { unread: false, attachments: false, reverse: false };
-  var state = { category: "new", tag: null, group: null, folder: null, open: null, query: "", limit: PAGE, filters: NO_FILTERS };
+  var SUPPORT2 = supportMode();
+  var HOME = SUPPORT2 ? "new" : "all";
+  var state = { category: HOME, tag: null, group: null, folder: null, open: null, query: "", limit: PAGE, filters: NO_FILTERS };
   var folders = [];
   var foldersLoaded = false;
   var online = true;
@@ -4221,7 +4288,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var unanswered = (status) => status === "new" || status === "waiting";
   var openFrom = (part) => part === "new" ? { compose: true } : part ? { id: Number(part) } : null;
   function readAddress() {
-    const [first = "new", ...rest] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+    const [first = HOME, ...rest] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
     if (first === "search" && rest[0]) {
       const open = rest.length === 2 ? { id: Number(rest[1]) } : rest.length > 2 ? { folder: rest.slice(1, -1).join("/"), uid: Number(rest.at(-1)) } : null;
       return { category: "search", tag: null, group: null, query: rest[0], open };
@@ -4229,7 +4296,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (first === "tag" && Number(rest[0])) return { category: "tag", tag: Number(rest[0]), group: null, folder: null, query: "", open: openFrom(rest[1]) };
     if (first === "group" && Number(rest[0])) return { category: "group", tag: null, group: Number(rest[0]), folder: null, query: "", open: openFrom(rest[1]) };
     if (first === "folder" && rest[0]) return { category: "folder", tag: null, group: null, folder: rest[0], query: "", open: rest[1] === "m" ? { folder: rest[0], uid: Number(rest[2]) } : openFrom(rest[1]) };
-    const category = first in CATEGORIES2 || first === "all" || first === "snoozed" ? first : "new";
+    const category = SUPPORT2 ? first in CATEGORIES2 || first === "all" || first === "snoozed" ? first : "new" : "all";
     return { category, tag: null, group: null, folder: null, query: "", open: openFrom(rest[0]) };
   }
   var base = () => state.category === "search" ? `#/search/${encodeURIComponent(state.query)}` : state.category === "tag" ? `#/tag/${state.tag}` : state.category === "group" ? `#/group/${state.group}` : state.category === "folder" ? `#/folder/${encodeURIComponent(state.folder)}` : `#/${state.category}`;
@@ -4244,6 +4311,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var tagById = (id) => tags2.find((tg) => tg.id === id);
   var groupById = (id) => groups2.find((g) => g.id === id);
   var groupFilterName = (group) => {
+    if (!SUPPORT2) return "";
     const { awaiting, answered } = group.filter ?? {};
     return awaiting === answered ? "" : awaiting ? t("Waiting for Respond") : t("Responded");
   };
@@ -4253,12 +4321,13 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     ui = null;
     thread = null;
     settings = null;
+    forgetSignature();
     const problem = h("p", { class: "problem", role: "alert" }, message);
     const button = h("button", { type: "submit", class: "primary" }, t("Sign in"));
     const email = h("input", { id: "email", type: "email", name: "email", autocomplete: "username", required: true, value: address });
     const password = h("input", { id: "password", type: "password", name: "password", autocomplete: "current-password", required: true });
     const remember = h("input", { id: "remember", type: "checkbox", name: "remember" });
-    const rememberLine = h("label", { class: "check-line remember", for: "remember", hidden: true }, remember, t("Remember me on this PC"));
+    const rememberLine = h("label", { class: "check-line remember", for: "remember", hidden: true }, remember, t("Sign me in automatically"));
     api("GET", "remember").then((r) => {
       rememberLine.hidden = !r.available;
     }, () => {
@@ -4378,13 +4447,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   async function start() {
     settings = await api("GET", "session");
     const rules = sortingRules(settings.autoDoneDays, settings.historyDays);
-    const links = Object.fromEntries(Object.entries(CATEGORIES2).map(([key, c]) => {
+    const links = Object.fromEntries((SUPPORT2 ? Object.entries(CATEGORIES2) : []).map(([key, c]) => {
       const count = h("span", { class: "count" });
       return [key, { count, element: h("a", { href: `#/${key}`, class: "nav-item category", title: [c.name, rules.rules[key], DROP_TARGETS.includes(key) && rules.byHand].filter(Boolean).join("\n"), onclick: closeDrawer }, icon(key), h("span", { class: "nav-label" }, c.name), count) }];
     }));
-    links.all = { count: h("span", { class: "count" }), element: h("a", { href: "#/all", class: "nav-item all-mail", title: `${ALL_MAIL.name}
-${rules.allMail}`, onclick: closeDrawer }, icon("all"), h("span", { class: "nav-label" }, ALL_MAIL.name)) };
-    links.snoozed = { count: h("span", { class: "count" }), element: h("a", { href: "#/snoozed", class: "nav-item small-item", title: `${SNOOZED2.name}
+    const allCount = h("span", { class: "count" });
+    links.all = { count: allCount, element: h("a", { href: "#/all", class: "nav-item all-mail", title: SUPPORT2 ? `${ALL_MAIL.name}
+${rules.allMail}` : ALL_MAIL.name, onclick: closeDrawer }, icon("all"), h("span", { class: "nav-label" }, ALL_MAIL.name), SUPPORT2 ? "" : allCount) };
+    if (SUPPORT2) links.snoozed = { count: h("span", { class: "count" }), element: h("a", { href: "#/snoozed", class: "nav-item small-item", title: `${SNOOZED2.name}
 ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "nav-label" }, SNOOZED2.name)) };
     const search = h("input", { type: "search", name: "q", placeholder: t("Search all mail"), "aria-label": t("Search all mail"), minlength: "2", title: t("Words, names, addresses or a date (17 Dec, 17/12/2026, 1/12/2026 - 17/12/2026), or filters: from: to: subject: date:2026-12-01..2026-12-17 has:attachment is:unread tag: in:waiting") });
     const initial = (settings.name || settings.email).trim().charAt(0).toUpperCase();
@@ -4426,20 +4496,21 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
         { class: "topbar" },
         ui.menu,
         h("p", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }), h("span", { class: "brand-name" }, "eUnite Inbox")),
+        compose,
         searchForm = h(
           "form",
           { class: "search", role: "search", onsubmit: (e) => {
             e.preventDefault();
             const q = scoped(search.value.trim());
             if (q.length >= 2) go(`#/search/${encodeURIComponent(q)}`);
-            else if (!q) go("#/new");
+            else if (!q) go(`#/${HOME}`);
           } },
           icon("search"),
           search,
           h("button", { type: "button", class: "icon-button small clear-search", title: t("Clear search"), "aria-label": t("Clear search"), onclick: () => {
             search.value = "";
             search.focus();
-            if (state.category === "search") go("#/new");
+            if (state.category === "search") go(`#/${HOME}`);
           } }, icon("close")),
           h("button", {
             type: "button",
@@ -4454,7 +4525,6 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
             })
           }, icon("filter"))
         ),
-        compose,
         h(
           "div",
           { class: "topbar-end" },
@@ -4528,7 +4598,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     }
     drawGroups();
   }
-  var groupCount = (id) => list.groupCounts?.[id]?.[appearance("groupCount")] || "";
+  var groupCount = (id) => list.groupCounts?.[id]?.[SUPPORT2 ? appearance("groupCount") : "all"] || "";
   function drawGroups() {
     if (!ui) return;
     const focused = ui.groupList.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
@@ -4549,11 +4619,19 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
         "aria-label": t("Options for group {name}", { name: g.name }),
         onclick: (e) => openMenu(e.currentTarget, t("Group {name}", { name: g.name }), [
           { label: t("Edit group"), icon: "edit", run: () => changeGroup(g) },
+          ...moveItems(g, () => groups2, (next) => {
+            groups2 = next;
+            drawGroups();
+          }, "groups"),
           { label: t("Delete group"), icon: "trash", danger: true, run: () => removeGroup(g) }
         ])
       }, icon("more"));
-      return h("li", {}, link, more);
+      return h("li", { "data-id": g.id }, link, more);
     }));
+    reorderable(ui.groupList, "group", () => groups2, (next) => {
+      groups2 = next;
+      drawGroups();
+    }, "groups");
     if (!groups2.length) ui.groupList.append(h("li", { class: "tag-empty nav-label" }, t("Add a client’s domain to see all their mail together.")));
     if (focused) ui.groupList.querySelector(`[data-focus="${focused}"]`)?.focus();
   }
@@ -4575,7 +4653,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     if (!await deleteGroup(group)) return;
     toast(t("Group “{name}” deleted", { name: group.name }));
     await loadGroups();
-    if (state.category === "group" && state.group === group.id) go("#/new");
+    if (state.category === "group" && state.group === group.id) go(`#/${HOME}`);
     else refresh();
   }
   window.addEventListener("eunite-appearance", () => {
@@ -4610,11 +4688,19 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
         "aria-label": t("Options for tag {name}", { name: tg.name }),
         onclick: (e) => openMenu(e.currentTarget, t("Tag {name}", { name: tg.name }), [
           { label: t("Edit tag"), icon: "edit", run: () => changeTag(tg) },
+          ...moveItems(tg, () => tags2, (next) => {
+            tags2 = next;
+            drawTags();
+          }, "tags"),
           { label: t("Delete tag"), icon: "trash", danger: true, run: () => removeTag(tg) }
         ])
       }, icon("more"));
-      return h("li", {}, link, more);
+      return h("li", { "data-id": tg.id }, link, more);
     }));
+    reorderable(ui.tagList, "tag", () => tags2, (next) => {
+      tags2 = next;
+      drawTags();
+    }, "tags");
     if (!tags2.length) ui.tagList.append(h("li", { class: "tag-empty nav-label" }, t("Make tags to group conversations your way.")));
     if (focused) ui.tagList.querySelector(`[data-focus="${focused}"]`)?.focus();
   }
@@ -4637,7 +4723,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     if (!await deleteTag(tag, list.tagCounts?.[tag.id] ?? 0)) return;
     toast(t("Tag “{name}” deleted", { name: tag.name }));
     await loadTags();
-    if (state.category === "tag" && state.tag === tag.id) go("#/new");
+    if (state.category === "tag" && state.tag === tag.id) go(`#/${HOME}`);
     else refresh();
   }
   async function setTags(conversationId, ids) {
@@ -4735,7 +4821,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
         return;
       }
       const from = category === "tag" ? `tag=${tag}` : category === "group" ? `group=${group}` : `category=${category}`;
-      const data = await api("GET", `conversations?${from}&limit=${limit}${filterQuery()}`);
+      const data = await api("GET", `conversations?${from}&limit=${limit}${filterQuery()}${SUPPORT2 ? "" : "&plain=true"}`);
       if (!current()) return;
       list = { ...data, total: data.total ?? data.items.length, loaded: true };
       drawList();
@@ -4744,7 +4830,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       ui.rows.replaceChildren(h("li", { class: "empty" }, error.message, " ", h("button", { type: "button", class: "link", onclick: loadList }, t("Try again"))));
     } finally {
       if (current() && (category === "search" || category === "folder") && !Object.keys(list.counts ?? {}).length) {
-        api("GET", "conversations?category=new&limit=1").then((d) => {
+        api("GET", `conversations?category=${HOME}&limit=1${SUPPORT2 ? "" : "&plain=true"}`).then((d) => {
           if (!ui) return;
           list.counts = d.counts;
           list.tagCounts = d.tagCounts;
@@ -4757,7 +4843,8 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   }
   function drawCounts() {
     for (const [key, { count }] of Object.entries(ui.links)) count.textContent = list.counts?.[key] || (key in CATEGORIES2 ? list.counts?.[key] ?? "" : "");
-    for (const key of ["new", "waiting"]) ui.links[key].count.classList.toggle("alert", list.counts?.[key] > 0);
+    if (SUPPORT2) for (const key of ["new", "waiting"]) ui.links[key].count.classList.toggle("alert", list.counts?.[key] > 0);
+    else ui.links.all.count.textContent = list.counts?.unread || "";
     for (const tg of tags2) {
       const count = ui.tagList.querySelector(`a[href="#/tag/${tg.id}"] .count`);
       if (count) count.textContent = list.tagCounts?.[tg.id] || "";
@@ -4766,7 +4853,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       const count = ui.groupList.querySelector(`a[href="#/group/${g.id}"] .count`);
       if (count) count.textContent = groupCount(g.id);
     }
-    const waiting = (list.counts?.new ?? 0) + (list.counts?.waiting ?? 0);
+    const waiting = SUPPORT2 ? (list.counts?.new ?? 0) + (list.counts?.waiting ?? 0) : list.counts?.unread ?? 0;
     document.title = waiting ? `(${waiting}) eUnite Inbox` : "eUnite Inbox";
   }
   var waitRow = (searching) => h(
@@ -4838,7 +4925,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   var terms = () => state.category === "search" ? list.terms ?? [] : [];
   function conversationRow(c) {
     const waited = Date.now() - c.since;
-    const lead = unanswered(c.status) && h(
+    const lead = SUPPORT2 && unanswered(c.status) && h(
       "span",
       { class: "lead" },
       h("time", { class: "sent", datetime: new Date(c.since).toISOString() }, sentDate(c.since)),
@@ -4846,12 +4933,12 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       h("span", { class: `wait heat-${heat(waited)}` }, h("span", { "aria-hidden": "true" }, shortSpan(waited)), h("span", { class: "sr" }, t("Waiting {time}.", { time: longSpan(waited) })))
     );
     const chips = c.tags.filter((id) => !(state.category === "tag" && id === state.tag)).map(tagById).filter(Boolean).map((tg) => tagChip(tg));
-    const where = ["tag", "group", "all", "search"].includes(state.category) && c.status !== "waiting" && h("span", { class: "badge" }, viewOf(c.status).short);
+    const where = ["tag", "group", "all", "search"].includes(state.category) && c.status !== "waiting" && SUPPORT2 && h("span", { class: "badge" }, viewOf(c.status).short);
     const pick = h("input", { type: "checkbox", class: "pick", "aria-label": t("Select {subject}", { subject: subjectOf(c.subject) }), checked: selected.has(c.id), onclick: (e) => tick(e, c) });
-    const when = c.status === "snoozed" ? h("time", { class: "wake", title: t("Comes back") }, wakeText(c.since)) : !unanswered(c.status) && h("time", {}, shortDate(c.lastAt));
+    const when = !SUPPORT2 ? h("time", {}, shortDate(c.lastAt)) : c.status === "snoozed" ? h("time", { class: "wake", title: t("Comes back") }, wakeText(c.since)) : !unanswered(c.status) && h("time", {}, shortDate(c.lastAt));
     return h("li", { class: selected.has(c.id) ? "is-picked" : "" }, pick, h(
       "a",
-      { href: `${base()}/${c.id}`, class: `row${c.unread ? " unread" : ""}`, draggable: "true", ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
+      { href: `${base()}/${c.id}`, class: `row${c.unread ? " unread" : ""}`, draggable: SUPPORT2 ? "true" : null, ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
       h(
         "span",
         { class: "row-text" },
@@ -4984,6 +5071,77 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     ui?.shell.classList.remove("dragging");
     for (const el of ui?.shell.querySelectorAll(".drop-over") ?? []) el.classList.remove("drop-over");
   }
+  var ORDER_TYPE = "application/x-eunite-order";
+  var moving = null;
+  async function saveOrder(path, next, reload) {
+    try {
+      await api("PUT", `${path}/order`, { ids: next.map((x) => x.id) });
+    } catch (error) {
+      toast(error.message);
+      await reload();
+    }
+  }
+  function moveItems(item, items, apply, path) {
+    const all = items();
+    const at2 = all.findIndex((x) => x.id === item.id);
+    const to = (i) => () => {
+      const next = all.slice();
+      next.splice(i, 0, next.splice(at2, 1)[0]);
+      apply(next);
+      return saveOrder(path, next, path === "groups" ? loadGroups : loadTags);
+    };
+    return [
+      at2 > 0 && { label: t("Move up"), icon: "up", run: to(at2 - 1) },
+      at2 < all.length - 1 && { label: t("Move down"), icon: "down", run: to(at2 + 1) }
+    ].filter(Boolean);
+  }
+  function reorderable(listEl, kind, items, apply, path) {
+    const clear = () => {
+      for (const li of listEl.querySelectorAll(".drop-before, .drop-after")) li.classList.remove("drop-before", "drop-after");
+    };
+    for (const li of listEl.querySelectorAll("li[data-id]")) {
+      li.draggable = true;
+      li.addEventListener("dragstart", (e) => {
+        moving = { kind, id: Number(li.dataset.id) };
+        e.dataTransfer.setData(ORDER_TYPE, String(moving.id));
+        e.dataTransfer.effectAllowed = "move";
+        li.classList.add("is-moving");
+      });
+      li.addEventListener("dragend", () => {
+        moving = null;
+        li.classList.remove("is-moving");
+        clear();
+      });
+      li.addEventListener("dragover", (e) => {
+        if (!moving || moving.kind !== kind || moving.id === Number(li.dataset.id)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        const box = li.getBoundingClientRect();
+        const after = e.clientY > box.top + box.height / 2;
+        clear();
+        li.classList.add(after ? "drop-after" : "drop-before");
+      });
+      li.addEventListener("dragleave", (e) => {
+        if (!li.contains(e.relatedTarget)) li.classList.remove("drop-before", "drop-after");
+      });
+      li.addEventListener("drop", (e) => {
+        if (!moving || moving.kind !== kind) return;
+        e.preventDefault();
+        const after = li.classList.contains("drop-after");
+        const dragging = moving.id;
+        moving = null;
+        clear();
+        const target = Number(li.dataset.id);
+        if (dragging === target) return;
+        const rest = items().filter((x) => x.id !== dragging);
+        const moved = items().find((x) => x.id === dragging);
+        if (!moved) return;
+        rest.splice(rest.findIndex((x) => x.id === target) + (after ? 1 : 0), 0, moved);
+        apply(rest);
+        saveOrder(path, rest, path === "groups" ? loadGroups : loadTags);
+      });
+    }
+  }
   function acceptDrops(element, to) {
     const accepts = (e) => dragged && dragged.status !== to && e.dataTransfer.types.includes(DRAG_TYPE);
     element.addEventListener("dragover", (e) => {
@@ -5002,7 +5160,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       move(c, to);
     });
   }
-  var newMail = () => go(`${state.category === "search" ? "#/new" : base()}/new`);
+  var newMail = () => go(`${state.category === "search" ? `#/${HOME}` : base()}/new`);
   var chosen = () => list.items.filter((c) => selected.has(c.id));
   function syncPicks() {
     [...ui.rows.children].forEach((li, i) => {
@@ -5050,25 +5208,25 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const moveTargets = [["waiting", t("Move to Waiting")], ["other", t("Move to Other")]].filter(([to]) => to !== state.category);
     ui.tools.replaceChildren(all, ...n ? [
       h("span", { class: "picked-count" }, t("{n} selected", { n })),
-      state.category !== "done" && h("button", { type: "button", class: "tool", onclick: () => bulkMove("done") }, t("Mark done")),
-      h("button", { type: "button", class: "tool", "aria-haspopup": "true", onclick: (e) => openMenu(e.currentTarget, t("Move to"), moveTargets.map(([to, label]) => ({ label, run: () => bulkMove(to) }))) }, t("Move to…")),
+      SUPPORT2 && state.category !== "done" && h("button", { type: "button", class: "tool", onclick: () => bulkMove("done") }, t("Mark done")),
+      SUPPORT2 && h("button", { type: "button", class: "tool", "aria-haspopup": "true", onclick: (e) => openMenu(e.currentTarget, t("Move to"), moveTargets.map(([to, label]) => ({ label, run: () => bulkMove(to) }))) }, t("Move to…")),
       h("button", { type: "button", class: "tool", "aria-haspopup": "dialog", onclick: (e) => bulkTags(e.currentTarget) }, t("Tags")),
       h("button", { type: "button", class: "tool tool-more", "aria-haspopup": "true", "aria-label": t("More actions"), title: t("More actions"), onclick: (e) => openMenu(e.currentTarget, t("More actions"), [
         { label: t("Mark as read"), run: () => bulkRead(true) },
         { label: t("Mark as unread"), run: () => bulkRead(false) },
-        { label: t("Snooze…"), icon: "snooze", run: () => snoozeMenu(ui.tools.querySelector(".tool-more"), (until) => bulkMove("snoozed", until)) },
+        SUPPORT2 && { label: t("Snooze…"), icon: "snooze", run: () => snoozeMenu(ui.tools.querySelector(".tool-more"), (until) => bulkMove("snoozed", until)) },
         { label: t("Report spam"), icon: "spam", run: () => bulkMail("junk") },
         { label: t("Delete"), icon: "trash", danger: true, run: () => bulkMail("trash") },
         { label: t("Clear selection"), run: () => {
           selected.clear();
           syncPicks();
         } }
-      ]) }, icon("more"))
+      ].filter(Boolean)) }, icon("more"))
     ] : filterButtons());
   }
   function filterButtons() {
     const { filters } = state;
-    const oldestFirst = ["new", "waiting", "snoozed"].includes(state.category) !== filters.reverse;
+    const oldestFirst = (SUPPORT2 && ["new", "waiting", "snoozed"].includes(state.category)) !== filters.reverse;
     const toggle = (key, label, extra = {}) => h("button", {
       type: "button",
       class: "tool filter",
@@ -5212,7 +5370,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     if (!ui) return;
     let lists;
     try {
-      lists = await Promise.all(["new", "waiting"].map((category) => api("GET", `conversations?category=${category}&limit=50`)));
+      lists = await Promise.all((SUPPORT2 ? ["new", "waiting"] : ["all"]).map((category) => api("GET", `conversations?category=${category}&limit=50`)));
     } catch {
       return;
     }
@@ -5232,7 +5390,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       });
       note.onclick = () => {
         window.focus();
-        go(`#/${fresh[0].status}/${fresh[0].id}`);
+        go(`#/${SUPPORT2 ? fresh[0].status : "all"}/${fresh[0].id}`);
         note.close();
       };
     } catch {
@@ -5264,7 +5422,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       else selected.add(c.id);
       syncPicks();
     },
-    e: () => selected.size ? bulkMove("done") : thread?.data?.status && thread.data.status !== "done" ? move(thread.data, "done") : false,
+    e: () => !SUPPORT2 ? false : selected.size ? bulkMove("done") : thread?.data?.status && thread.data.status !== "done" ? move(thread.data, "done") : false,
     u: () => thread?.data?.status ? toggleUnread({ ...thread.data, unread: false }) : false,
     r: () => thread ? thread.write("reply") : false,
     a: () => thread ? thread.write("all") : false,
@@ -5314,7 +5472,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     return text;
   }
   var searchLists = () => ({
-    categories: [...Object.entries(CATEGORIES2).map(([key, c]) => [key, c.short]), ["snoozed", SNOOZED2.short]],
+    categories: SUPPORT2 ? [...Object.entries(CATEGORIES2).map(([key, c]) => [key, c.short]), ["snoozed", SNOOZED2.short]] : [],
     groups: groups2.map((g) => g.name),
     tags: tags2.map((tg) => tg.name)
   });
@@ -5359,7 +5517,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       return;
     }
     closeNewMail();
-    const view = new ThreadView({ settings, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
+    const view = new ThreadView({ settings: { ...settings, support: SUPPORT2 }, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
     thread = view;
     ui.reading.replaceChildren(placeholder(t("Loading…")));
     try {
@@ -5512,6 +5670,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   });
   setInterval(() => {
     if (!ui || !list.loaded) return;
+    if (!SUPPORT2) return;
     if (list.counts?.snoozed) refresh();
     else if (unanswered(state.category)) drawList();
   }, 6e4);

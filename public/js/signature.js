@@ -265,15 +265,46 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
   };
 }
 
-/** The signature under the message in the composer, with a box to leave it out of this one mail. */
+/**
+ * The signature under the message in the composer, with a box to leave it out of this one mail.
+ * A load that fails is retried and never means "no signature": the mail is still signed (the server holds the
+ * signature), and the agent sees a note instead of a silent gap. `settled()` lets Send wait for a load in flight.
+ */
 export function signaturePreview() {
   const box = h('div', { class: 'signature-preview paper' });
   const include = h('input', { type: 'checkbox', checked: true, onchange: () => box.classList.toggle('left-out', !include.checked) });
-  const element = h('div', { class: 'signature-block', hidden: true }, h('label', { class: 'check' }, include, t('Add my signature')), box);
-  loadSignature().then((html) => {
-    if (!html) return;
-    box.replaceChildren(signatureNodes(html));
+  const note = h('p', { class: 'problem', role: 'status', hidden: true }, t('Your signature could not be loaded here. It is still added when you send.'), ' ',
+    h('button', { type: 'button', class: 'link', onclick: () => start(true) }, t('Try again')));
+  const element = h('div', { class: 'signature-block', hidden: true }, h('label', { class: 'check' }, include, t('Add my signature')), box, note);
+  let state = 'loading'; // loading, has, none or failed
+  let running = null;
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  async function load() {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        const html = await loadSignature();
+        if (!html) { state = 'none'; return; }
+        box.replaceChildren(signatureNodes(html));
+        state = 'has';
+        element.hidden = false;
+        note.hidden = true;
+        return;
+      } catch { await wait(300 * 2 ** attempt); }
+    }
+    state = 'failed';
+    box.replaceChildren();
     element.hidden = false;
-  }, () => {});
-  return { element, included: () => !element.hidden && include.checked };
+    note.hidden = false;
+  }
+  function start(again) {
+    if (again) { state = 'loading'; note.hidden = true; }
+    running = load();
+    return running;
+  }
+  start(false);
+  return {
+    element,
+    settled: () => running,
+    included: () => state !== 'none' && state !== 'loading' && include.checked,
+  };
 }
