@@ -438,13 +438,29 @@
     "Waiting for a reply (New and Waiting for Respond)": "ที่รอคำตอบ (ใหม่และรอตอบกลับ)",
     "Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only.": "กลุ่มแสดงทุกบทสนทนากับโดเมนหรือที่อยู่อีเมลของลูกค้า สร้างและแก้ไขได้ด้วยปุ่ม + ข้างคำว่ากลุ่มในแถบด้านข้าง บันทึกไว้บนเครื่องนี้เท่านั้น",
     "Notifications": "การแจ้งเตือน",
+    "A new mail is waiting": "มีอีเมลใหม่รอคำตอบ",
+    "Test sender": "ผู้ส่งทดสอบ",
+    "This is a test notification": "นี่คือการแจ้งเตือนทดสอบ",
+    "Notifications are blocked. Allow them for eUnite Inbox in the {system} settings.": "การแจ้งเตือนถูกปิดกั้นอยู่ เปิดอนุญาตให้ eUnite Inbox ในการตั้งค่าของ {system}",
+    "Send a test notification": "ส่งการแจ้งเตือนทดสอบ",
+    "Notify me about": "แจ้งเตือนเรื่อง",
+    "New and Waiting for Respond": "ใหม่และรอตอบกลับ",
+    "New only": "เฉพาะอีเมลใหม่",
+    "A notice shows": "การแจ้งเตือนแสดง",
+    "Sender and subject": "ผู้ส่งและหัวเรื่อง",
+    "Sender only": "ผู้ส่งเท่านั้น",
+    "No details": "ไม่แสดงรายละเอียด",
+    "Play a sound": "เล่นเสียง",
+    "Also when this window is in front": "แจ้งเตือนแม้หน้าต่างนี้อยู่ด้านหน้า",
+    "Dock icon": "ไอคอนใน Dock",
+    "Taskbar icon": "ไอคอนในแถบงาน",
+    "Show the number of unread conversations": "แสดงจำนวนบทสนทนาที่ยังไม่ได้อ่าน",
+    "Show the number of conversations waiting for a reply": "แสดงจำนวนบทสนทนาที่รอคำตอบ",
     "Tell me when new mail is waiting for a reply": "แจ้งเตือนเมื่อมีอีเมลใหม่รอคำตอบ",
     "Tell me when new mail arrives": "แจ้งเตือนเมื่อมีอีเมลใหม่เข้ามา",
     "Customer support": "งานซัพพอร์ตลูกค้า",
     "Customer-support mode: sort mail into New, Waiting for Respond, Responded, Done and Other": "โหมดซัพพอร์ตลูกค้า: จัดอีเมลเป็น ใหม่ รอตอบ ตอบแล้ว เสร็จแล้ว และอื่น ๆ",
     "Turn it off to use eUnite Inbox as a normal mail client: All mail is the main view, and the sorting, Mark done, Move to and Snooze tools are hidden. Groups and Tags stay. Saved on this computer only. The page reloads when you save.": "ปิดเพื่อใช้ eUnite Inbox เป็นโปรแกรมอีเมลทั่วไป: อีเมลทั้งหมดเป็นหน้าหลัก และซ่อนเครื่องมือจัดหมวด ทำเครื่องหมายเสร็จ ย้ายไป และเลื่อนเวลา กลุ่มและแท็กยังอยู่ บันทึกไว้บนเครื่องนี้เท่านั้น หน้าจะโหลดใหม่เมื่อกดบันทึก",
-    "A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.": "การแจ้งเตือนของ macOS และตัวเลขบนไอคอนใน Dock แสดงเมื่อหน้าต่างนี้ไม่ได้อยู่ด้านหน้า บันทึกไว้บนเครื่องนี้เท่านั้น",
-    "A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only.": "การแจ้งเตือนของ Windows และตัวเลขบนไอคอนในแถบงาน แสดงเมื่อหน้าต่างนี้ไม่ได้อยู่ด้านหน้า บันทึกไว้บนเครื่องนี้เท่านั้น",
     "Undo send": "เลิกส่ง",
     "Wait before sending": "รอก่อนส่ง",
     "{n} seconds": "{n} วินาที",
@@ -2463,6 +2479,58 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     );
   }
 
+  // public/js/notify.js
+  var PREFS = {
+    enabled: ["eunite-inbox-notify", ["on", "off"], "on"],
+    about: ["eunite-inbox-notify-about", ["all", "new"], "all"],
+    // support mode: New and Waiting for Respond, or New only
+    detail: ["eunite-inbox-notify-detail", ["full", "sender", "none"], "full"],
+    sound: ["eunite-inbox-notify-sound", ["on", "off"], "on"],
+    focused: ["eunite-inbox-notify-focused", ["on", "off"], "off"],
+    // also while the app is in front
+    badge: ["eunite-inbox-notify-badge", ["on", "off"], "on"]
+  };
+  function notifyPref(name) {
+    const [key, values, fallback] = PREFS[name];
+    let value = null;
+    try {
+      value = localStorage.getItem(key);
+    } catch {
+    }
+    return values.includes(value) ? value : fallback;
+  }
+  function setNotifyPref(name, value) {
+    try {
+      localStorage.setItem(PREFS[name][0], value);
+    } catch {
+    }
+  }
+  function words2(fresh, detail) {
+    const one = fresh.length === 1;
+    const many = t("{n} new mails are waiting", { n: fresh.length });
+    if (detail === "none") return { title: "eUnite Inbox", body: one ? t("A new mail is waiting") : many };
+    const senders = fresh.slice(0, 3).map((c) => personName(c.people[0]));
+    const title = one ? senders[0] : many;
+    if (detail === "sender") return { title, body: one ? t("A new mail is waiting") : senders.join("\n") };
+    return { title, body: fresh.slice(0, 3).map((c) => subjectOf(c.subject)).join("\n") };
+  }
+  function showNotice(fresh, { detail = notifyPref("detail"), sound = notifyPref("sound") } = {}, onClick = () => {
+  }) {
+    try {
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
+      const { title, body } = words2(fresh, detail);
+      const note = new Notification(title, { body, silent: sound === "off", tag: "eunite-inbox-waiting" });
+      note.onclick = () => {
+        window.focus();
+        onClick();
+        note.close();
+      };
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // public/js/settings.js
   var THEME = "eunite-inbox-theme";
   var NAV = "eunite-inbox-nav";
@@ -2519,9 +2587,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const v = Number(read2(SEND_DELAY) ?? 5);
     return DELAYS.includes(v) ? v : 5;
   };
-  var NOTIFY = "eunite-inbox-notify";
-  var notifyEnabled = () => read2(NOTIFY) !== "off";
-  var setNotify = (on) => write2(NOTIFY, on ? "on" : "off");
   var navCollapsed = () => read2(NAV) === "collapsed";
   var setNavCollapsed = (collapsed) => write2(NAV, collapsed ? "collapsed" : "expanded");
   var choice = (value, label, hint) => h(
@@ -2642,6 +2707,61 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       )
     );
   }
+  function notificationsSection(plain) {
+    const fields = {};
+    const box = (name, label) => {
+      fields[name] = h("input", { type: "checkbox", id: `notify-${name}`, checked: notifyPref(name) === "on" });
+      return h("label", { class: "check-line", for: `notify-${name}` }, fields[name], label);
+    };
+    const pick = (name, label, options2) => {
+      fields[name] = h("select", { id: `notify-${name}` }, options2.map(([value, text]) => h("option", { value, selected: notifyPref(name) === value }, text)));
+      return h("div", {}, h("label", { for: `notify-${name}` }, label), fields[name]);
+    };
+    const enabled = box("enabled", plain ? t("Tell me when new mail arrives") : t("Tell me when new mail is waiting for a reply"));
+    const problem = h("p", { class: "problem", role: "status" });
+    const test = h("button", { type: "button", onclick: async () => {
+      if (typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission();
+      const sample = { people: [{ name: t("Test sender") }], subject: t("This is a test notification") };
+      const shown = showNotice([sample], { detail: fields.detail.value, sound: fields.sound.checked ? "on" : "off" });
+      problem.textContent = shown ? "" : t("Notifications are blocked. Allow them for eUnite Inbox in the {system} settings.", { system: SYSTEM });
+    } }, t("Send a test notification"));
+    const details = h(
+      "fieldset",
+      { class: "notify-options" },
+      h(
+        "div",
+        { class: "appearance-row" },
+        !plain && pick("about", t("Notify me about"), [["all", t("New and Waiting for Respond")], ["new", t("New only")]]),
+        pick("detail", t("A notice shows"), [["full", t("Sender and subject")], ["sender", t("Sender only")], ["none", t("No details")]])
+      ),
+      box("sound", t("Play a sound")),
+      box("focused", t("Also when this window is in front")),
+      h("div", {}, test),
+      problem
+    );
+    const enable = () => {
+      details.disabled = !fields.enabled.checked;
+    };
+    fields.enabled.addEventListener("change", enable);
+    enable();
+    return {
+      content: [
+        h("fieldset", { class: "notify-settings" }, h("legend", {}, t("Notifications")), enabled, details),
+        h(
+          "fieldset",
+          { class: "notify-settings" },
+          h("legend", {}, MAC ? t("Dock icon") : t("Taskbar icon")),
+          box("badge", plain ? t("Show the number of unread conversations") : t("Show the number of conversations waiting for a reply")),
+          h("p", { class: "hint" }, t("Saved on this computer only."))
+        )
+      ],
+      save() {
+        for (const [name, field] of Object.entries(fields)) setNotifyPref(name, field.type === "checkbox" ? field.checked ? "on" : "off" : field.value);
+        if (fields.enabled.checked && typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
+        window.dispatchEvent(new Event("eunite-appearance"));
+      }
+    };
+  }
   var lastSection = "general";
   function sectioned(sections) {
     const tabs = [];
@@ -2687,7 +2807,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       unavailable = `${t("The signature cannot be loaded right now.")} ${error.message}`;
     }
     let saved = false;
-    const notify = h("input", { type: "checkbox", id: "notify", checked: notifyEnabled() });
     const language = h("select", { id: "language" }, LANGUAGES.map(([value, label]) => h("option", { value, lang: value, selected: lang() === value }, label)));
     let yearsChosen = false;
     const years = h("select", { id: "calendar", onchange: () => {
@@ -2697,6 +2816,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const delay = h("select", { id: "send-delay" }, DELAYS.map((v) => h("option", { value: String(v), selected: v === sendDelay() }, v ? t("{n} seconds", { n: v }) : t("Off: send at once"))));
     const support = h("input", { type: "checkbox", id: "support-mode", checked: supportMode() });
     const plain = !supportMode();
+    const notifications = notificationsSection(plain);
     openDialog({
       title: t("Settings"),
       kind: "settings",
@@ -2718,18 +2838,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h(
             "fieldset",
             { class: "notify-settings" },
-            h("legend", {}, t("Notifications")),
-            h("label", { class: "check-line", for: "notify" }, notify, plain ? t("Tell me when new mail arrives") : t("Tell me when new mail is waiting for a reply")),
-            h("p", { class: "hint" }, MAC ? t("A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.") : t("A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only."))
-          ),
-          h(
-            "fieldset",
-            { class: "notify-settings" },
             h("legend", {}, t("Customer support")),
             h("label", { class: "check-line", for: "support-mode" }, support, t("Customer-support mode: sort mail into New, Waiting for Respond, Responded, Done and Other")),
             h("p", { class: "hint" }, t("Turn it off to use eUnite Inbox as a normal mail client: All mail is the main view, and the sorting, Mark done, Move to and Snooze tools are hidden. Groups and Tags stay. Saved on this computer only. The page reloads when you save."))
           )
         ] },
+        { id: "notifications", label: t("Notifications"), icon: "bell", content: notifications.content },
         { id: "appearance", label: t("Appearance"), icon: "image", content: [
           h(
             "fieldset",
@@ -2810,9 +2924,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       onSubmit: async () => {
         if (editor) await saveSignature(editor.html());
         await signIn.save();
-        setNotify(notify.checked);
+        notifications.save();
         write2(SEND_DELAY, delay.value);
-        if (notify.checked && typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
         saved = true;
         if (support.checked !== supportMode()) {
           write2(SUPPORT, support.checked ? "on" : "off");
@@ -4269,11 +4382,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     return { ...fields, words: fields.words.join(" ") };
   }
-  function writeQuery({ words: words2 = "", from = "", to = "", subject = "", since = "", until = "", attachment = false, unread = false, ...scope }) {
+  function writeQuery({ words: words3 = "", from = "", to = "", subject = "", since = "", until = "", attachment = false, unread = false, ...scope }) {
     if (since && until && since > until) [since, until] = [until, since];
     return [
       ...SCOPES.map((key) => scope[key]?.trim() && `${key}:${quoteValue(scope[key].trim())}`),
-      words2.trim(),
+      words3.trim(),
       from.trim() && `from:${quoteValue(from.trim())}`,
       to.trim() && `to:${quoteValue(to.trim())}`,
       subject.trim() && `subject:${quoteValue(subject.trim())}`,
@@ -4309,7 +4422,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const from = field("from", t("From"), fields.from);
     const to = field("to", t("To"), fields.to);
     const subject = field("subject", t("Subject"), fields.subject);
-    const words2 = field("words", t("Has the words"), fields.words);
+    const words3 = field("words", t("Has the words"), fields.words);
     const category = menu("in", t("Category"), fields.in, lists.categories);
     const group = menu("group", t("Group"), fields.group, lists.groups.map((name) => [name, name]));
     const tag = menu("tag", t("Tag"), fields.tag, lists.tags.map((name) => [name, name]));
@@ -4317,14 +4430,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const until = field("until", t("To date"), fields.until, "date");
     const attachment = box("attachment", t("Has attachment"), fields.attachment);
     const unread = box("unread", t("Unread only"), fields.unread);
-    const all = [from, to, subject, words2, category, group, tag, since, until];
+    const all = [from, to, subject, words3, category, group, tag, since, until];
     let panel;
     const form = h(
       "form",
       { class: "search-options", onsubmit: (event) => {
         event.preventDefault();
         const text = writeQuery({
-          words: words2.input.value,
+          words: words3.input.value,
           from: from.input.value,
           to: to.input.value,
           subject: subject.input.value,
@@ -4342,7 +4455,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       from.element,
       to.element,
       subject.element,
-      words2.element,
+      words3.element,
       h("div", { class: "search-scope-fields" }, category.element, group.element, tag.element),
       h("fieldset", { class: "search-dates" }, h("legend", {}, t("Date")), since.element, until.element),
       h("div", { class: "search-checks" }, attachment.element, unread.element),
@@ -4522,6 +4635,16 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     input.form?.addEventListener("submit", close);
     return { close };
   }
+
+  // public/js/scrollbars.js
+  var LINGER_MS = 900;
+  var timers = /* @__PURE__ */ new WeakMap();
+  document.addEventListener("scroll", (event) => {
+    const pane = event.target === document ? document.documentElement : event.target;
+    pane.setAttribute("data-scrolling", "");
+    clearTimeout(timers.get(pane));
+    timers.set(pane, setTimeout(() => pane.removeAttribute("data-scrolling"), LINGER_MS));
+  }, { capture: true, passive: true });
 
   // public/js/app.js
   var root = document.getElementById("app");
@@ -5127,7 +5250,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     }
     for (const a of ui.userFolderList.querySelectorAll("a[data-folder]")) a.querySelector(".count").textContent = list.folderCounts?.[a.dataset.folder] || "";
     const waiting = SUPPORT2 ? (list.counts?.new ?? 0) + (list.counts?.waiting ?? 0) : list.counts?.unread ?? 0;
-    document.title = waiting ? `(${waiting}) eUnite Inbox` : "eUnite Inbox";
+    document.title = waiting && notifyPref("badge") === "on" ? `(${waiting}) eUnite Inbox` : "eUnite Inbox";
   }
   var waitRow = (searching) => h(
     "li",
@@ -5899,23 +6022,12 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const unread = data.items.filter((c) => c.unread);
     const before = knownWaiting;
     knownWaiting = new Set(unread.map((c) => c.id));
-    if (!before || data.loadingOlder || !notifyEnabled()) return;
-    const fresh = unread.filter((c) => !before.has(c.id));
-    if (!fresh.length || document.hasFocus() && document.visibilityState === "visible") return;
-    try {
-      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-      const one = fresh.length === 1;
-      const note = new Notification(one ? personName(fresh[0].people[0]) : t("{n} new mails are waiting", { n: fresh.length }), {
-        body: one ? subjectOf(fresh[0].subject) : fresh.slice(0, 3).map((c) => subjectOf(c.subject)).join("\n"),
-        tag: "eunite-inbox-waiting"
-      });
-      note.onclick = () => {
-        window.focus();
-        go(`#/${SUPPORT2 ? fresh[0].status : "all"}/${fresh[0].id}`);
-        note.close();
-      };
-    } catch {
-    }
+    if (!before || data.loadingOlder || notifyPref("enabled") !== "on") return;
+    const newOnly = SUPPORT2 && notifyPref("about") === "new";
+    const fresh = unread.filter((c) => !before.has(c.id) && (!newOnly || c.status === "new"));
+    if (!fresh.length) return;
+    if (notifyPref("focused") !== "on" && document.hasFocus() && document.visibilityState === "visible") return;
+    showNotice(fresh, {}, () => go(`#/${SUPPORT2 ? fresh[0].status : "all"}/${fresh[0].id}`));
   }
   function step(delta) {
     const items = state.category === "search" ? [] : list.items;

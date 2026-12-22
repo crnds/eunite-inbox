@@ -7,6 +7,7 @@ import { manageReplies } from './replies.js';
 import { loadSignature, saveSignature, signatureEditor, forgetSignature } from './signature.js';
 import { t, lang, setLang, calendar, setCalendar, LANGUAGES } from './i18n.js';
 import { versionSection } from './update.js';
+import { notifyPref, setNotifyPref, showNotice } from './notify.js';
 
 const THEME = 'eunite-inbox-theme'; // also read by theme.js before the page paints
 const NAV = 'eunite-inbox-nav';
@@ -44,10 +45,6 @@ const SEND_DELAY = 'eunite-inbox-send-delay';
 const DELAYS = [0, 5, 10, 20];
 /** Seconds to wait before a mail goes out, so it can be undone. */
 export const sendDelay = () => { const v = Number(read(SEND_DELAY) ?? 5); return DELAYS.includes(v) ? v : 5; };
-
-const NOTIFY = 'eunite-inbox-notify';
-export const notifyEnabled = () => read(NOTIFY) !== 'off';
-const setNotify = (on) => write(NOTIFY, on ? 'on' : 'off');
 
 export const navCollapsed = () => read(NAV) === 'collapsed';
 export const setNavCollapsed = (collapsed) => write(NAV, collapsed ? 'collapsed' : 'expanded');
@@ -138,6 +135,50 @@ async function mailboxSection() {
       t('A conversation holds a mail and its replies, so there are fewer conversations than mails. Other folders are read from the mail server when you open them.')));
 }
 
+/** Notifications: nothing changes until Save, but the test notice uses what is chosen right now. */
+function notificationsSection(plain) {
+  const fields = {};
+  const box = (name, label) => {
+    fields[name] = h('input', { type: 'checkbox', id: `notify-${name}`, checked: notifyPref(name) === 'on' });
+    return h('label', { class: 'check-line', for: `notify-${name}` }, fields[name], label);
+  };
+  const pick = (name, label, options) => {
+    fields[name] = h('select', { id: `notify-${name}` }, options.map(([value, text]) => h('option', { value, selected: notifyPref(name) === value }, text)));
+    return h('div', {}, h('label', { for: `notify-${name}` }, label), fields[name]);
+  };
+  const enabled = box('enabled', plain ? t('Tell me when new mail arrives') : t('Tell me when new mail is waiting for a reply'));
+  const problem = h('p', { class: 'problem', role: 'status' });
+  const test = h('button', { type: 'button', onclick: async () => {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') await Notification.requestPermission();
+    const sample = { people: [{ name: t('Test sender') }], subject: t('This is a test notification') };
+    const shown = showNotice([sample], { detail: fields.detail.value, sound: fields.sound.checked ? 'on' : 'off' });
+    problem.textContent = shown ? '' : t('Notifications are blocked. Allow them for eUnite Inbox in the {system} settings.', { system: SYSTEM });
+  } }, t('Send a test notification'));
+  const details = h('fieldset', { class: 'notify-options' },
+    h('div', { class: 'appearance-row' },
+      !plain && pick('about', t('Notify me about'), [['all', t('New and Waiting for Respond')], ['new', t('New only')]]),
+      pick('detail', t('A notice shows'), [['full', t('Sender and subject')], ['sender', t('Sender only')], ['none', t('No details')]])),
+    box('sound', t('Play a sound')),
+    box('focused', t('Also when this window is in front')),
+    h('div', {}, test), problem);
+  const enable = () => { details.disabled = !fields.enabled.checked; };
+  fields.enabled.addEventListener('change', enable);
+  enable();
+  return {
+    content: [
+      h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Notifications')), enabled, details),
+      h('fieldset', { class: 'notify-settings' }, h('legend', {}, MAC ? t('Dock icon') : t('Taskbar icon')),
+        box('badge', plain ? t('Show the number of unread conversations') : t('Show the number of conversations waiting for a reply')),
+        h('p', { class: 'hint' }, t('Saved on this computer only.'))),
+    ],
+    save() {
+      for (const [name, field] of Object.entries(fields)) setNotifyPref(name, field.type === 'checkbox' ? (field.checked ? 'on' : 'off') : field.value);
+      if (fields.enabled.checked && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission();
+      window.dispatchEvent(new Event('eunite-appearance')); // the number in the title is drawn by the page
+    },
+  };
+}
+
 let lastSection = 'general'; // Settings opens again where it was left, until the app is reloaded
 
 /**
@@ -179,7 +220,6 @@ export async function openSettings(session = {}) {
   let unavailable = '';
   try { editor = signatureEditor(await loadSignature()); } catch (error) { unavailable = `${t('The signature cannot be loaded right now.')} ${error.message}`; }
   let saved = false;
-  const notify = h('input', { type: 'checkbox', id: 'notify', checked: notifyEnabled() });
   const language = h('select', { id: 'language' }, LANGUAGES.map(([value, label]) => h('option', { value, lang: value, selected: lang() === value }, label)));
   let yearsChosen = false; // untouched, the years follow the language: Buddhist in Thai, Gregorian in English
   const years = h('select', { id: 'calendar', onchange: () => { yearsChosen = true; } }, [['gregory', t('Gregorian (2026)')], ['buddhist', t('Buddhist (2569)')]].map(([value, label]) => h('option', { value, selected: calendar() === value }, label)));
@@ -187,6 +227,7 @@ export async function openSettings(session = {}) {
   const delay = h('select', { id: 'send-delay' }, DELAYS.map((v) => h('option', { value: String(v), selected: v === sendDelay() }, v ? t('{n} seconds', { n: v }) : t('Off: send at once'))));
   const support = h('input', { type: 'checkbox', id: 'support-mode', checked: supportMode() });
   const plain = !supportMode();
+  const notifications = notificationsSection(plain);
   openDialog({
     title: t('Settings'),
     kind: 'settings',
@@ -198,14 +239,11 @@ export async function openSettings(session = {}) {
             h('div', {}, h('label', { for: 'language' }, t('Language')), language),
             h('div', {}, h('label', { for: 'calendar' }, t('Years in dates')), years)),
           h('p', { class: 'hint' }, t('Mail you send stays as you write it; only the app’s own words change. Saved on this computer only.'))),
-        h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Notifications')),
-          h('label', { class: 'check-line', for: 'notify' }, notify, plain ? t('Tell me when new mail arrives') : t('Tell me when new mail is waiting for a reply')),
-          h('p', { class: 'hint' }, MAC ? t('A macOS notice and a number on the Dock icon. Shown when this window is not in front. Saved on this computer only.')
-            : t('A Windows notice and a number on the taskbar icon. Shown when this window is not in front. Saved on this computer only.'))),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Customer support')),
           h('label', { class: 'check-line', for: 'support-mode' }, support, t('Customer-support mode: sort mail into New, Waiting for Respond, Responded, Done and Other')),
           h('p', { class: 'hint' }, t('Turn it off to use eUnite Inbox as a normal mail client: All mail is the main view, and the sorting, Mark done, Move to and Snooze tools are hidden. Groups and Tags stay. Saved on this computer only. The page reloads when you save.'))),
       ] },
+      { id: 'notifications', label: t('Notifications'), icon: 'bell', content: notifications.content },
       { id: 'appearance', label: t('Appearance'), icon: 'image', content: [
         h('fieldset', { class: 'themes' }, h('legend', {}, t('Appearance')),
           choice('light', t('Light'), t('White and pale blue surfaces')),
@@ -249,9 +287,8 @@ export async function openSettings(session = {}) {
     onSubmit: async () => {
       if (editor) await saveSignature(editor.html());
       await signIn.save();
-      setNotify(notify.checked);
+      notifications.save();
       write(SEND_DELAY, delay.value);
-      if (notify.checked && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission();
       saved = true;
       if (support.checked !== supportMode()) { // the sidebar and every list change: draw the whole app again, at the home view
         write(SUPPORT, support.checked ? 'on' : 'off');

@@ -7,7 +7,7 @@ import { icon, openMenu, openDialog } from './ui.js';
 import { tagChip, tagDot, editTag, deleteTag, pickTags } from './tags.js';
 import { editGroup, deleteGroup } from './groups.js';
 import { folderTree, folderTitle, folderPath, canMove, indent, folderIcon, editFolder, moveFolderDialog, deleteFolder, pickFolder } from './user-folders.js';
-import { openSettings, navCollapsed, setNavCollapsed, notifyEnabled, appearance, supportMode } from './settings.js';
+import { openSettings, navCollapsed, setNavCollapsed, appearance, supportMode } from './settings.js';
 import { resizer } from './resize.js';
 import { installShortcuts, showShortcuts } from './shortcuts.js';
 import { t, serverText, lang, setLang, LANGUAGES, dateLocale } from './i18n.js';
@@ -15,6 +15,8 @@ import { updateButton } from './update.js';
 import { openSearchOptions, scopeOf, withoutScope, quoteValue } from './search-options.js';
 import { forgetSignature } from './signature.js';
 import { recentSearches, rememberSearch } from './recent-searches.js';
+import './scrollbars.js';
+import { notifyPref, showNotice } from './notify.js';
 
 const root = document.getElementById('app');
 const PAGE = 100;
@@ -491,7 +493,7 @@ function drawCounts() {
   }
   for (const a of ui.userFolderList.querySelectorAll('a[data-folder]')) a.querySelector('.count').textContent = list.folderCounts?.[a.dataset.folder] || '';
   const waiting = SUPPORT ? (list.counts?.new ?? 0) + (list.counts?.waiting ?? 0) : list.counts?.unread ?? 0;
-  document.title = waiting ? `(${waiting}) eUnite Inbox` : 'eUnite Inbox';
+  document.title = waiting && notifyPref('badge') === 'on' ? `(${waiting}) eUnite Inbox` : 'eUnite Inbox';
 }
 
 // The first list after the first sign-in waits for the mail server (a minute or more for a big inbox).
@@ -1145,17 +1147,12 @@ async function checkArrivals() {
   const unread = data.items.filter((c) => c.unread);
   const before = knownWaiting;
   knownWaiting = new Set(unread.map((c) => c.id));
-  if (!before || data.loadingOlder || !notifyEnabled()) return;
-  const fresh = unread.filter((c) => !before.has(c.id));
-  if (!fresh.length || (document.hasFocus() && document.visibilityState === 'visible')) return;
-  try {
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    const one = fresh.length === 1;
-    const note = new Notification(one ? personName(fresh[0].people[0]) : t('{n} new mails are waiting', { n: fresh.length }), {
-      body: one ? subjectOf(fresh[0].subject) : fresh.slice(0, 3).map((c) => subjectOf(c.subject)).join('\n'), tag: 'eunite-inbox-waiting',
-    });
-    note.onclick = () => { window.focus(); go(`#/${SUPPORT ? fresh[0].status : 'all'}/${fresh[0].id}`); note.close(); };
-  } catch { /* notices are a convenience */ }
+  if (!before || data.loadingOlder || notifyPref('enabled') !== 'on') return;
+  const newOnly = SUPPORT && notifyPref('about') === 'new';
+  const fresh = unread.filter((c) => !before.has(c.id) && (!newOnly || c.status === 'new'));
+  if (!fresh.length) return;
+  if (notifyPref('focused') !== 'on' && document.hasFocus() && document.visibilityState === 'visible') return;
+  showNotice(fresh, {}, () => go(`#/${SUPPORT ? fresh[0].status : 'all'}/${fresh[0].id}`));
 }
 
 // ---- keyboard ----

@@ -36,6 +36,8 @@
   --toast-text: #ffffff;
   --toast-link: #b9adff;
   --scrim: rgb(10 37 64 / .5);
+  --scroll-thumb: rgb(100 116 139 / .5);
+  --scroll-thumb-active: rgb(100 116 139 / .85);
   --paper-pad: 0;             /* mail bodies are white already */
   --shadow-md: 0 1.125rem 2.25rem -1.125rem rgb(0 0 0 / .1), 0 1.875rem 2.8125rem -1.875rem rgb(50 50 93 / .25);
   --shadow-sm: 0 3.125rem 6.25rem -1.25rem rgb(50 50 93 / .25), 0 1.875rem 3.75rem -1.875rem rgb(0 0 0 / .3);
@@ -78,6 +80,8 @@
   --toast-text: #0a2540;
   --toast-link: #533afd;
   --scrim: rgb(0 0 0 / .6);
+  --scroll-thumb: rgb(147 164 184 / .45);
+  --scroll-thumb-active: rgb(147 164 184 / .8);
   --paper-pad: 1rem;          /* mails are written for white paper: keep them on it */
   --shadow-md: 0 1.125rem 2.25rem -1.125rem rgb(0 0 0 / .5), 0 1.875rem 2.8125rem -1.875rem rgb(0 0 0 / .6);
   --shadow-sm: 0 3.125rem 6.25rem -1.25rem rgb(0 0 0 / .6), 0 1.875rem 3.75rem -1.875rem rgb(0 0 0 / .7);
@@ -122,6 +126,21 @@ body { font: 400 .875rem/1.5 var(--body); color: var(--text); background: var(--
 h1, h2, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; }
 fieldset { border: 0; min-width: 0; }
 ul, ol { list-style: none; }
+
+/* Scrollbars, after macOS: no track and no arrows, a thin rounded thumb that shows only while its pane scrolls
+   (data-scrolling, scrollbars.js) or under the pointer, where it widens. High contrast modes keep the system's own. */
+@media (forced-colors: none) {
+  ::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { min-width: 32px; min-height: 32px; border: 3px solid transparent; border-radius: 6px; background: transparent padding-box; }
+  [data-scrolling]::-webkit-scrollbar-thumb { background-color: var(--scroll-thumb); }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: var(--scroll-thumb-active); }
+  /* Firefox (the demo). Chrome drops the rules above if it sees these, so they are kept from it. */
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+    [data-scrolling] { scrollbar-color: var(--scroll-thumb) transparent; }
+  }
+}
 h1, h2 { font-weight: 500; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere; }
 h1:focus { outline: none; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -231,7 +250,7 @@ mark { padding: 0 1px; border-radius: 2px; background: #fde68a; color: #0a2540; 
 .avatar:hover { background: var(--primary-hover); }
 
 /* Sidebar */
-.sidebar { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; gap: var(--sb-gap); min-height: 0; padding: .25rem .75rem 1rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+.sidebar { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; gap: var(--sb-gap); min-height: 0; padding: .25rem .75rem 1rem; overflow-x: hidden; overflow-y: auto; }
 .compose { flex: none; position: relative; z-index: 1; /* opening on hover, it goes over the centred search, not under it */ margin-left: -.5rem; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; padding: 0 1.25rem 0 1rem; border-radius: 9999px; background: var(--primary); color: #fff; font-size: .875rem; font-weight: 500; text-decoration: none; white-space: nowrap; }  /* in the top bar, above the left edge of the list */
 .compose:hover { background: var(--primary-hover); box-shadow: var(--shadow-hover); }
 .compose .icon { width: 1.125rem; height: 1.125rem; }
@@ -329,7 +348,7 @@ button.more-folders:hover { border: 0; }
 .queue h2:has(.heading-dates) { flex-wrap: wrap; row-gap: .25rem; }
 .heading-dates { flex-basis: 100%; color: var(--text-2); font-size: .875rem; font-weight: 400; letter-spacing: 0; } /* the days a search covers */
 .queue h2 .dot { width: .625rem; height: .625rem; }
-.rows { flex: 1 1 auto; overflow-y: auto; scrollbar-width: thin; }
+.rows { flex: 1 1 auto; overflow-y: auto; }
 .more { padding: .75rem 1rem; border-top: 1px solid var(--border); }
 .more:empty { display: none; }
 .loading-older { color: var(--text-2); font-size: .8125rem; }
@@ -387,7 +406,7 @@ button[aria-busy]:disabled { opacity: 1; cursor: progress; }
 .chip-remove:hover { background: color-mix(in srgb, var(--tag) 24%, transparent); color: var(--text); border: 0; }
 
 /* Reading */
-.reading { grid-row: 2; grid-column: 3; overflow-y: auto; min-width: 0; margin: 0 .5rem .5rem 0; border: 1px solid var(--border); border-radius: 0 var(--radius-panel) var(--radius-panel) 0; background: var(--reading-bg); scrollbar-width: thin; }
+.reading { grid-row: 2; grid-column: 3; overflow-y: auto; min-width: 0; margin: 0 .5rem .5rem 0; border: 1px solid var(--border); border-radius: 0 var(--radius-panel) var(--radius-panel) 0; background: var(--reading-bg); }
 .placeholder { padding: 2rem var(--gutter); color: var(--text-2); }
 .placeholder button { margin-top: .75rem; }
 .thread { padding: 1.5rem var(--gutter) 4rem; } /* fills the pane: no empty strip on the right */
@@ -607,6 +626,8 @@ button.discard { color: var(--danger-text); }
 .signature-preview.left-out { opacity: .4; }
 .check-line { display: flex; align-items: center; gap: .625rem; font-weight: 400; color: var(--text); }
 .notify-settings, .replies-settings { display: grid; gap: .5rem; margin-top: .5rem; }
+.notify-options { display: grid; gap: .5rem; margin-left: 1.625rem; }
+.notify-options:disabled { opacity: .5; }
 .replies-settings button { justify-self: start; }
 .rules-settings { display: grid; gap: .5rem; }
 .rules { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; counter-reset: rule; }
@@ -807,6 +828,7 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 .icon-signout { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4.5h4A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5h-4'/%3E%3Cpath d='M10 8l-4 4 4 4M6 12h9'/%3E%3C/svg%3E"); }
 .icon-back { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M11 6l-6 6 6 6'/%3E%3C/svg%3E"); }
 .icon-refresh { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.25 12a7.25 7.25 0 1 1-2.12-5.13'/%3E%3Cpath d='M19.25 4.75v4.5h-4.5'/%3E%3C/svg%3E"); }
+.icon-bell { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a6 6 0 0 1 12 0c0 5.5 2 7.5 2 7.5H4S6 14.5 6 9'/%3E%3Cpath d='M10 20a2.25 2.25 0 0 0 4 0'/%3E%3C/svg%3E"); }
 .icon-image { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.75' y='4.75' width='16.5' height='14.5' rx='2'/%3E%3Ccircle cx='9' cy='10' r='1.75'/%3E%3Cpath d='m20.25 15.5-4.5-4.5-8.5 8.25'/%3E%3C/svg%3E"); }
 .icon-keyboard { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='6' width='18' height='12' rx='2'/%3E%3Cpath d='M7 10h.01M11 10h.01M15 10h.01M7 14h10'/%3E%3C/svg%3E"); }
 .icon-reply { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 8 5 12.5 9.5 17'/%3E%3Cpath d='M5 12.5h9a5 5 0 0 1 5 5V19'/%3E%3C/svg%3E"); }
