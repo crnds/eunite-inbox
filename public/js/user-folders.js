@@ -1,4 +1,4 @@
-// The agent's own folders: a tree directly under Inbox, only in this app. A conversation is in one folder at most.
+// The agent's own folders: a tree, only in this app. A conversation is in one folder at most.
 // The dialogs, the picker and the tree's helpers. The sidebar tree is drawn in app.js, like the groups and tags.
 // (The mail server's folders are something else: see /api/folders.)
 import { h, api } from './util.js';
@@ -8,7 +8,7 @@ import { colorPicker } from './tags.js';
 
 const MAX_DEPTH = 8; // the server checks it too (FOLDER_DEPTH in src/db.js)
 
-/** The folders in tree order, each with its depth (1: directly under Inbox). `open` limits it to what is expanded. */
+/** The folders in tree order, each with its depth (1: the top level). `open` limits it to what is expanded. */
 export function folderTree(folders, open = null, parent = null, depth = 1) {
   return folders.filter((f) => f.parent === parent).flatMap((f) => [
     { folder: f, depth, children: folders.some((c) => c.parent === f.id) },
@@ -22,8 +22,8 @@ export function folderPath(folders, id) {
   return folder ? [...folderPath(folders, folder.parent), folder] : [];
 }
 
-/** "Inbox / Clients / ABC"; 0 or null is Inbox. */
-export const folderTitle = (folders, id) => [t('Inbox'), ...folderPath(folders, id).map((f) => f.name)].join(' / ');
+/** "Clients / ABC"; 0 or null, the root of the tree, holds what is not filed. */
+export const folderTitle = (folders, id) => folderPath(folders, id).map((f) => f.name).join(' / ') || t('Unfiled');
 
 /** Whether `id` may move under `parent` (null: Inbox): not into itself, not where it is, not too deep. */
 export function canMove(folders, id, parent) {
@@ -48,7 +48,7 @@ export function editFolder({ folder = null, parent = null, folders = [] } = {}) 
       title: folder ? t('Edit folder') : t('New folder'),
       submit: folder ? t('Save') : t('Create folder'),
       body: [
-        !folder && h('p', { class: 'hint' }, t('Inside {where}', { where: folderTitle(folders, parent) })),
+        !folder && parent !== null && h('p', { class: 'hint' }, t('Inside {where}', { where: folderTitle(folders, parent) })),
         h('label', { for: 'folder-name' }, t('Name')), input,
         colours.element,
       ],
@@ -67,7 +67,7 @@ export function editFolder({ folder = null, parent = null, folders = [] } = {}) 
 export function moveFolderDialog(folder, folders) {
   return new Promise((resolve) => {
     let done = false;
-    const places = [{ id: null, depth: 0, name: t('Inbox') }, ...folderTree(folders).map((x) => ({ id: x.folder.id, depth: x.depth, name: x.folder.name, folder: x.folder }))]
+    const places = [{ id: null, depth: 0, name: t('Top level') }, ...folderTree(folders).map((x) => ({ id: x.folder.id, depth: x.depth, name: x.folder.name, folder: x.folder }))]
       .filter((p) => canMove(folders, folder.id, p.id));
     const choices = places.map((p, i) => h('input', { type: 'radio', name: 'folder-place', value: String(p.id ?? 0), checked: i === 0 }));
     openDialog({
@@ -108,7 +108,7 @@ export function deleteFolder(folder, folders) {
  */
 export function pickFolder(anchor, o) {
   let picker;
-  const item = (folder, depth, id = folder?.id ?? null, name = folder?.name ?? t('Inbox')) => indent(h('li', {}, h('button', {
+  const item = (folder, depth, id = folder?.id ?? null, name = folder?.name ?? t('Unfiled')) => indent(h('li', {}, h('button', {
     type: 'button', class: 'menu-item folder-choice', 'aria-current': (o.current === undefined ? null : (o.current ?? 0) === (id ?? 0) ? 'true' : null),
     onclick: () => { picker.close(); o.onPick(id); },
   }, folderIcon(folder), h('span', { class: 'chip-name' }, name))), depth);
@@ -118,7 +118,7 @@ export function pickFolder(anchor, o) {
     if (folder) o.onPick(folder.id);
   } }, icon('plus'), t('New folder'));
   picker = openPopover(anchor, h('div', { class: 'picker' }, h('p', { class: 'picker-title' }, t('Move to a folder')),
-    h('ul', { class: 'picker-list' }, item(null, 0), folderTree(o.folders).map((x) => item(x.folder, x.depth))),
+    h('ul', { class: 'picker-list' }, item(null, 0), folderTree(o.folders).map((x) => item(x.folder, x.depth - 1))),
     create), { label: t('Folders'), className: 'picker-popover' });
   (picker.element.querySelector('[aria-current]') ?? picker.element.querySelector('button'))?.focus();
   return picker;

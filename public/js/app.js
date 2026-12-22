@@ -683,7 +683,7 @@ function endDrag(event) {
   for (const el of ui?.shell.querySelectorAll('.drop-over') ?? []) el.classList.remove('drop-over');
 }
 
-// ---- the agent's folders in the sidebar: a tree under Inbox, one folder per conversation ----
+// ---- the agent's folders in the sidebar: Unfiled, then the tree; one folder per conversation ----
 
 const OPEN_FOLDERS = 'eunite-inbox-open-folders';
 const FOLDER_TYPE = 'application/x-eunite-folder';
@@ -712,7 +712,7 @@ function drawUserFolders() {
   const focused = listEl.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
   const row = (folder, depth, children) => {
     const id = folder?.id ?? 0;
-    const name = folder?.name ?? t('Inbox');
+    const name = folder?.name ?? t('Unfiled');
     const link = h('a', { href: `#/my-folder/${id}`, class: 'nav-item tag-item folder-row-item', title: folder ? folderTitle(userFolders, id) : t('Conversations in no folder'), 'data-focus': `link-${id}`, 'data-folder': String(id), onclick: closeDrawer, draggable: 'false' },
       folderIcon(folder), h('span', { class: 'nav-label' }, name), h('span', { class: 'count' }, list.folderCounts?.[id] || ''));
     if (state.category === 'filed' && state.filed === id) link.setAttribute('aria-current', 'page');
@@ -736,7 +736,7 @@ function drawUserFolders() {
     }
     return li;
   };
-  listEl.replaceChildren(row(null, 0, false), ...folderTree(userFolders, openFolders).map((x) => row(x.folder, x.depth, x.children)));
+  listEl.replaceChildren(row(null, 0, false), ...folderTree(userFolders, openFolders).map((x) => row(x.folder, x.depth - 1, x.children))); // top folders stand level with Unfiled, not inside it
   if (focused) listEl.querySelector(`[data-focus="${focused}"]`)?.focus();
 }
 

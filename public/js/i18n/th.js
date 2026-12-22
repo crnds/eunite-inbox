@@ -19,6 +19,8 @@ export const TH = {
   'There is no mail in this mailbox yet.': 'กล่องจดหมายนี้ยังไม่มีอีเมล',
   'Nothing is snoozed. Snooze a conversation to put it away until later.': 'ไม่มีบทสนทนาที่เลื่อนไว้ เลื่อนบทสนทนาเพื่อเก็บไว้ก่อนแล้วค่อยกลับมาทำ',
   'Inbox': 'กล่องจดหมายเข้า',
+  'Unfiled': 'ยังไม่จัดเก็บ',
+  'Top level': 'ระดับบนสุด',
   'Sent': 'ส่งแล้ว',
   'Drafts': 'ฉบับร่าง',
   'Spam': 'สแปม',

@@ -48,6 +48,8 @@
     "There is no mail in this mailbox yet.": "กล่องจดหมายนี้ยังไม่มีอีเมล",
     "Nothing is snoozed. Snooze a conversation to put it away until later.": "ไม่มีบทสนทนาที่เลื่อนไว้ เลื่อนบทสนทนาเพื่อเก็บไว้ก่อนแล้วค่อยกลับมาทำ",
     "Inbox": "กล่องจดหมายเข้า",
+    "Unfiled": "ยังไม่จัดเก็บ",
+    "Top level": "ระดับบนสุด",
     "Sent": "ส่งแล้ว",
     "Drafts": "ฉบับร่าง",
     "Spam": "สแปม",
@@ -3734,7 +3736,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const folder = folders2.find((f) => f.id === id);
     return folder ? [...folderPath(folders2, folder.parent), folder] : [];
   }
-  var folderTitle = (folders2, id) => [t("Inbox"), ...folderPath(folders2, id).map((f) => f.name)].join(" / ");
+  var folderTitle = (folders2, id) => folderPath(folders2, id).map((f) => f.name).join(" / ") || t("Unfiled");
   function canMove(folders2, id, parent) {
     const folder = folders2.find((f) => f.id === id);
     if (!folder || folder.parent === parent || folderPath(folders2, parent).some((f) => f.id === id)) return false;
@@ -3755,7 +3757,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         title: folder ? t("Edit folder") : t("New folder"),
         submit: folder ? t("Save") : t("Create folder"),
         body: [
-          !folder && h("p", { class: "hint" }, t("Inside {where}", { where: folderTitle(folders2, parent) })),
+          !folder && parent !== null && h("p", { class: "hint" }, t("Inside {where}", { where: folderTitle(folders2, parent) })),
           h("label", { for: "folder-name" }, t("Name")),
           input,
           colours.element
@@ -3773,7 +3775,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   function moveFolderDialog(folder, folders2) {
     return new Promise((resolve) => {
       let done = false;
-      const places = [{ id: null, depth: 0, name: t("Inbox") }, ...folderTree(folders2).map((x) => ({ id: x.folder.id, depth: x.depth, name: x.folder.name, folder: x.folder }))].filter((p) => canMove(folders2, folder.id, p.id));
+      const places = [{ id: null, depth: 0, name: t("Top level") }, ...folderTree(folders2).map((x) => ({ id: x.folder.id, depth: x.depth, name: x.folder.name, folder: x.folder }))].filter((p) => canMove(folders2, folder.id, p.id));
       const choices = places.map((p, i) => h("input", { type: "radio", name: "folder-place", value: String(p.id ?? 0), checked: i === 0 }));
       openDialog({
         title: t("Move the folder “{name}”", { name: folder.name }),
@@ -3807,7 +3809,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   function pickFolder(anchor, o) {
     let picker;
-    const item = (folder, depth, id = folder?.id ?? null, name = folder?.name ?? t("Inbox")) => indent(h("li", {}, h("button", {
+    const item = (folder, depth, id = folder?.id ?? null, name = folder?.name ?? t("Unfiled")) => indent(h("li", {}, h("button", {
       type: "button",
       class: "menu-item folder-choice",
       "aria-current": o.current === void 0 ? null : (o.current ?? 0) === (id ?? 0) ? "true" : null,
@@ -3825,7 +3827,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       "div",
       { class: "picker" },
       h("p", { class: "picker-title" }, t("Move to a folder")),
-      h("ul", { class: "picker-list" }, item(null, 0), folderTree(o.folders).map((x) => item(x.folder, x.depth))),
+      h("ul", { class: "picker-list" }, item(null, 0), folderTree(o.folders).map((x) => item(x.folder, x.depth - 1))),
       create
     ), { label: t("Folders"), className: "picker-popover" });
     (picker.element.querySelector("[aria-current]") ?? picker.element.querySelector("button"))?.focus();
@@ -5506,7 +5508,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const focused = listEl.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
     const row = (folder, depth, children) => {
       const id = folder?.id ?? 0;
-      const name = folder?.name ?? t("Inbox");
+      const name = folder?.name ?? t("Unfiled");
       const link = h(
         "a",
         { href: `#/my-folder/${id}`, class: "nav-item tag-item folder-row-item", title: folder ? folderTitle(userFolders2, id) : t("Conversations in no folder"), "data-focus": `link-${id}`, "data-folder": String(id), onclick: closeDrawer, draggable: "false" },
@@ -5561,7 +5563,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       }
       return li;
     };
-    listEl.replaceChildren(row(null, 0, false), ...folderTree(userFolders2, openFolders).map((x) => row(x.folder, x.depth, x.children)));
+    listEl.replaceChildren(row(null, 0, false), ...folderTree(userFolders2, openFolders).map((x) => row(x.folder, x.depth - 1, x.children)));
     if (focused) listEl.querySelector(`[data-focus="${focused}"]`)?.focus();
   }
   var levelOf = (parent) => userFolders2.filter((f) => f.parent === parent);
