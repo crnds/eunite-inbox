@@ -50,7 +50,7 @@ test('a page reached through another host name is refused (DNS rebinding)', asyn
 
 test('existing mail is sorted on first sign-in', async () => {
   const first = await ann.list('new');
-  assert.deepEqual(first.counts, { new: 1, waiting: 0, responded: 0, done: 2, other: 1, snoozed: 0 });
+  assert.deepEqual(first.counts, { new: 1, waiting: 0, responded: 0, done: 2, other: 1, snoozed: 0, unread: 4 });
   assert.equal(first.items[0].subject, 'เข้าระบบไม่ได้');
   assert.equal(first.items[0].people[0].name, 'Kim Lee');
   const done = (await ann.list('done')).items;
@@ -214,7 +214,7 @@ test('read and unread are set on the mail server too, for one or many conversati
   assert.equal((await ann.find('new', 'Flag me')).unread, false);
 });
 
-test('saved replies, drafts and people to suggest are private to each agent', async () => {
+test('reply templates, drafts and people to suggest are private to each agent', async () => {
   const made = await ann.request('POST', '/api/replies', { name: '  Reset   password ', body: 'Please use the reset link.' });
   assert.equal(made.body.name, 'Reset password');
   assert.deepEqual((await ann.get('/api/replies')).body.items, [made.body]);
@@ -230,6 +230,7 @@ test('saved replies, drafts and people to suggest are private to each agent', as
   const draft = (await ann.get(`/api/draft?key=${key}`)).body.data;
   assert.equal(draft.to, KIM);
   assert.doesNotMatch(draft.html, /script/);
+  assert.equal(draft.signature, false, 'the signature is not in this text yet');
   assert.equal((await bob.get(`/api/draft?key=${key}`)).body.data, null);
   await ann.request('DELETE', `/api/draft?key=${key}`);
   assert.equal((await ann.get(`/api/draft?key=${key}`)).body.data, null);
@@ -432,7 +433,7 @@ test('groups: the team defaults, then every conversation with a domain or an add
 
   // One more address, a new name: the list follows at once.
   const changed = await ann.request('PATCH', `/api/groups/${abc.id}`, { name: 'ABC Company', members: ['@abc.test', 'John@Smith.test'] });
-  assert.deepEqual(changed.body, { id: abc.id, name: 'ABC Company', members: ['@abc.test', 'john@smith.test'], filter: { awaiting: false, answered: false } });
+  assert.deepEqual(changed.body, { id: abc.id, name: 'ABC Company', color: 'gray', members: ['@abc.test', 'john@smith.test'], filter: { awaiting: false, answered: false } });
   assert.deepEqual((await inGroup(abc.id)).items.map((c) => c.subject).sort(), ['Alice asks', 'Bob asks', 'John asks']);
   assert.deepEqual((await ann.request('PATCH', `/api/groups/${abc.id}`, { name: 'ABC' })).body.members, ['@abc.test', 'john@smith.test'], 'a rename keeps the members');
   // The group's own filter: nobody has been answered yet, so Responded shows nothing and the categories stay the same.

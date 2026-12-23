@@ -74,7 +74,7 @@ async function restore() {
   try {
     const r = await api('POST', 'backup', data);
     forgetSignature();
-    const parts = [t('{n} conversations', { n: r.conversations }), t('{n} new tags', { n: r.tags }), t('{n} new folders', { n: r.folders ?? 0 }), t('{n} saved replies', { n: r.replies })];
+    const parts = [t('{n} conversations', { n: r.conversations }), t('{n} new tags', { n: r.tags }), t('{n} new folders', { n: r.folders ?? 0 }), t('{n} reply templates', { n: r.replies })];
     if (r.signature) parts.push(t('your signature'));
     toast(`${t('Restored {parts}.', { parts: parts.join(', ') })}${r.unmatched ? ` ${t('{n} conversations are not in this mailbox.', { n: r.unmatched })}` : ''}`, undefined, 10000);
   } catch (error) { toast(error.message); }
@@ -269,8 +269,8 @@ export async function openSettings(session = {}) {
         h('fieldset', { class: 'signature-settings' }, h('legend', {}, t('Signature')),
           h('p', { class: 'hint' }, t('Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.')),
           editor ? editor.element : h('p', { class: 'problem' }, unavailable)),
-        h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Saved replies')),
-          h('button', { type: 'button', onclick: manageReplies }, t('Manage saved replies…'))),
+        h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Reply Templates')),
+          h('button', { type: 'button', onclick: manageReplies }, t('Manage reply templates…'))),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Undo send')),
           h('label', { for: 'send-delay' }, t('Wait before sending')), delay,
           h('p', { class: 'hint' }, t('Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only.'))),
@@ -279,7 +279,7 @@ export async function openSettings(session = {}) {
         signIn.element,
         mailbox,
         h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Backup')),
-          h('p', { class: 'hint' }, t('Tags, conversations you moved or snoozed, saved replies and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.')),
+          h('p', { class: 'hint' }, t('Tags, conversations you moved or snoozed, reply templates and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.')),
           h('div', { class: 'backup-row' }, h('a', { class: 'button-link', href: '/api/backup', download: '' }, t('Export to a file')), restoreButton(), restorePicker)),
       ] },
       version && { id: 'version', label: t('Version'), icon: 'refresh', content: [version] },

@@ -1,10 +1,13 @@
 /* eUnite Inbox. Colours, radii, spacing and depth follow the Stripe-inspired design file (see CLAUDE.md, "Front end");
    layout follows Gmail: top bar, sidebar with categories and the agent's tags, list, reading pane.
-   Stripe's own font is not available, so DM Sans (text) and Inter Bold (brand, waiting time) stand in; Anuphan fills in Thai. */
+   Stripe's own font is not available, so DM Sans (text) and Inter Bold (brand, waiting time) stand in; Sarabun fills in Thai. */
 @font-face { font-family: Inter; src: url(../fonts/inter-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215; }
 @font-face { font-family: "DM Sans"; src: url(../fonts/dm-sans-latin-wght-normal.woff2) format("woff2"); font-weight: 100 1000; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: "DM Sans"; src: url(../fonts/dm-sans-latin-ext-wght-normal.woff2) format("woff2"); font-weight: 100 1000; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: Anuphan; src: url(../fonts/anuphan-thai-wght-normal.woff2) format("woff2"); font-weight: 100 700; font-display: swap; unicode-range: U+0E01-0E5B,U+200C-200D,U+25CC; }
+@font-face { font-family: Sarabun; src: url(../fonts/sarabun-thai-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0E01-0E5B,U+200C-200D,U+25CC; }
+@font-face { font-family: Sarabun; src: url(../fonts/sarabun-thai-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+0E01-0E5B,U+200C-200D,U+25CC; }
+@font-face { font-family: Sarabun; src: url(../fonts/sarabun-thai-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0E01-0E5B,U+200C-200D,U+25CC; }
+@font-face { font-family: Sarabun; src: url(../fonts/sarabun-thai-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0E01-0E5B,U+200C-200D,U+25CC; }
 
 :root, [data-theme="light"] {
   --bg: #f6f9fc;              /* app background behind the panes */
@@ -36,6 +39,9 @@
   --toast-text: #ffffff;
   --toast-link: #b9adff;
   --scrim: rgb(10 37 64 / .5);
+  --press: rgb(10 37 64 / .1);  /* under the pointer while it is down: twice --hover */
+  --material: 88%;            /* how solid a floating panel is: text on it keeps AA whatever it covers */
+  --bar-material: 72%;        /* the Reply bar, which carries only solid buttons */
   --scroll-thumb: rgb(100 116 139 / .5);
   --scroll-thumb-active: rgb(100 116 139 / .85);
   --paper-pad: 0;             /* mail bodies are white already */
@@ -80,6 +86,9 @@
   --toast-text: #0a2540;
   --toast-link: #533afd;
   --scrim: rgb(0 0 0 / .6);
+  --press: rgb(255 255 255 / .12);
+  --material: 94%;            /* mails are white paper in this theme too, so panels let less through */
+  --bar-material: 93%;
   --scroll-thumb: rgb(147 164 184 / .45);
   --scroll-thumb-active: rgb(147 164 184 / .8);
   --paper-pad: 1rem;          /* mails are written for white paper: keep them on it */
@@ -96,11 +105,13 @@
 }
 
 :root {
-  --display: Inter, Anuphan, system-ui, sans-serif;
-  --body: "DM Sans", Anuphan, "Segoe UI", system-ui, sans-serif;
+  --display: Inter, Sarabun, system-ui, sans-serif;
+  --body: "DM Sans", Sarabun, "Segoe UI", system-ui, sans-serif;
   --radius-small: 4px;        /* buttons, fields, chips */
   --radius-item: 6px;         /* nav items, attachment cards */
   --radius-panel: 8px;        /* panes, menus, dialogs */
+  /* A critically damped spring (no overshoot), sampled: fast off the mark, long soft landing. See "Motion". */
+  --spring: linear(0, .142, .38, .588, .74, .841, .905, .944, .968, .982, .99, .994, .997, .998, 1);
   --nav-w: 16rem;
   --gutter: clamp(1rem, 3vw, 2rem);
   /* Sidebar spacing (Settings → Appearance, data-sidebar on <html>): Compact is roomier, Tightest (the default) packs it closer. */
@@ -141,7 +152,12 @@ ul, ol { list-style: none; }
     [data-scrolling] { scrollbar-color: var(--scroll-thumb) transparent; }
   }
 }
-h1, h2 { font-weight: 500; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere; }
+h1, h2 { font-weight: 500; line-height: 1.3; letter-spacing: var(--track, -.01em); text-wrap: balance; overflow-wrap: anywhere; }
+/* Letter spacing follows size: the larger the title, the tighter; the smallest text a little looser. Thai is left as it is drawn. */
+.sign-in h1, .thread h1 { --track: -.018em; }
+.dialog h2 { --track: -.014em; }
+.queue h2 { --track: -.005em; }
+:lang(th) :is(h1, h2) { --track: 0; }
 h1:focus { outline: none; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -157,7 +173,7 @@ select { min-height: 2.5rem; padding: 0 .75rem; border: 1px solid var(--border-f
 select { appearance: none; padding-right: 2.25rem; background-image: var(--select-chevron); background-repeat: no-repeat; background-position: right .75rem center; background-size: .75rem .5rem; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.5rem; padding: 0 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-small); background: var(--surface); color: var(--text); font-size: .875rem; font-weight: 500; line-height: 1; cursor: pointer; }
 button .icon { width: 1.125rem; height: 1.125rem; }
-button:hover { background: var(--surface-alt); border-color: var(--border-field); }
+button:hover { background-color: var(--surface-alt); border-color: var(--border-field); } /* only the colour: a menu button keeps its arrow */
 button:disabled { opacity: .5; cursor: not-allowed; }
 button.primary { border-color: var(--primary); background: var(--primary); color: var(--on-primary, #fff); }
 button.primary:hover:not(:disabled) { border-color: var(--primary-hover); background: var(--primary-hover); box-shadow: 0 .375rem 1rem -.375rem rgb(83 58 253 / .6); }
@@ -263,8 +279,8 @@ mark { padding: 0 1px; border-radius: 2px; background: #fde68a; color: #0a2540; 
 }
 /* A circle with the icon; hover or keyboard focus opens it into the pill with its label. */
 @media (min-width: 900px) {
-  .topbar .compose { min-height: 2rem; padding: 0 .4375rem; gap: 0; transition: padding .2s ease, gap .2s ease, background-color .15s ease, box-shadow .2s ease; }
-  .compose-label { max-width: 0; overflow: hidden; opacity: 0; transition: max-width .2s ease, opacity .15s ease; }
+  .topbar .compose { min-height: 2rem; padding: 0 .4375rem; gap: 0; transition: padding .3s var(--spring), gap .3s var(--spring), background-color .15s ease, box-shadow .2s ease, translate .2s ease, scale .1s ease-out; }
+  .compose-label { max-width: 0; overflow: hidden; opacity: 0; transition: max-width .3s var(--spring), opacity .15s ease; }
   .topbar .compose:hover, .topbar .compose:focus-visible { padding: 0 1.25rem 0 1rem; gap: .5rem; }
   .topbar .compose:hover .compose-label, .topbar .compose:focus-visible .compose-label { max-width: 9rem; opacity: 1; }
 }
@@ -329,7 +345,7 @@ button.more-folders:hover { border: 0; }
 .tag-list li:hover .count, .tag-list li:has(.tag-more:focus-visible, .tag-more[aria-expanded="true"]) .count { visibility: hidden; }
 .tag-empty { padding: .25rem .875rem; color: var(--text-3); font-size: .8125rem; white-space: normal; }
 .account-line { margin-top: auto; padding: 1rem .875rem 0; color: var(--text-3); font-size: .75rem; }
-.scrim { display: none; }
+.scrim { display: none; } /* shown with the sidebar over the list, in narrower windows */
 
 /* Narrow sidebar: icons only, the names stay for screen readers and tooltips. */
 .slim .sidebar { padding-inline: .75rem; align-items: center; }
@@ -349,6 +365,7 @@ button.more-folders:hover { border: 0; }
 .heading-dates { flex-basis: 100%; color: var(--text-2); font-size: .875rem; font-weight: 400; letter-spacing: 0; } /* the days a search covers */
 .queue h2 .dot { width: .625rem; height: .625rem; }
 .rows { flex: 1 1 auto; overflow-y: auto; }
+.queue > :not(.rows) { flex: none; } /* only the mails give way: a heading or tool bar that wraps keeps its full height */
 .more { padding: .75rem 1rem; border-top: 1px solid var(--border); }
 .more:empty { display: none; }
 .loading-older { color: var(--text-2); font-size: .8125rem; }
@@ -379,7 +396,7 @@ button[aria-busy]:disabled { opacity: 1; cursor: progress; }
 .nav-item.drop-over { background: var(--tint); color: var(--primary-text); box-shadow: inset 0 0 0 2px var(--primary); }
 /* Waiting time: the one loud thing on the screen. It heats up as the client waits. */
 .lead { flex: none; align-self: center; display: grid; justify-items: end; gap: .25rem; }
-.row time.sent { color: var(--text-3); font-size: .6875rem; white-space: nowrap; }
+.row time.sent { color: var(--text-3); font-size: .6875rem; letter-spacing: .01em; white-space: nowrap; }
 .wait { min-width: 2.375rem; height: 2.375rem; padding: 0 .375rem; white-space: nowrap; display: grid; place-items: center; border-radius: var(--radius-item); color: var(--text); font: 700 .875rem/1 var(--display); letter-spacing: -.02em; }
 .heat-0 { background: var(--surface-alt); box-shadow: inset 0 0 0 1px var(--border); }
 .heat-1 { background: var(--warning-tint); color: var(--heat-1-text); }
@@ -492,13 +509,23 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .answer { margin-top: 1.5rem; margin-left: clamp(0px, 5vw, 4rem); }
 /* Reply, Reply all and Forward stay at the bottom of the pane, however long the conversation. */
 .answer.compose-top { margin: 0 0 1.5rem clamp(0px, 5vw, 4rem); } /* the reply box, above the newest mail */
-.answer.offer { position: sticky; bottom: 0; z-index: 1; margin: 1.5rem calc(-1 * var(--gutter)) 0; padding: .75rem var(--gutter) .75rem calc(var(--gutter) + clamp(0px, 5vw, 4rem)); border-top: 1px solid var(--border); background: var(--reading-bg); }
+.answer.offer { position: sticky; bottom: 0; z-index: 1; margin: 1.5rem calc(-1 * var(--gutter)) 0; padding: .75rem var(--gutter) .75rem calc(var(--gutter) + clamp(0px, 5vw, 4rem)); background: color-mix(in srgb, var(--reading-bg) var(--bar-material), transparent); backdrop-filter: blur(20px) saturate(180%); }
+/* The conversation runs under the bar and fades into it; no line between them. With nothing under it, nothing shows. */
+.answer.offer::before { content: ""; position: absolute; inset: auto 0 100%; height: 1.25rem; background: linear-gradient(transparent, color-mix(in srgb, var(--reading-bg) var(--bar-material), transparent)); pointer-events: none; }
 .thread:has(.answer.offer) { padding-bottom: 0; }
 .answer-row, .send-row { display: flex; flex-wrap: wrap; gap: .5rem; }
 .menu-anchor { position: fixed; width: 0; height: 0; }
 .dialog.compose-dialog { width: min(46rem, calc(100vw - 2rem)); }
 .compose-head { display: flex; align-items: center; justify-content: space-between; }
-.compose-dialog .composer { padding: 0; border: 0; box-shadow: none; }
+/* Always 90% of the window high: what the fields and buttons leave goes to the text, which scrolls in its own box.
+   Only in a window too short for that does the whole form scroll. */
+.dialog.compose-dialog { height: 90vh; max-height: none; }
+.compose-dialog .dialog-form { height: 100%; max-height: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(min-content, 1fr); }
+.compose-dialog .composer { display: flex; flex-direction: column; padding: 0; border: 0; box-shadow: none; }
+.compose-dialog .composer > * { flex: none; }
+.compose-dialog .composer > .link { align-self: flex-start; }
+.compose-dialog .composer > .compose-field { flex: 1 1 0; min-height: 16rem; grid-template-rows: auto minmax(0, 1fr); }
+.compose-dialog .signature-editor.compose-editor { min-height: 0; max-height: none; resize: none; }
 .composer { display: grid; gap: .75rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); box-shadow: var(--shadow-md); }
 .field { display: grid; grid-template-columns: 4rem minmax(0, 1fr); align-items: center; }
 .field label { color: var(--text-2); font-weight: 400; }
@@ -547,6 +574,8 @@ button.discard { color: var(--danger-text); }
 
 /* Popovers: account menu, tag options, tag picker */
 .popover { position: fixed; inset: auto; margin: 0; min-width: 12.5rem; max-width: min(20rem, calc(100vw - 1rem)); padding: .375rem; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); }
+/* Menus and panels are a translucent layer over the page; the quietest text steps up a shade on it. */
+.popover, .recent-searches { --text-3: var(--text-2); background: color-mix(in srgb, var(--surface) var(--material), transparent); backdrop-filter: blur(24px) saturate(180%); }
 .menu { display: grid; gap: 2px; }
 .menu-item { width: 100%; justify-content: flex-start; gap: .75rem; min-height: 2.25rem; padding: 0 .625rem; border: 0; border-radius: var(--radius-small); background: none; font-weight: 400; text-align: left; }
 .menu-item:hover { background: var(--hover); border: 0; }
@@ -596,7 +625,7 @@ button.discard { color: var(--danger-text); }
   .settings-tab { flex: none; }
 }
 
-/* Signature: editor in Settings, preview in the composer. Both on white paper, as the mail will be. */
+/* The text editor: the signature in Settings, the message in the composer. On white paper, as the mail will be. */
 .signature-settings { display: grid; gap: .5rem; margin-top: .5rem; }
 .signature-field { display: grid; border: 1px solid var(--border-field); border-radius: var(--radius-small); overflow: hidden; }
 .signature-field:focus-within { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -606,8 +635,17 @@ button.discard { color: var(--danger-text); }
 .tool-group { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
 .tool-label { color: var(--text-2); font-size: .75rem; }
 .signature-editor { min-height: 8.75rem; max-height: 20rem; overflow: auto; padding: .875rem 1rem; background: #fff; color: #0a2540; font-size: .875rem; line-height: 1.5; outline: none; }
-.signature-editor ul, .signature-preview ul { padding-left: 1.5rem; list-style: disc; }
-.signature-editor ol, .signature-preview ol { padding-left: 1.5rem; list-style: decimal; }
+/* The message, at the size it goes out in. Sizes in points do not follow the rem, so the box
+   is scaled as a whole to follow Text size, like an opened mail (.paper iframe); its own measures are in px for that reason. */
+.signature-editor.compose-editor { min-height: 184px; max-height: calc(60vh / var(--text-scale)); padding: 14px 16px; line-height: 1.5; zoom: var(--text-scale); }
+/* The sizes themselves come from the server's list: useTextSizes() in public/js/signature.js. */
+.tool-size, .tool-image-size { min-width: 4.5rem; justify-content: flex-start; padding-right: 1.5rem; background-image: var(--select-chevron); background-repeat: no-repeat; background-position: right .5rem center; background-size: .625rem .4375rem; font-variant-numeric: tabular-nums; }
+/* As wide as its longest choice, in English and Thai, so the toolbar stays still when the size changes. */
+.tool-image-size { min-width: 6.25rem; }
+.size-menu .menu-item { min-height: 1.875rem; font-variant-numeric: tabular-nums; }
+.size-menu .menu-item[aria-current] { background: var(--tint); color: var(--primary-text); font-weight: 500; }
+.signature-editor ul { padding-left: 1.5rem; list-style: disc; }
+.signature-editor ol { padding-left: 1.5rem; list-style: decimal; }
 .list-tools .tool { padding: 0 .5625rem; }
 .list-tools .tool-more { width: 2rem; padding: 0; }
 .filters { display: flex; flex-wrap: wrap; gap: .375rem; margin-left: auto; }
@@ -615,15 +653,11 @@ button.discard { color: var(--danger-text); }
 .tool.filter .icon { width: 1rem; height: 1rem; }
 .folder-row { padding-left: 1.25rem; }
 .row time.wake { color: var(--primary-text); font-weight: 500; }
-.signature-editor img, .signature-preview img { max-width: 100%; height: auto; vertical-align: middle; }
+.signature-editor img { max-width: 100%; height: auto; vertical-align: middle; }
 .signature-editor img.picked { outline: 2px solid #533afd; outline-offset: 2px; }
-.signature-editor a, .signature-preview a { color: #533afd; }
+.signature-editor a { color: #533afd; }
 .link-form { display: flex; gap: .5rem; padding: .5rem; }
 .link-form input { width: 16.25rem; }
-.signature-block { display: grid; gap: .375rem; margin-top: .5rem; }
-.signature-block .check { display: inline-flex; align-items: center; gap: .5rem; color: var(--text-2); font-size: .8125rem; }
-.signature-preview { color: #0a2540; font-size: .875rem; line-height: 1.5; }
-.signature-preview.left-out { opacity: .4; }
 .check-line { display: flex; align-items: center; gap: .625rem; font-weight: 400; color: var(--text); }
 .notify-settings, .replies-settings { display: grid; gap: .5rem; margin-top: .5rem; }
 .notify-options { display: grid; gap: .5rem; margin-left: 1.625rem; }
@@ -658,7 +692,7 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 .member { --tag: var(--tag-gray); max-width: 100%; }
 .member-add { display: flex; gap: .5rem; }
 .member-add button { flex: none; }
-#group-member-hint + label { margin-top: .75rem; }
+.member-hint + label { margin-top: .75rem; }
 .group-filter { display: grid; gap: .375rem; margin-top: .75rem; }
 .group-filter legend { margin-bottom: .375rem; font-weight: 500; }
 .group-filter .check-line + .hint { margin: -.25rem 0 .25rem 1.625rem; }
@@ -709,7 +743,8 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 .theme-text strong { color: var(--text); font-weight: 500; }
 .theme-text small { color: var(--text-3); font-size: .8125rem; }
 
-#toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 1000; max-width: calc(100vw - 2rem); }
+#toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 1000; max-width: calc(100vw - 2rem); opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+#toast[data-show] { opacity: 1; pointer-events: auto; }
 #toast:not(:empty) { display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; border-radius: var(--radius-panel); background: var(--toast-bg); color: var(--toast-text); font-size: .875rem; box-shadow: var(--shadow-md); }
 #toast button { min-height: 1.75rem; padding: 0 .25rem; border: 0; background: none; color: var(--toast-link); }
 #toast button:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -720,7 +755,8 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
   .resizer-nav { display: none; }
   .topbar .brand { width: auto; }
   .nav-open .sidebar { position: fixed; z-index: 999; inset: 0 auto 0 0; width: 17.5rem; padding-top: 1rem; background: var(--surface); box-shadow: var(--shadow-md); }
-  .nav-open .scrim { display: block; position: fixed; inset: 0; z-index: 998; background: var(--scrim); }
+  .scrim { display: block; position: fixed; inset: 0; z-index: 998; background: var(--scrim); opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s; }
+  .nav-open:not(.nav-closing) .scrim { opacity: 1; visibility: visible; }
 }
 
 /* Phone and small tablet: one pane at a time; the sidebar is a drawer. */
@@ -796,12 +832,68 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
   body.printing .turn-head { background: none; }
 }
 
+/* Motion, after Apple's fluid interfaces. Three rules:
+   1. The answer comes on the press, not on the release: the colour at once, and buttons give a little.
+   2. What floats comes out of what opened it and goes back the same way. Only opacity, scale and translate move.
+   3. Nothing has to be waited for: transitions turn round from where they are, and what is leaving cannot be clicked.
+   With reduced motion only the fades are left. ui.js leave() keeps a closed panel on the page until its exit has played. */
+button:active:not(:disabled, .primary, .danger, .link) { background-color: color-mix(in srgb, var(--text) 9%, var(--surface)); transition-duration: 0s; }
+:is(.icon-button, .menu-item, .settings-tab, .turn-head, .nav-item, .row, .theme-choice):active:not(:disabled, [aria-current], [aria-selected="true"]) { background: var(--press); transition-duration: 0s; }
+:is(.nav-item, .row)[aria-current]:active { background: var(--tint-strong); transition-duration: 0s; }
+.folder-toggle:active:not(:disabled), .chip-remove:active:not(:disabled) { background: none; }
+:is(.compose, .avatar):active:not(:disabled) { background: var(--primary-press); }
+button.danger:not(.menu-item):active:not(:disabled) { background: color-mix(in srgb, var(--danger) 82%, #000); }
+button.link:active:not(:disabled) { opacity: .6; }
+
+.popover, .dialog { opacity: 0; transition: opacity .13s ease, display .13s allow-discrete, overlay .13s allow-discrete; }
+.popover:popover-open, .dialog[open] { opacity: 1; }
+.dialog::backdrop { opacity: 0; transition: opacity .18s ease, display .18s allow-discrete, overlay .18s allow-discrete; }
+.dialog[open]::backdrop { opacity: 1; }
+@starting-style {
+  .popover:popover-open { opacity: var(--from-opacity, 0); }
+  .dialog[open], .dialog[open]::backdrop { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  button, .nav-item, .compose, .row, .attachment, input, textarea, .theme-choice { transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .2s ease; }
-  .sidebar { transition: transform .2s ease, visibility .2s; }
+  button, .nav-item, .compose, .row, .attachment, input, textarea, .theme-choice, .button-link { transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .2s ease, translate .2s ease, scale .1s ease-out; }
+  :is(button:not(.link, .menu-item, .settings-tab, .turn-head, .more-folders, .folder-choice, .folder-toggle), .compose, .button-link):active:not(:disabled) { scale: .97; }
+  .icon-button:active:not(:disabled) { scale: .92; }
+
+  .popover { scale: .94; transition: opacity .13s ease, scale .13s ease-in, display .13s allow-discrete, overlay .13s allow-discrete; }
+  .popover:popover-open { scale: 1; transition: opacity .12s ease, scale .24s var(--spring), display .24s allow-discrete, overlay .24s allow-discrete; }
+  .dialog { scale: .97; transition: opacity .16s ease, scale .18s ease-in, display .18s allow-discrete, overlay .18s allow-discrete; }
+  .dialog[open] { scale: 1; transition: opacity .16s ease, scale .32s var(--spring), display .32s allow-discrete, overlay .32s allow-discrete; }
+  @starting-style {
+    .popover:popover-open { scale: var(--from-scale, .9); }
+    .dialog[open] { scale: .95; }
+  }
+
+  #toast { translate: 0 calc(100% + 1.5rem); transition: opacity .2s ease, translate .25s ease-in; }
+  #toast[data-show] { translate: 0 0; transition: opacity .15s ease, translate .36s var(--spring); }
+
+  /* The reply box comes down from the top edge of the conversation, where it opens. */
+  .compose-top .composer { transition: opacity .18s ease, translate .32s var(--spring); }
+  @starting-style { .compose-top .composer { opacity: 0; translate: 0 -.75rem; } }
+
   .compose:hover, button.primary:hover:not(:disabled) { translate: 0 -1px; }
+  :is(.compose, button.primary):active:not(:disabled) { translate: 0 0; } /* pressed down, out of its hover lift */
   .attachment:hover { translate: 0 -2px; }
   .fetch[aria-busy] .icon { opacity: 1; animation: spin .8s linear infinite; }
+}
+/* The drawer on a phone (medium windows: slideDrawer() in app.js). */
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  .sidebar { transition: transform .26s var(--spring), visibility .26s; }
+  .nav-open .sidebar { transition: transform .36s var(--spring), visibility 0s; }
+}
+
+/* Less transparency, or more contrast, asked for in the system's settings: solid panels, and lines that can be seen. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .popover, .recent-searches { background: var(--surface); backdrop-filter: none; }
+  .answer.offer { background: var(--reading-bg); backdrop-filter: none; border-top: 1px solid var(--border); }
+  .answer.offer::before { content: none; }
+}
+@media (prefers-contrast: more) {
+  :root, [data-theme] { --text-3: var(--text-2); --border: var(--border-field); --border-strong: var(--border-field); }
 }
 
 /* Icon shapes: SVG on a 24px grid with a 1.75px stroke, kept as data URLs (the page policy allows data: images). */

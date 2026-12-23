@@ -17,7 +17,7 @@
     "{n} new tags": { one: "1 new tag", other: "{n} new tags" },
     "{n} new folders": { one: "1 new folder", other: "{n} new folders" },
     "{n} conversations moved to {where}": { one: "1 conversation moved to {where}", other: "{n} conversations moved to {where}" },
-    "{n} saved replies": { one: "1 saved reply", other: "{n} saved replies" },
+    "{n} reply templates": { one: "1 reply template", other: "{n} reply templates" },
     "{n} seconds": { one: "1 second", other: "{n} seconds" },
     "It is removed from {n} conversations. The conversations and their mail stay as they are.": {
       one: "It is removed from 1 conversation. The conversations and their mail stay as they are.",
@@ -292,7 +292,7 @@
     "The original text is left out; its attachments are still included.": "ไม่ใส่ข้อความต้นฉบับ แต่ยังแนบไฟล์แนบไปด้วย",
     "The original mail is left out.": "ไม่ใส่อีเมลต้นฉบับ",
     "Put it back": "ใส่กลับ",
-    "Saved replies": "ข้อความตอบกลับสำเร็จรูป",
+    "Reply Templates": "เทมเพลตตอบกลับ",
     "Send": "ส่ง",
     "Send and mark done": "ส่งและย้ายไปเสร็จแล้ว",
     "Attach files": "แนบไฟล์",
@@ -304,7 +304,7 @@
     "Not sent. Your draft is kept: open the mail again to go on writing.": "ยังไม่ได้ส่ง เก็บฉบับร่างไว้แล้ว เปิดอีเมลอีกครั้งเพื่อเขียนต่อ",
     "Not sent: {reason} Your draft is kept.": "ยังไม่ได้ส่ง: {reason} เก็บฉบับร่างไว้แล้ว",
     "Suggested people": "รายชื่อที่แนะนำ",
-    // ---- groups, tags and saved replies ----
+    // ---- groups, tags and reply templates ----
     "e.g. @abc.com or ABC Company": "เช่น @abc.com หรือ บริษัท ABC",
     "@abc.com or john@abc.com": "@abc.com หรือ john@abc.com",
     "Members": "สมาชิก",
@@ -338,20 +338,20 @@
     "Blue": "น้ำเงิน",
     "Purple": "ม่วง",
     "Pink": "ชมพู",
-    "Text of the saved reply": "ข้อความของข้อความตอบกลับสำเร็จรูป",
-    "Edit saved reply": "แก้ไขข้อความตอบกลับสำเร็จรูป",
-    "New saved reply": "ข้อความตอบกลับสำเร็จรูปใหม่",
+    "Text of the reply template": "ข้อความของเทมเพลตตอบกลับ",
+    "Edit reply template": "แก้ไขเทมเพลตตอบกลับ",
+    "New reply template": "เทมเพลตตอบกลับใหม่",
     "Text": "ข้อความ",
-    "Write the text of the reply.": "เขียนข้อความของคำตอบ",
+    "Write the text of the template.": "เขียนข้อความของเทมเพลต",
     "Edit": "แก้ไข",
     "Edit {name}": "แก้ไข {name}",
     "Delete {name}": "ลบ {name}",
-    "No saved replies yet.": "ยังไม่มีข้อความตอบกลับสำเร็จรูป",
+    "No reply templates yet.": "ยังไม่มีเทมเพลตตอบกลับ",
     "Close": "ปิด",
-    "Texts for answers you write often. In a mail, choose Saved replies to put one in.": "ข้อความสำหรับคำตอบที่คุณเขียนบ่อย ขณะเขียนอีเมล เลือกข้อความตอบกลับสำเร็จรูปเพื่อใส่ข้อความ",
-    "Save this message as a reply…": "บันทึกข้อความนี้เป็นข้อความตอบกลับสำเร็จรูป…",
-    "Saved reply added": "เพิ่มข้อความตอบกลับสำเร็จรูปแล้ว",
-    "Manage saved replies…": "จัดการข้อความตอบกลับสำเร็จรูป…",
+    "Texts for answers you write often. In a mail, choose Reply Templates to put one in.": "ข้อความสำหรับคำตอบที่คุณเขียนบ่อย ขณะเขียนอีเมล เลือกเทมเพลตตอบกลับเพื่อใส่ข้อความ",
+    "Save this message as a template…": "บันทึกข้อความนี้เป็นเทมเพลต…",
+    "Reply template added": "เพิ่มเทมเพลตตอบกลับแล้ว",
+    "Manage reply templates…": "จัดการเทมเพลตตอบกลับ…",
     // ---- snooze ----
     "Later today": "ภายหลังวันนี้",
     "Tomorrow": "พรุ่งนี้",
@@ -474,13 +474,13 @@
     "Forget my password now": "ลืมรหัสผ่านของฉันตอนนี้",
     "Your password is no longer kept on this PC.": "ไม่ได้เก็บรหัสผ่านไว้บนเครื่องนี้แล้ว",
     "Backup": "สำรองข้อมูล",
-    "Tags, conversations you moved or snoozed, saved replies and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.": "แท็ก บทสนทนาที่คุณย้ายหรือเลื่อนไว้ ข้อความตอบกลับสำเร็จรูป และลายเซ็น เก็บไว้บนเครื่องนี้เท่านั้น บันทึกเป็นไฟล์เพื่อนำไปใช้บนเครื่องอื่น ไฟล์ไม่มีอีเมลอยู่ แต่ควรเก็บไว้เป็นความลับ",
+    "Tags, conversations you moved or snoozed, reply templates and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.": "แท็ก บทสนทนาที่คุณย้ายหรือเลื่อนไว้ เทมเพลตตอบกลับ และลายเซ็น เก็บไว้บนเครื่องนี้เท่านั้น บันทึกเป็นไฟล์เพื่อนำไปใช้บนเครื่องอื่น ไฟล์ไม่มีอีเมลอยู่ แต่ควรเก็บไว้เป็นความลับ",
     "Export to a file": "ส่งออกเป็นไฟล์",
     "Restore from a file…": "กู้คืนจากไฟล์…",
     "This is not an eUnite Inbox backup file.": "ไฟล์นี้ไม่ใช่ไฟล์สำรองข้อมูลของ eUnite Inbox",
     "{n} conversations": "{n} บทสนทนา",
     "{n} new tags": "แท็กใหม่ {n} แท็ก",
-    "{n} saved replies": "ข้อความตอบกลับสำเร็จรูป {n} ข้อความ",
+    "{n} reply templates": "เทมเพลตตอบกลับ {n} รายการ",
     "your signature": "ลายเซ็นของคุณ",
     "Restored {parts}.": "กู้คืน {parts} แล้ว",
     "{n} conversations are not in this mailbox.": "มี {n} บทสนทนาที่ไม่อยู่ในกล่องจดหมายนี้",
@@ -499,6 +499,9 @@
     "Add a link": "เพิ่มลิงก์",
     "Text formatting": "รูปแบบข้อความ",
     "Format the signature": "จัดรูปแบบลายเซ็น",
+    "Font size": "ขนาดตัวอักษร",
+    "{n}pt": "{n}pt",
+    "{n}px": "{n}px",
     "Bold": "ตัวหนา",
     "Italic": "ตัวเอียง",
     "Underline": "ขีดเส้นใต้",
@@ -507,7 +510,6 @@
     "List": "รายการ",
     "Image": "รูปภาพ",
     "Image size": "ขนาดรูปภาพ",
-    "Add my signature": "ใส่ลายเซ็นของฉัน",
     // ---- small words (util.js) ----
     "Cancel": "ยกเลิก",
     "{n}m": "{n} นาที",
@@ -570,7 +572,7 @@
     "Choose a time in the future.": "เลือกเวลาในอนาคต",
     "This group no longer exists.": "กลุ่มนี้ไม่มีอยู่แล้ว",
     "This tag no longer exists.": "แท็กนี้ไม่มีอยู่แล้ว",
-    "This saved reply no longer exists.": "ข้อความตอบกลับสำเร็จรูปนี้ไม่มีอยู่แล้ว",
+    "This reply template no longer exists.": "เทมเพลตตอบกลับนี้ไม่มีอยู่แล้ว",
     "This conversation is no longer in the mailbox.": "บทสนทนานี้ไม่อยู่ในกล่องจดหมายแล้ว",
     "This mail is no longer in the mailbox.": "อีเมลนี้ไม่อยู่ในกล่องจดหมายแล้ว",
     "These mails are no longer in the mailbox.": "อีเมลเหล่านี้ไม่อยู่ในกล่องจดหมายแล้ว",
@@ -582,7 +584,7 @@
     "You already have a group with this name.": "คุณมีกลุ่มชื่อนี้อยู่แล้ว",
     "Give the tag a name.": "ตั้งชื่อแท็ก",
     "Give the group a name.": "ตั้งชื่อกลุ่ม",
-    "Give the reply a name.": "ตั้งชื่อข้อความตอบกลับ",
+    "Give the template a name.": "ตั้งชื่อเทมเพลต",
     "Tag names can be up to 40 characters.": "ชื่อแท็กยาวได้ไม่เกิน 40 ตัวอักษร",
     "Group names can be up to 40 characters.": "ชื่อกลุ่มยาวได้ไม่เกิน 40 ตัวอักษร",
     "The signature is too big. Use a smaller image.": "ลายเซ็นใหญ่เกินไป ใช้รูปภาพที่เล็กลง",
@@ -757,11 +759,19 @@
   function toast(text, action, ms) {
     const box = document.getElementById("toast");
     clearTimeout(timer);
+    const hide = () => {
+      clearTimeout(timer);
+      delete box.dataset.show;
+      timer = setTimeout(() => box.replaceChildren(), 250);
+    };
     box.replaceChildren(h("span", {}, text), action ? h("button", { type: "button", onclick: () => {
-      box.replaceChildren();
-      action.run();
+      if ("show" in box.dataset) {
+        hide();
+        action.run();
+      }
     } }, action.label) : "");
-    timer = setTimeout(() => box.replaceChildren(), ms ?? (action ? 8e3 : 5e3));
+    box.dataset.show = "";
+    timer = setTimeout(hide, ms ?? (action ? 8e3 : 5e3));
   }
 
   // src/mail/auto.js
@@ -1247,6 +1257,9 @@
     return { to, all: { to, cc: others([...message.to, ...message.cc]).filter((a) => !to.includes(a)) } };
   }
 
+  // src/mail/text-sizes.js
+  var TEXT_SIZES = { sizes: [8, 10, 12, 14, 18, 24, 36], standard: 14 };
+
   // demo/mails.js
   var SELF = "ann@team.example";
   var TEAM = "team.example";
@@ -1578,7 +1591,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         return { ok: true };
       }
       if (!signedIn) throw new Refusal(401, "Sign in to continue.");
-      return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, lastSync: Date.now() };
+      return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, lastSync: Date.now() };
     }
     if (path === "conversations") {
       const limit = Number(params.get("limit")) || 100;
@@ -1802,28 +1815,62 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 
   // public/js/ui.js
   var icon = (name) => h("span", { class: `icon icon-${name}`, "aria-hidden": "true" });
-  function place(box, anchor) {
+  function leave(element) {
+    element.inert = true;
+    element.setAttribute("aria-hidden", "true");
+    element.dataset.leaving = "";
+    for (const el of [element, ...element.querySelectorAll("[id]")]) el.removeAttribute("id");
+    const played = document.hidden ? null : Promise.allSettled(element.getAnimations().map((a) => a.finished));
+    Promise.race([played, new Promise((done) => setTimeout(done, 600))]).then(() => element.remove());
+  }
+  function place(box, anchor, alignTo = anchor, end = false) {
     const r = anchor.getBoundingClientRect();
     const { offsetWidth: w, offsetHeight: hgt } = box;
     let top = r.bottom + 4;
     if (top + hgt > innerHeight - 8) top = Math.max(8, r.top - hgt - 4);
-    const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    const left = Math.max(8, Math.min(end ? r.right - w : alignTo.getBoundingClientRect().left, innerWidth - w - 8));
     box.style.top = `${top}px`;
     box.style.left = `${left}px`;
+    const x = Math.max(0, Math.min(r.left + r.width / 2 - left, w));
+    box.style.transformOrigin = `${x}px ${top < r.top ? hgt : 0}px`;
   }
-  function openPopover(anchor, content, { label, className = "" } = {}) {
+  var leaving = /* @__PURE__ */ new WeakMap();
+  function openPopover(anchor, content, { label, className = "", alignTo, end } = {}) {
     const box = h("div", { class: `popover ${className}`, popover: "auto", role: "dialog", "aria-label": label }, content);
     (anchor.closest("dialog[open]") ?? document.body).append(box);
     anchor.setAttribute("aria-expanded", "true");
+    const swallow = (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const press = () => {
+      anchor.addEventListener("click", swallow, { capture: true, once: true });
+      const over = new AbortController();
+      const release = () => {
+        over.abort();
+        setTimeout(() => anchor.removeEventListener("click", swallow, true), 100);
+      };
+      for (const end2 of ["pointerup", "pointercancel"]) window.addEventListener(end2, release, { capture: true, signal: over.signal });
+    };
+    anchor.addEventListener("pointerdown", press);
     box.addEventListener("toggle", (event) => {
       if (event.newState !== "closed") return;
+      anchor.removeEventListener("pointerdown", press);
       anchor.setAttribute("aria-expanded", "false");
       const lost = box.contains(document.activeElement) || document.activeElement === document.body;
-      box.remove();
+      leaving.set(anchor, box);
+      leave(box);
       if (lost && anchor.isConnected) anchor.focus();
     });
+    const last = leaving.get(anchor);
+    if (last?.isConnected) {
+      const { opacity, scale } = getComputedStyle(last);
+      box.style.setProperty("--from-opacity", opacity);
+      if (scale !== "none") box.style.setProperty("--from-scale", scale);
+      last.remove();
+    }
     box.showPopover();
-    place(box, anchor);
+    place(box, anchor, alignTo, end);
     return { element: box, close: () => {
       if (box.isConnected) box.hidePopover();
     } };
@@ -1872,7 +1919,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (button.isConnected) button.disabled = false;
     });
     dialog.addEventListener("close", () => {
-      dialog.remove();
+      leave(dialog);
       onClose?.();
     });
     document.body.append(dialog);
@@ -1940,14 +1987,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     return new Promise((resolve) => {
       let saved = null;
       const name = h("input", { id: "reply-name", type: "text", maxlength: "80", autocomplete: "off", value: reply?.name ?? "" });
-      const body = h("textarea", { id: "reply-body", rows: 8, maxlength: "5000", "aria-label": t("Text of the saved reply") });
+      const body = h("textarea", { id: "reply-body", rows: 8, maxlength: "5000", "aria-label": t("Text of the reply template") });
       body.value = reply?.body ?? text;
       const dialog = openDialog({
-        title: reply ? t("Edit saved reply") : t("New saved reply"),
+        title: reply ? t("Edit reply template") : t("New reply template"),
         submit: t("Save"),
         body: [h("label", { for: "reply-name" }, t("Name")), name, h("label", { for: "reply-body" }, t("Text")), body],
         async onSubmit() {
-          if (!body.value.trim()) throw new Error(t("Write the text of the reply."));
+          if (!body.value.trim()) throw new Error(t("Write the text of the template."));
           const fields = { name: name.value, body: body.value };
           saved = reply ? await api("PUT", `replies/${reply.id}`, fields) : await api("POST", "replies", fields);
           forget();
@@ -1984,18 +2031,18 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             toast(error.message);
           }
         } }, t("Delete"))
-      )) : [h("li", { class: "hint" }, t("No saved replies yet."))]);
+      )) : [h("li", { class: "hint" }, t("No reply templates yet."))]);
     }
     openDialog({
-      title: t("Saved replies"),
+      title: t("Reply Templates"),
       cancel: t("Close"),
       wide: true,
       body: [
-        h("p", { class: "hint" }, t("Texts for answers you write often. In a mail, choose Saved replies to put one in.")),
+        h("p", { class: "hint" }, t("Texts for answers you write often. In a mail, choose Reply Templates to put one in.")),
         list2,
         h("button", { type: "button", onclick: async () => {
           if (await editReply()) draw();
-        } }, icon("plus"), t("New saved reply"))
+        } }, icon("plus"), t("New reply template"))
       ]
     });
     draw();
@@ -2016,12 +2063,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     popover = openPopover(anchor, h(
       "div",
       { class: "menu replies-menu" },
-      ...items.length ? items.map((r) => entry(r.name, () => insert(r.body))) : [h("p", { class: "picker-empty" }, t("No saved replies yet."))],
-      entry(t("Save this message as a reply…"), async () => {
-        if (await editReply(null, currentText())) toast(t("Saved reply added"));
+      ...items.length ? items.map((r) => entry(r.name, () => insert(r.body))) : [h("p", { class: "picker-empty" }, t("No reply templates yet."))],
+      entry(t("Save this message as a template…"), async () => {
+        if (await editReply(null, currentText())) toast(t("Reply template added"));
       }, "picker-create"),
-      entry(t("Manage saved replies…"), manageReplies)
-    ), { label: t("Saved replies"), className: "menu-popover" });
+      entry(t("Manage reply templates…"), manageReplies)
+    ), { label: t("Reply Templates"), className: "menu-popover" });
     popover.element.querySelector("button")?.focus();
   }
 
@@ -2042,7 +2089,26 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var MAX_IMAGE_PX = 600;
   var SHOWN_PX = 240;
   var SIZES = [["Small", 120], ["Medium", 200], ["Large", 320]];
-  function copy(from, into) {
+  var SIZE_LIST = [];
+  var STANDARD_SIZE = 0;
+  var sizeSheet = null;
+  function useTextSizes({ sizes, standard }) {
+    SIZE_LIST = sizes;
+    STANDARD_SIZE = standard;
+    if (!sizeSheet) {
+      sizeSheet = new CSSStyleSheet();
+      document.adoptedStyleSheets.push(sizeSheet);
+    }
+    sizeSheet.replaceSync([`.signature-editor.compose-editor { font-size: ${standard}pt; }`, ...sizes.map((pt) => `.compose-editor font[face^="pt${pt},"] { font-size: ${pt}pt; }`)].join("\n"));
+  }
+  var LEGACY_SIZES = { 1: 7.5, 2: 10, 3: 12, 4: 13.5, 5: 18, 6: 24, 7: 36 };
+  var faceOf = (pt) => `pt${pt}, ${getComputedStyle(document.documentElement).getPropertyValue("--body").trim()}`;
+  var sizeInFace = (face) => Number(/^["']?pt(\d+)\b/.exec(face ?? "")?.[1]) || null;
+  function ownSize(element) {
+    const pt = sizeInFace(element.getAttribute("face")) ?? (Number(/(?:^|;)\s*font-size\s*:\s*([\d.]+)pt/i.exec(element.getAttribute("style") ?? "")?.[1]) || null) ?? (element.tagName === "FONT" && LEGACY_SIZES[element.getAttribute("size")]) ?? null;
+    return pt ? SIZE_LIST.reduce((best, x) => Math.abs(x - pt) < Math.abs(best - pt) ? x : best) : null;
+  }
+  function copy(from, into, sizes = null) {
     for (const node of from.childNodes) {
       if (node.nodeType === Node.TEXT_NODE) {
         into.append(node.data);
@@ -2050,7 +2116,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }
       if (node.nodeType !== Node.ELEMENT_NODE || DROP.has(node.tagName)) continue;
       if (!TAGS.has(node.tagName)) {
-        copy(node, into);
+        copy(node, into, sizes);
         continue;
       }
       if (node.tagName === "IMG" && !IMAGE.test(node.getAttribute("src") ?? "")) continue;
@@ -2059,13 +2125,27 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         const value = node.getAttribute(name);
         if (value !== null && (name !== "href" || LINK.test(value.trim()))) element.setAttribute(name, value);
       }
-      into.append(copy(node, element));
+      into.append(element);
+      const size = sizes && ownSize(node);
+      if (!size) {
+        copy(node, element, sizes);
+        continue;
+      }
+      element.removeAttribute("size");
+      const typeface = element.getAttribute("face") && !sizeInFace(element.getAttribute("face"));
+      const font = node.tagName === "FONT" && !typeface ? element : element.appendChild(document.createElement("font"));
+      if (sizes === "edit") font.setAttribute("face", faceOf(size));
+      else {
+        if (sizeInFace(font.getAttribute("face"))) font.removeAttribute("face");
+        font.style.fontSize = `${size}pt`;
+      }
+      copy(node, font, sizes);
     }
     return into;
   }
-  var signatureNodes = (html) => copy(new DOMParser().parseFromString(html ?? "", "text/html").body, document.createDocumentFragment());
-  function serialize(root2) {
-    const box = copy(root2, document.createElement("div"));
+  var signatureNodes = (html, sizes = null) => copy(new DOMParser().parseFromString(html ?? "", "text/html").body, document.createDocumentFragment(), sizes);
+  function serialize(root2, sizes = null) {
+    const box = copy(root2, document.createElement("div"), sizes);
     return box.textContent.trim() || box.querySelector("img") ? box.innerHTML.trim() : "";
   }
   var cached = null;
@@ -2084,6 +2164,16 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var forgetSignature = () => {
     cached = null;
   };
+  async function loadSignatureSurely() {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await loadSignature();
+      } catch (error) {
+        if (attempt === 3) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 300 * 2 ** attempt));
+      }
+    }
+  }
   async function imageFrom(file, { keep = false, shown = SHOWN_PX } = {}) {
     const url = await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -2115,18 +2205,18 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   var INDENT = " ".repeat(4);
   function indentWithTab(area) {
-    let leaving = false;
+    let leaving2 = false;
     area.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        leaving = true;
+        leaving2 = true;
         return;
       }
       if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey) {
-        leaving = false;
+        leaving2 = false;
         return;
       }
-      if (leaving) {
-        leaving = false;
+      if (leaving2) {
+        leaving2 = false;
         return;
       }
       const selection = getSelection();
@@ -2151,9 +2241,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
   }
   function signatureEditor(html, { label = t("Signature"), compose = false, onFiles } = {}) {
-    const sizes = compose ? [["Small", 240], ["Medium", 400], ["Large", 600]] : SIZES;
+    const sizes = compose ? [["Small", 240], ["Medium", 400], ["Large", 600], ["Real size", 0]] : SIZES;
     const area = h("div", { class: `signature-editor${compose ? " compose-editor" : ""}`, contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": label, spellcheck: "true" });
-    area.append(signatureNodes(html));
+    const nodes = (from) => signatureNodes(from, compose ? "edit" : null);
+    area.append(nodes(html));
     let picked = null;
     let lastRange = null;
     const remember = () => {
@@ -2173,7 +2264,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       document.execCommand("styleWithCSS", false, false);
       const keep = /List$/.test(command) && sel.isCollapsed ? caretOffset() : null;
       document.execCommand(command, false, value);
-      if (keep !== null) placeCaret(keep);
+      if (keep !== null && caretOffset() !== keep) placeCaret(keep);
     };
     function caretOffset() {
       const range = getSelection().getRangeAt(0);
@@ -2195,11 +2286,47 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         left -= node.data.length;
       }
     }
-    const insertNodes = (nodes) => {
+    const insertNodes = (content) => {
       const box = document.createElement("div");
-      box.append(nodes);
-      run("insertHTML", serialize(box));
+      box.append(content);
+      run("insertHTML", serialize(box, compose ? "edit" : null));
     };
+    function choose(button, label2, choices, current, act, end = false) {
+      const items = choices.map(([value, words3]) => h("button", { type: "button", class: "menu-item", "aria-current": value === current ? "true" : null, onclick: () => {
+        menu.close();
+        act(value);
+      } }, words3));
+      const menu = openPopover(button, h("div", { class: "menu size-menu" }, items), { label: label2, className: "menu-popover", end });
+      menu.element.addEventListener("keydown", (e) => {
+        const step2 = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        if (!step2) return;
+        e.preventDefault();
+        items[(items.indexOf(document.activeElement) + step2 + items.length) % items.length].focus();
+      });
+      (items.find((item) => item.hasAttribute("aria-current")) ?? items[0]).focus();
+    }
+    const sizeButton = h("button", { type: "button", class: "tool tool-size", "aria-haspopup": "dialog", title: t("Font size"), onmousedown: (e) => e.preventDefault(), onclick: () => chooseSize() });
+    let size = null;
+    function drawSize() {
+      const sel = getSelection();
+      const inside = sel.rangeCount && area.contains(sel.anchorNode);
+      if (size && !inside) return;
+      const parent = inside && (sel.anchorNode.nodeType === Node.ELEMENT_NODE ? sel.anchorNode : sel.anchorNode.parentElement);
+      size = inside && (sizeInFace(document.queryCommandValue("fontName")) ?? sizeInFace(parent.closest('font[face^="pt"]')?.getAttribute("face"))) || STANDARD_SIZE;
+      const text = t("{n}pt", { n: size });
+      if (sizeButton.textContent === text) return;
+      sizeButton.textContent = text;
+      sizeButton.setAttribute("aria-label", `${t("Font size")}: ${text}`);
+    }
+    const chooseSize = () => choose(sizeButton, t("Font size"), SIZE_LIST.map((pt) => [pt, t("{n}pt", { n: pt })]), size, (pt) => {
+      run("fontName", faceOf(pt));
+      drawSize();
+    });
+    if (compose) {
+      drawSize();
+      document.addEventListener("selectionchange", drawSize);
+      area.addEventListener("input", drawSize);
+    }
     async function insertImages(files) {
       for (const file of files) {
         try {
@@ -2214,14 +2341,25 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (px) picked.setAttribute("width", String(px));
       else picked.removeAttribute("width");
       picked.removeAttribute("height");
+      drawImageSize();
       area.dispatchEvent(new Event("input", { bubbles: true }));
     };
-    const sizeButtons = [...sizes, ...compose ? [["Real size", 0]] : []].map(([label2, px]) => h("button", { type: "button", class: "tool", disabled: true, onclick: () => resize(px) }, t(label2)));
+    const imageSizeButton = h("button", { type: "button", class: "tool tool-image-size", "aria-haspopup": "dialog", disabled: true, onclick: () => choose(imageSizeButton, t("Image size"), sizes.map(([label2, px]) => [px, t(label2)]), imageWidth(), resize, true) });
+    const imageWidth = () => picked ? Number.parseInt(picked.getAttribute("width"), 10) || 0 : compose ? 0 : SHOWN_PX;
+    function drawImageSize() {
+      const width = imageWidth();
+      const label2 = sizes.find(([, px]) => px === width)?.[0] ?? (width ? null : "Real size");
+      const text = label2 ? t(label2) : t("{n}px", { n: width });
+      imageSizeButton.textContent = text;
+      imageSizeButton.setAttribute("aria-label", `${t("Image size")}: ${text}`);
+      imageSizeButton.disabled = !picked;
+    }
+    drawImageSize();
     const pick = (img) => {
       picked?.classList.remove("picked");
       picked = img;
       img?.classList.add("picked");
-      for (const b of sizeButtons) b.disabled = !img;
+      drawImageSize();
     };
     area.addEventListener("click", (e) => pick(e.target instanceof HTMLImageElement ? e.target : null));
     area.addEventListener("keydown", () => pick(null));
@@ -2229,7 +2367,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     area.addEventListener("paste", (e) => {
       const data = e.clipboardData;
       const html2 = data.getData("text/html");
-      const pasted = html2 ? signatureNodes(html2) : null;
+      const pasted = html2 ? nodes(html2) : null;
       const images = [...data.files].filter((f) => f.type.startsWith("image/"));
       const others = [...data.files].filter((f) => !f.type.startsWith("image/"));
       if (onFiles && others.length && !images.length && !(pasted && pasted.textContent.trim())) {
@@ -2304,6 +2442,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const toolbar = h(
       "div",
       { class: "signature-tools", role: "toolbar", "aria-label": compose ? t("Text formatting") : t("Format the signature") },
+      compose && sizeButton,
       tool("Bold", "bold", "B"),
       tool("Italic", "italic", "I"),
       tool("Underline", "underline", "U"),
@@ -2311,7 +2450,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       h("button", { type: "button", class: "tool tool-list", title: t("Numbered list"), "aria-label": t("Numbered list"), onmousedown: (e) => e.preventDefault(), onclick: () => run("insertOrderedList") }, `1. ${t("List")}`),
       linkButton,
       h("button", { type: "button", class: "tool", onclick: () => picker.click() }, icon("image"), t("Image")),
-      h("span", { class: "tool-group", role: "group", "aria-label": t("Image size") }, h("span", { class: "tool-label" }, t("Image size")), sizeButtons),
+      h("span", { class: "tool-group" }, h("span", { class: "tool-label", "aria-hidden": "true" }, t("Image size")), imageSizeButton),
       picker
     );
     const lines = (text) => {
@@ -2322,76 +2461,55 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       });
       return box;
     };
+    let signatureText = "";
+    const signatureLines = (from) => {
+      const block = document.createElement("div");
+      block.append(nodes(from));
+      signatureText = block.textContent.trim();
+      const line = document.createElement("div");
+      line.append(document.createElement("br"));
+      return [line, block];
+    };
     return {
       element: h("div", { class: `signature-field${compose ? " compose-field" : ""}` }, toolbar, area),
       area,
-      html: () => serialize(area),
+      html: () => serialize(area, compose ? "mail" : null),
       /** Bytes of the pictures in the text (data: URLs), which go out as inline attachments. */
       pictureBytes: () => [...area.querySelectorAll('img[src^="data:"]')].reduce((sum, img) => {
         const data = img.getAttribute("src").split(",")[1] ?? "";
         return sum + Math.floor(data.replace(/\s+/g, "").length * 3 / 4);
       }, 0),
       text: () => area.innerText.trim(),
-      setHtml: (value) => area.replaceChildren(signatureNodes(value)),
+      /** What the agent wrote, without the signature as it was put in (one they changed is theirs, and stays). */
+      ownText: () => {
+        const block = signatureText && [...area.querySelectorAll("div")].find((div) => div.textContent.trim() === signatureText);
+        if (block) block.hidden = true;
+        const text = area.innerText.trim();
+        if (block) block.hidden = false;
+        return text;
+      },
+      /** Tells the box which signature is the agent's; returns what the box holds with it before anyone writes. */
+      signatureIs: (from) => {
+        const box = document.createElement("div");
+        box.append(...signatureLines(from));
+        return serialize(box, "mail");
+      },
+      /** Puts the signature below what is written; in an empty box, below an empty line with the cursor on it. */
+      addSignature: (from) => {
+        const empty = !area.textContent.trim() && !area.querySelector("img");
+        if (empty) area.replaceChildren();
+        area.append(...signatureLines(from));
+        if (empty && document.activeElement === area) getSelection().collapse(area.firstChild, 0);
+      },
+      setHtml: (value) => area.replaceChildren(nodes(value)),
       appendHtml: (value) => {
-        area.append(document.createElement("br"), signatureNodes(value));
+        area.append(document.createElement("br"), nodes(value));
         area.dispatchEvent(new Event("input", { bubbles: true }));
       },
       insertText: (text) => {
         area.focus();
         insertNodes(lines(text));
       }
-    };
-  }
-  function signaturePreview() {
-    const box = h("div", { class: "signature-preview paper" });
-    const include = h("input", { type: "checkbox", checked: true, onchange: () => box.classList.toggle("left-out", !include.checked) });
-    const note = h(
-      "p",
-      { class: "problem", role: "status", hidden: true },
-      t("Your signature could not be loaded here. It is still added when you send."),
-      " ",
-      h("button", { type: "button", class: "link", onclick: () => start2(true) }, t("Try again"))
-    );
-    const element = h("div", { class: "signature-block", hidden: true }, h("label", { class: "check" }, include, t("Add my signature")), box, note);
-    let state2 = "loading";
-    let running = null;
-    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    async function load2() {
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        try {
-          const html = await loadSignature();
-          if (!html) {
-            state2 = "none";
-            return;
-          }
-          box.replaceChildren(signatureNodes(html));
-          state2 = "has";
-          element.hidden = false;
-          note.hidden = true;
-          return;
-        } catch {
-          await wait(300 * 2 ** attempt);
-        }
-      }
-      state2 = "failed";
-      box.replaceChildren();
-      element.hidden = false;
-      note.hidden = false;
-    }
-    function start2(again) {
-      if (again) {
-        state2 = "loading";
-        note.hidden = true;
-      }
-      running = load2();
-      return running;
-    }
-    start2(false);
-    return {
-      element,
-      settled: () => running,
-      included: () => state2 !== "none" && state2 !== "loading" && include.checked
     };
   }
 
@@ -2629,7 +2747,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     try {
       const r = await api("POST", "backup", data);
       forgetSignature();
-      const parts = [t("{n} conversations", { n: r.conversations }), t("{n} new tags", { n: r.tags }), t("{n} new folders", { n: r.folders ?? 0 }), t("{n} saved replies", { n: r.replies })];
+      const parts = [t("{n} conversations", { n: r.conversations }), t("{n} new tags", { n: r.tags }), t("{n} new folders", { n: r.folders ?? 0 }), t("{n} reply templates", { n: r.replies })];
       if (r.signature) parts.push(t("your signature"));
       toast(`${t("Restored {parts}.", { parts: parts.join(", ") })}${r.unmatched ? ` ${t("{n} conversations are not in this mailbox.", { n: r.unmatched })}` : ""}`, void 0, 1e4);
     } catch (error) {
@@ -2898,8 +3016,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h(
             "fieldset",
             { class: "replies-settings" },
-            h("legend", {}, t("Saved replies")),
-            h("button", { type: "button", onclick: manageReplies }, t("Manage saved replies…"))
+            h("legend", {}, t("Reply Templates")),
+            h("button", { type: "button", onclick: manageReplies }, t("Manage reply templates…"))
           ),
           h(
             "fieldset",
@@ -2917,7 +3035,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             "fieldset",
             { class: "replies-settings" },
             h("legend", {}, t("Backup")),
-            h("p", { class: "hint" }, t("Tags, conversations you moved or snoozed, saved replies and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.")),
+            h("p", { class: "hint" }, t("Tags, conversations you moved or snoozed, reply templates and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.")),
             h("div", { class: "backup-row" }, h("a", { class: "button-link", href: "/api/backup", download: "" }, t("Export to a file")), restoreButton(), restorePicker)
           )
         ] },
@@ -3094,7 +3212,34 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       drawFiles();
     } });
     if (o.body) editor.area.append(...o.body.split("\n").flatMap((line, i) => i ? [h("br"), line] : [line]));
-    const signature2 = signaturePreview();
+    let signed = false;
+    let untouched = "";
+    const unsignedNote = h(
+      "p",
+      { class: "problem", role: "status", hidden: true },
+      t("Your signature could not be loaded here. It is still added when you send."),
+      " ",
+      h("button", { type: "button", class: "link", onclick: () => {
+        prepared = sign();
+      } }, t("Try again"))
+    );
+    async function sign() {
+      unsignedNote.hidden = true;
+      let html;
+      try {
+        html = await loadSignatureSurely();
+      } catch {
+        unsignedNote.hidden = signed;
+        return;
+      }
+      if (!html) return;
+      untouched = editor.signatureIs(html);
+      if (signed) return;
+      editor.addSignature(html);
+      signed = true;
+      checkSize();
+      if (dirty) changed2();
+    }
     const fileList = h("ul", { class: "files" });
     const picker = h("input", { type: "file", multiple: true, hidden: true, onchange: () => {
       files.push(...picker.files);
@@ -3164,7 +3309,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         toast(error.message);
       }
     }
-    const repliesButton = h("button", { type: "button", "aria-haspopup": "true", onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.text }) }, t("Saved replies"));
+    const repliesButton = h("button", { type: "button", "aria-haspopup": "true", onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.ownText }) }, t("Reply Templates"));
     const undoButton = h("button", { type: "button", class: "undo-send", hidden: true }, t("Undo"));
     const buttons = h(
       "div",
@@ -3189,7 +3334,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       showCopies,
       o.mode === "reply" ? h("input", { type: "hidden", name: "subject", value: o.subject }) : withSuggestions(t("Subject"), "subject", initial.subject),
       editor.element,
-      signature2.element,
+      unsignedNote,
       quoteLine,
       h("p", { class: "hint drop-hint" }, t("Drop files here to attach them. Paste a screenshot into the message to show it in the mail.")),
       fileList,
@@ -3232,8 +3377,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (closed || !ready) return Promise.resolve();
       const html = editor.html();
       const now = values();
-      const keep = html || quote !== (o.mode === "new" ? "none" : "kept") || now.to !== initial.to || now.cc !== initial.cc || now.bcc !== initial.bcc || o.mode !== "reply" && now.subject !== initial.subject;
-      return (keep ? api("PUT", "draft", { key: o.draft, data: { ...now, html, quote } }) : api("DELETE", draftPath)).catch(() => {
+      const keep = html !== untouched || quote !== (o.mode === "new" ? "none" : "kept") || now.to !== initial.to || now.cc !== initial.cc || now.bcc !== initial.bcc || o.mode !== "reply" && now.subject !== initial.subject;
+      return (keep ? api("PUT", "draft", { key: o.draft, data: { ...now, html, quote, signature: signed } }) : api("DELETE", draftPath)).catch(() => {
       });
     }
     function stopSaving() {
@@ -3250,10 +3395,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }
     }
     form.addEventListener("input", changed2);
-    api("GET", draftPath).then(({ data }) => {
+    let prepared = api("GET", draftPath).then(({ data }) => {
       if (data && !dirty && !closed) {
         for (const name of ["to", "cc", "bcc", "subject"]) if (data[name] !== void 0) form.elements[name].value = data[name];
         editor.setHtml(data.html ?? "");
+        signed = data.signature === true;
         if (data.cc || data.bcc) {
           copies.hidden = false;
           showCopies.hidden = true;
@@ -3267,14 +3413,18 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }).finally(() => {
       ready = true;
       if (dirty) saveDraft();
-    });
+    }).then(sign);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (total() > o.maxBytes) {
         checkSize();
         return;
       }
-      await signature2.settled();
+      const controls = [...form.querySelectorAll("button")];
+      controls.forEach((b) => {
+        b.disabled = true;
+      });
+      await prepared;
       const data = new FormData();
       for (const name of ["to", "cc", "bcc", "subject"]) data.append(name, form.elements[name].value);
       data.append("text", editor.text());
@@ -3288,13 +3438,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (o.lastId) data.append("lastId", o.lastId);
       const finish = event.submitter?.value === "done";
       data.append("markDone", String(finish));
-      data.append("signature", String(signature2.included()));
+      data.append("signature", String(!unsignedNote.hidden));
       for (const f of files) data.append("files", f, f.name);
       problem.textContent = "";
-      const controls = [...form.querySelectorAll("button")];
-      controls.forEach((b) => {
-        b.disabled = true;
-      });
       const label = event.submitter?.textContent;
       if (event.submitter) event.submitter.textContent = t("Sending…");
       if (timer2) {
@@ -4223,7 +4369,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             add();
             entry.focus();
           } }, icon("plus"), t("Add"))),
-          h("p", { class: "hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.")),
+          h("p", { class: "hint member-hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.")),
           h("label", { for: "group-name" }, t("Name")),
           name,
           colours.element,
@@ -4359,7 +4505,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (!active() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target;
       if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-      if (document.querySelector("dialog[open], .popover")) return;
+      if (document.querySelector("dialog[open], .popover:not([data-leaving])")) return;
       const run = actions[e.key];
       if (run && run(e) !== false) e.preventDefault();
     });
@@ -4473,9 +4619,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         h("button", { type: "submit", class: "primary" }, t("Search"))
       )
     );
-    panel = openPopover(anchor, form, { label: t("Search options"), className: "search-options-popover" });
-    const left = alignTo.getBoundingClientRect().left;
-    panel.element.style.left = `${Math.max(8, Math.min(left, innerWidth - panel.element.offsetWidth - 8))}px`;
+    panel = openPopover(anchor, form, { label: t("Search options"), className: "search-options-popover", alignTo });
     from.input.focus();
     return panel;
   }
@@ -4805,7 +4949,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   function updateNav() {
     if (!ui) return;
     const { classList } = ui.shell;
-    if (wideScreen()) classList.remove("nav-open");
+    if (wideScreen()) {
+      drawerSlide?.cancel();
+      classList.remove("nav-open");
+    }
     const slim = wideScreen() ? classList.contains("nav-collapsed") : !phone() && !classList.contains("nav-open");
     classList.toggle("slim", slim);
     ui.menu.setAttribute("aria-expanded", String(wideScreen() ? !slim : classList.contains("nav-open")));
@@ -4815,15 +4962,54 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const collapsed = !ui.shell.classList.contains("nav-collapsed");
       ui.shell.classList.toggle("nav-collapsed", collapsed);
       setNavCollapsed(collapsed);
-    } else ui.shell.classList.toggle("nav-open");
+      updateNav();
+    } else if (drawerOpen()) closeDrawer();
+    else {
+      ui.shell.classList.add("nav-open");
+      ui.shell.classList.remove("nav-closing");
+      updateNav();
+      slideDrawer(true);
+    }
+  }
+  var drawerOpen = () => !!ui?.shell.classList.contains("nav-open") && !ui.shell.classList.contains("nav-closing");
+  function closeDrawer() {
+    if (!drawerOpen()) return;
+    if (slideDrawer(false)) {
+      ui.shell.classList.add("nav-closing");
+      ui.menu.setAttribute("aria-expanded", "false");
+      return;
+    }
+    ui.shell.classList.remove("nav-open");
     updateNav();
   }
-  var closeDrawer = () => {
-    if (ui?.shell.classList.contains("nav-open")) {
-      ui.shell.classList.remove("nav-open");
-      updateNav();
-    }
-  };
+  var drawerSlide = null;
+  function slideDrawer(open) {
+    const { shell } = ui;
+    if (phone() || matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    const sidebar = shell.querySelector(".sidebar");
+    const rail = "-12.5rem 0";
+    const from = drawerSlide ? getComputedStyle(sidebar).translate : open ? rail : "0 0";
+    drawerSlide?.cancel();
+    const slide = sidebar.animate(
+      { translate: [from, open ? "0 0" : rail] },
+      { duration: open ? 360 : 260, easing: getComputedStyle(shell).getPropertyValue("--spring").trim() || "ease-out" }
+    );
+    drawerSlide = slide;
+    slide.oncancel = () => {
+      if (drawerSlide === slide) {
+        drawerSlide = null;
+        shell.classList.remove("nav-closing");
+      }
+    };
+    slide.onfinish = () => {
+      drawerSlide = null;
+      if (!open) {
+        shell.classList.remove("nav-open", "nav-closing");
+        updateNav();
+      }
+    };
+    return true;
+  }
   for (const query of ["(min-width: 1180px)", "(min-width: 900px)"]) matchMedia(query).addEventListener("change", updateNav);
   function accountMenu(button) {
     openMenu(button, t("Account"), [
@@ -4833,6 +5019,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   async function start() {
     settings = await api("GET", "session");
+    useTextSizes(settings.textSizes);
     const rules = sortingRules(settings.autoDoneDays, settings.historyDays);
     const links = Object.fromEntries((SUPPORT2 ? Object.entries(CATEGORIES2) : []).map(([key, c]) => {
       const count = h("span", { class: "count" });
@@ -4981,9 +5168,25 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     navigate();
     checkArrivals();
   }
+  var reordered = 0;
+  var savingOrder = Promise.resolve();
+  function putOrder(path, body) {
+    reordered += 1;
+    const put = api("PUT", path, body);
+    savingOrder = Promise.allSettled([savingOrder, put]);
+    return put;
+  }
+  async function sidebarItems(path) {
+    for (; ; ) {
+      await savingOrder;
+      const asked = reordered;
+      const { items } = await api("GET", path);
+      if (asked === reordered) return items;
+    }
+  }
   async function loadGroups() {
     try {
-      groups2 = (await api("GET", "groups")).items;
+      groups2 = await sidebarItems("groups");
     } catch {
       return;
     }
@@ -5052,7 +5255,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   });
   async function loadTags() {
     try {
-      tags2 = (await api("GET", "tags")).items;
+      tags2 = await sidebarItems("tags");
     } catch {
       return;
     }
@@ -5495,7 +5698,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   }
   async function loadUserFolders() {
     try {
-      userFolders2 = (await api("GET", "user-folders")).items;
+      userFolders2 = await sidebarItems("user-folders");
     } catch {
       return;
     }
@@ -5572,7 +5775,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     userFolders2 = userFolders2.map((f) => f.parent === parent ? level[at2++] : f);
     drawUserFolders();
     try {
-      await api("PUT", "user-folders/order", { parent, ids: level.map((f) => f.id) });
+      await putOrder("user-folders/order", { parent, ids: level.map((f) => f.id) });
     } catch (error) {
       toast(error.message);
       await loadUserFolders();
@@ -5720,7 +5923,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   var moving = null;
   async function saveOrder(path, next, reload) {
     try {
-      await api("PUT", `${path}/order`, { ids: next.map((x) => x.id) });
+      await putOrder(`${path}/order`, { ids: next.map((x) => x.id) });
     } catch (error) {
       toast(error.message);
       await reload();
@@ -6185,9 +6388,9 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   }
   function showNewMail(prefill = null) {
     if (newMailDialog) return;
-    let leaving = false;
+    let leaving2 = false;
     const finish = (hash) => {
-      leaving = true;
+      leaving2 = true;
       newMailDialog = null;
       dialog.close();
       if (hash) go(hash);
@@ -6224,10 +6427,10 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       )
     );
     dialog.addEventListener("close", async () => {
-      dialog.remove();
+      leave(dialog);
       if (newMailDialog === dialog) newMailDialog = null;
-      if (leaving) return;
-      leaving = true;
+      if (leaving2) return;
+      leaving2 = true;
       await flushDrafts();
       if (state.open?.compose) go(base());
     });
@@ -6304,7 +6507,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   }
   window.addEventListener("hashchange", navigate);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && ui?.shell.classList.contains("nav-open")) {
+    if (e.key === "Escape" && drawerOpen()) {
       closeDrawer();
       ui.menu.focus();
     }

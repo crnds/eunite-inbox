@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { simpleParser } from 'mailparser';
-import { cleanSignature, isEmptySignature, signatureParts } from '../../src/mail/signature.js';
+import { cleanMessage, cleanSignature, isEmptySignature, signatureParts } from '../../src/mail/signature.js';
 import { buildMail } from '../../src/mail/send.js';
+import { TEXT_SIZES } from '../../src/mail/text-sizes.js';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
@@ -103,4 +104,22 @@ test('an empty or missing signature adds nothing to a reply', async () => {
     const mail = await simpleParser((await buildMail(sender, reply({ text: 'Done', signature }), original)).raw);
     assert.doesNotMatch(mail.html, /class="signature"/);
   }
+});
+
+test('a message keeps the seven text sizes and no other style; a signature keeps none', () => {
+  const clean = cleanMessage('<span style="font-size: 18pt; color: red; background: url(https://t.test/a.png)">Big</span>');
+  assert.equal(clean, '<span style="font-size:18pt">Big</span>');
+  for (const size of TEXT_SIZES.sizes.map((n) => `${n}pt`)) assert.match(cleanMessage(`<font style="font-size:${size}">x</font>`), new RegExp(`font-size:${size}`));
+  for (const size of ['7pt', '9pt', '14.5pt', '32pt', '48pt', '136pt', '18px', '2em', 'expression(x)']) assert.equal(cleanMessage(`<font style="font-size:${size}">x</font>`), '<font>x</font>', size);
+  assert.doesNotMatch(cleanSignature('<span style="font-size:18pt">Ann</span>'), /style/);
+});
+
+test('text sizes: seven, as in Zimbra, 14 the default', () => {
+  assert.deepEqual(TEXT_SIZES, { sizes: [8, 10, 12, 14, 18, 24, 36], standard: 14 });
+});
+
+test('a message goes out at 14 pt, with the sizes the agent chose', async () => {
+  const { raw } = await buildMail(sender, reply({ html: cleanMessage('Hello <span style="font-size: 24pt;">big</span>'), signature: '<p>Ann</p>' }), original);
+  const { html } = await simpleParser(raw);
+  assert.match(html, /<div style="font-size:14pt">Hello <span style="font-size:24pt">big<\/span><\/div><br><div class="signature">/);
 });

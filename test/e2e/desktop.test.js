@@ -1,11 +1,12 @@
 // The desktop app as agents use it: Electron window, its own server, a local test mail server.
 // EUNITE_INBOX_APP=<path to the built app's program> runs the same tests against a built app.
-import test, { before, after } from 'node:test';
+import test, { before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { _electron } from 'playwright-core';
 import { startMailServer, deliver, PASSWORD } from '../tools/greenmail.js';
 import { desktopDataDir } from '../tools/desktop-dev.js';
@@ -29,8 +30,16 @@ async function launch(env = {}) {
   const built = process.env.EUNITE_INBOX_APP;
   electronApp = await _electron.launch({ ...(built ? { executablePath: built, args: [] } : { args: ['.'] }),
     env: { ...process.env, EUNITE_INBOX_DATA: dir, EUNITE_INBOX_UPDATE_FEED: 'http://127.0.0.1:9', ...env } });
-  // Record links the app hands to the default browser instead of opening them.
-  await electronApp.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (url) => { globalThis.opened.push(url); }; });
+  await electronApp.evaluate(({ app, BrowserWindow, shell }) => {
+    // Record links the app hands to the default browser instead of opening them.
+    globalThis.opened = [];
+    shell.openExternal = async (url) => { globalThis.opened.push(url); };
+    // The window is a real one: keep this computer's own mouse and keyboard out of it. One stray key makes the password wrong,
+    // one stray move ends a hover. Playwright's clicks and keys go straight to the page, so they still arrive.
+    const shield = (window) => { window.setIgnoreMouseEvents(true); window.setFocusable(false); window.blur(); };
+    BrowserWindow.getAllWindows().forEach(shield);
+    app.on('browser-window-created', (_event, window) => shield(window));
+  });
   page = await electronApp.firstWindow();
 }
 
@@ -39,6 +48,27 @@ async function openSettings(section, settings = 'Settings') {
   await page.getByRole('button', { name: settings, exact: true }).click();
   await page.getByRole('tab', { name: section, exact: true }).click();
 }
+
+/** Reads until it gives what is expected (waitForFunction takes an async function's promise for a yes, and does not wait). */
+async function settles(read, expected, message) {
+  for (const end = Date.now() + 5000; Date.now() < end; await new Promise((r) => setTimeout(r, 50))) {
+    if (isDeepStrictEqual(await read(), expected)) return;
+  }
+  assert.deepEqual(await read(), expected, message);
+}
+
+// A failed test leaves a picture of the window, its text and the app's log in test-results/, so the cause need not be guessed.
+afterEach(async (t) => {
+  if (t.passed || !page) return;
+  const file = path.join(import.meta.dirname, '../../test-results', t.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60));
+  mkdirSync(path.dirname(file), { recursive: true });
+  const quick = (work) => Promise.race([work, new Promise((r) => setTimeout(r, 3000, 'no answer from the page'))]).catch((error) => error.message);
+  await quick(page.screenshot({ path: `${file}.png`, timeout: 3000 }));
+  const text = await quick(page.evaluate(() => `${location.href}\n\n${document.body.innerText}`));
+  const log = path.join(dir, 'logs/inbox.log');
+  writeFileSync(`${file}.txt`, `${text}\n\n---- log ----\n${existsSync(log) ? readFileSync(log, 'utf8').split('\n').slice(-40).join('\n') : 'none'}`);
+  t.diagnostic(`See ${file}.png and .txt`);
+});
 
 after(async () => {
   await electronApp?.close();
@@ -111,6 +141,22 @@ test('right-click a picture in a mail: a menu to save it', async () => {
   await page.getByRole('menuitem', { name: 'Save image' }).or(page.getByRole('button', { name: 'Save image' })).click();
   assert.deepEqual(await page.evaluate(() => globalThis.saved), ['Chart.png', 'blob:']);
   await page.keyboard.press('Escape');
+});
+
+test('a menu closes when its button is pressed again, and a closed one leaves the page', async () => {
+  const account = page.locator('.topbar .avatar');
+  const menu = page.locator('.popover[aria-label^="Account"]'); // not one from before that is still fading out
+  await account.click();
+  await menu.getByRole('button', { name: 'Sign out' }).waitFor();
+  await account.click();
+  await menu.waitFor({ state: 'detached' });
+  await page.waitForTimeout(200); // long enough for a second menu to show, had the click opened one
+  assert.equal(await menu.count(), 0);
+  assert.equal(await account.getAttribute('aria-expanded'), 'false');
+  await account.click(); // and it still opens
+  await menu.getByRole('button', { name: 'Sign out' }).waitFor();
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached' });
 });
 
 test('make a tag, put it on a conversation, find it in the sidebar, take it off', async () => {
@@ -263,7 +309,7 @@ test('tick conversations and act on all of them at once', async () => {
   await page.getByRole('link', { name: /Fetched by hand/ }).locator('.wait').waitFor();
 });
 
-test('new mail: suggested recipients, a draft that survives a reload, and saved replies', async () => {
+test('new mail: suggested recipients, a draft that survives a reload, and reply templates', async () => {
   await page.getByRole('link', { name: 'Compose mail' }).click();
   // Compose mail is a window of its own, not the reading pane: closing it keeps the draft and leaves the list as it was.
   const dialog = page.getByRole('dialog', { name: 'Compose mail' });
@@ -290,18 +336,18 @@ test('new mail: suggested recipients, a draft that survives a reload, and saved 
   await page.getByRole('textbox', { name: 'Message' }).getByText('Thanks for your patience.').waitFor();
   assert.equal(await page.getByLabel('Subject').inputValue(), 'Your report');
 
-  await page.getByRole('button', { name: 'Saved replies' }).click();
-  await page.getByRole('button', { name: 'Save this message as a reply…' }).click();
+  await page.getByRole('button', { name: 'Reply Templates' }).click();
+  await page.getByRole('button', { name: 'Save this message as a template…' }).click();
   await page.getByLabel('Name').fill('Patience');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByText('Saved reply added').waitFor();
+  await page.getByText('Reply template added').waitFor();
   await page.getByRole('button', { name: 'Discard' }).click();
 
   await page.getByRole('link', { name: 'Compose mail' }).click();
   const message = page.getByRole('textbox', { name: 'Message' });
   await page.waitForTimeout(300);
   assert.equal((await message.innerText()).trim(), '', 'a discarded draft is gone');
-  await page.getByRole('button', { name: 'Saved replies' }).click();
+  await page.getByRole('button', { name: 'Reply Templates' }).click();
   await page.getByRole('button', { name: 'Patience' }).click();
   await message.getByText('Thanks for your patience.').waitFor();
   await page.getByRole('button', { name: 'Discard' }).click();
@@ -330,6 +376,125 @@ test('Undo send: the mail waits a few seconds, and Undo keeps it in the composer
   await page.locator('.undo-send').click();
   await page.getByText('Not sent. You can go on writing.').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Send', exact: true }).isEnabled(), true);
+  await page.getByRole('button', { name: 'Discard' }).click();
+});
+
+test('font size: seven sizes, 14pt until the agent chooses another; the draft keeps what the box shows', async () => {
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  const message = page.getByRole('textbox', { name: 'Message' });
+  const choose = async (pt) => {
+    await page.getByRole('button', { name: /^Font size/ }).click();
+    await page.locator('.size-menu').getByRole('button', { name: `${pt}pt`, exact: true }).click();
+  };
+  const sizeOf = (text) => message.evaluate((box, wanted) => {
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data.includes(wanted)) return Math.round(parseFloat(getComputedStyle(n.parentElement).fontSize) * 0.75);
+    return null;
+  }, text);
+  await message.click();
+  await page.getByRole('button', { name: 'Font size: 14pt' }).waitFor();
+  await page.getByRole('button', { name: /^Font size/ }).click();
+  const { textSizes } = await page.evaluate(() => fetch('/api/session').then((res) => res.json()));
+  assert.deepEqual(await page.locator('.size-menu button').allInnerTexts(), textSizes.sizes.map((n) => `${n}pt`), 'the server’s list');
+  await page.keyboard.press('Escape');
+  await message.click();
+  await page.keyboard.type('normal ');
+  await choose(24);
+  await page.keyboard.type('big');
+  assert.deepEqual([await sizeOf('normal'), await sizeOf('big')], [14, 24]);
+  await page.keyboard.press('ControlOrMeta+a');
+  await choose(36);
+  await choose(12); // a size over a size: the last one counts, on the screen and in the mail
+  assert.deepEqual([await sizeOf('normal'), await sizeOf('big')], [12, 12]);
+  await page.waitForTimeout(1200); // the draft is kept after a short pause
+  const { data } = await page.evaluate(() => fetch('/api/draft?key=new').then((res) => res.json()));
+  assert.match(data.html, /font-size:12pt/);
+  assert.doesNotMatch(data.html, /font-size:(?!12pt)|face=/);
+  await page.getByRole('button', { name: 'Discard' }).click();
+});
+
+test('a list button keeps the cursor on its line: an empty one, its start, its middle', async () => {
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  const message = page.getByRole('textbox', { name: 'Message' });
+  const lines = async () => (await message.innerText()).split('\n').map((line) => line.trim()).filter(Boolean);
+  for (const [name, list] of [['Bulleted list', 'ul'], ['Numbered list', 'ol']]) {
+    for (const [typed, back, expected] of [['', 0, ['above', 'X']], ['item', 4, ['above', 'Xitem']], ['item', 2, ['above', 'itXem']], ['item', 0, ['above', 'itemX']]]) {
+      await message.click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.press('Delete');
+      await page.keyboard.type('above');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type(typed);
+      for (let i = 0; i < back; i += 1) await page.keyboard.press('ArrowLeft');
+      await page.getByRole('button', { name, exact: true }).click();
+      await page.keyboard.type('X');
+      assert.deepEqual(await lines(), expected, `${name}, “${typed}”, ${back} letters back`);
+      assert.equal(await message.locator(`${list} li`).innerText(), expected[1]);
+      await page.getByRole('button', { name, exact: true }).click(); // off again: no list left
+      assert.equal(await message.locator(list).count(), 0);
+    }
+  }
+  await page.getByRole('button', { name: 'Discard' }).click();
+});
+
+test('Compose mail is always 90% of the window high, and the text gets the room that is left', async () => {
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Compose mail' });
+  const message = page.getByRole('textbox', { name: 'Message' });
+  await dialog.waitFor();
+  await page.waitForTimeout(500); // grown to its full size
+  const measure = () => dialog.evaluate((el) => {
+    const box = (node) => node.getBoundingClientRect();
+    const text = el.querySelector('.compose-editor');
+    return { share: box(el).height / innerHeight, text: box(text).height, below: box(el).bottom - box(el.querySelector('.send-row')).bottom, scrolls: text.scrollHeight > text.clientHeight + 1, form: el.querySelector('.dialog-form').scrollHeight - el.querySelector('.dialog-form').clientHeight };
+  });
+  const check = (now, what) => {
+    assert.ok(Math.abs(now.share - 0.9) < 0.005, `${what}: ${now.share} of the window`);
+    assert.ok(now.below > 0 && now.below < 40, `${what}: Send at the bottom, ${now.below}px above the edge`);
+    assert.ok(now.form <= 1, `${what}: only the text scrolls`);
+  };
+  const empty = await measure();
+  check(empty, 'empty');
+  await message.fill(Array.from({ length: 80 }, (_, i) => `Line ${i}`).join('\n'));
+  const long = await measure();
+  check(long, 'long text');
+  assert.ok(long.scrolls && Math.abs(long.text - empty.text) < 1, 'long text scrolls in its box');
+  await page.getByRole('button', { name: 'Add Cc or Bcc' }).click();
+  await page.locator('.compose-dialog input[type=file][multiple]').setInputFiles([{ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') }]);
+  const full = await measure();
+  check(full, 'Cc, Bcc and a file');
+  assert.ok(full.text < long.text, 'they take their room from the text');
+  await page.getByRole('button', { name: 'Discard' }).click();
+});
+
+test('Image size is a menu at the right of the toolbar: Real size until another is chosen for the clicked picture', async () => {
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  const message = page.getByRole('textbox', { name: 'Message' });
+  const button = page.getByRole('button', { name: /^Image size/ });
+  await button.waitFor();
+  assert.equal(await button.innerText(), 'Real size');
+  assert.ok(await button.isDisabled(), 'no picture clicked yet');
+  const gap = await button.evaluate((b) => b.closest('[role=toolbar]').getBoundingClientRect().right - b.getBoundingClientRect().right);
+  assert.ok(gap >= 0 && gap < 12, `at the right end: ${gap}px`);
+  await message.evaluate(async (el) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 700; canvas.height = 100;
+    canvas.getContext('2d').fillRect(0, 0, 700, 100);
+    const data = new DataTransfer();
+    data.items.add(new File([await new Promise((r) => canvas.toBlob(r, 'image/png'))], 'shot.png', { type: 'image/png' }));
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const picture = message.locator('img');
+  await picture.click();
+  for (const [label, width] of [['Medium', '400'], ['Small', '240'], ['Large', '600'], ['Real size', null]]) {
+    await button.click();
+    assert.deepEqual(await page.locator('.size-menu button').allInnerTexts(), ['Small', 'Medium', 'Large', 'Real size']);
+    assert.ok(await page.locator('.size-menu').evaluate((menu) => menu.getBoundingClientRect().right <= document.querySelector('.compose-dialog').getBoundingClientRect().right), 'the menu stays inside the window');
+    assert.notEqual(await button.evaluate((b) => getComputedStyle(b).backgroundImage), 'none', 'the arrow stays under the pointer');
+    await page.locator('.size-menu').getByRole('button', { name: label, exact: true }).click();
+    assert.equal(await picture.getAttribute('width'), width);
+    assert.equal(await button.innerText(), label);
+  }
   await page.getByRole('button', { name: 'Discard' }).click();
 });
 
@@ -431,65 +596,115 @@ test('a signature with a pasted logo is made in Settings and shown in new mail',
   await pasted.waitFor();
   assert.equal(await pasted.evaluate((img) => img.naturalWidth), 600, 'shrunk for the mail');
   await pasted.click();
+  await page.getByRole('button', { name: 'Image size: 240px' }).click();
   await page.getByRole('button', { name: 'Small', exact: true }).click();
+  await page.getByRole('button', { name: 'Image size: Small' }).waitFor();
   assert.equal(await pasted.getAttribute('width'), '120');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   await page.getByRole('link', { name: 'Compose mail' }).click();
-  const preview = page.locator('.signature-preview');
-  await preview.getByText('Ann Support').waitFor();
-  assert.equal(await preview.locator('img').getAttribute('width'), '120');
-  await page.getByRole('checkbox', { name: 'Add my signature' }).uncheck();
+  // It is in the message itself: an empty line to write on, then the signature. No checkbox.
+  const message = page.getByRole('textbox', { name: 'Message' });
+  await message.getByText('Ann Support').waitFor();
+  assert.equal(await message.locator('img').getAttribute('width'), '120');
+  assert.equal(await message.evaluate((box) => box.firstElementChild.innerHTML), '<br>', 'an empty first line');
+  assert.equal(await page.getByRole('checkbox', { name: /signature/ }).count(), 0);
   await page.getByRole('button', { name: 'Discard' }).click();
 });
 
-test('a reply is signed even when the signature loads late or fails at first; unticking leaves it out', async () => {
-  const sentSignature = async (arrange, act) => {
-    let body = null;
-    const capture = (route) => { body = route.request().postData(); return route.continue(); };
-    await page.route('**/api/send', capture);
-    await page.evaluate(() => { location.hash = '#/responded'; });
-    await arrange();
+test('the signature is in the text of a reply, also when it loads late; deleted by hand it stays out', async () => {
+  const message = page.getByRole('textbox', { name: 'Message' });
+  const signature = message.getByText('Ann Support');
+  const list = async () => { await page.evaluate(() => { location.hash = '#/responded'; }); await page.reload(); await page.getByRole('link', { name: /Report is blank/ }).waitFor(); };
+  const openReply = async () => {
     await page.getByRole('link', { name: /Report is blank/ }).click();
     await page.locator('.answer.offer').getByRole('button', { name: 'Reply', exact: true }).click();
-    await page.getByLabel('Message').fill('Signed answer');
-    await act();
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    for (let i = 0; i < 100 && body === null; i += 1) await page.waitForTimeout(100);
-    await page.unroute('**/api/send', capture);
-    assert.ok(body, 'the mail was sent');
-    return /name="signature"\r\n\r\n(true|false)/.exec(body)[1];
+    await message.waitFor();
   };
-  const reload = async () => { await page.reload(); await page.getByRole('link', { name: /Report is blank/ }).waitFor(); };
+  const send = async () => {
+    const request = page.waitForRequest('**/api/send');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    const body = (await request).postData();
+    await message.waitFor({ state: 'detached' }); // sent
+    const field = (name) => new RegExp(`name="${name}"\\r\\n\\r\\n([\\s\\S]*?)\\r\\n--`).exec(body)[1];
+    return { text: field('html').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'), added: field('signature') };
+  };
+  const savedDraft = () => page.waitForResponse((r) => r.url().endsWith('/api/draft') && r.request().method() === 'PUT');
 
-  // Normal: the preview shows, the mail is signed.
-  assert.equal(await sentSignature(reload, () => page.locator('.signature-preview').getByText('Ann Support').waitFor()), 'true');
+  // The cursor is on the empty line above it: just type.
+  await list();
+  await openReply();
+  await signature.waitFor();
+  await page.keyboard.type('Signed answer');
+  assert.deepEqual(await send(), { text: '|Signed answer|Ann Support|', added: 'false' });
 
-  // The signature cannot be read twice in a row: it is retried, then shown.
+  // The signature cannot be read twice in a row: it is tried again, and put below what is written by then.
   let failures = 0;
   const flaky = (route) => (failures++ < 2 ? route.abort() : route.continue());
   await page.route('**/api/signature', flaky);
-  assert.equal(await sentSignature(reload, () => page.locator('.signature-preview').getByText('Ann Support').waitFor()), 'true');
+  await list();
+  await openReply();
+  await page.keyboard.type('Quick ');
+  await signature.waitFor();
+  await page.keyboard.type('answer');
   assert.ok(failures >= 3, 'it tried again');
+  assert.deepEqual(await send(), { text: 'Quick answer|Ann Support|', added: 'false' });
   await page.unroute('**/api/signature', flaky);
 
   // Send pressed at once, while the signature is still being fetched.
   const slow = async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); };
   await page.route('**/api/signature', slow);
-  assert.equal(await sentSignature(reload, async () => {}), 'true');
+  await list();
+  await openReply();
+  await page.keyboard.type('At once');
+  assert.deepEqual(await send(), { text: 'At once|Ann Support|', added: 'false' });
   await page.unroute('**/api/signature', slow);
 
-  // Always failing: the note shows and the mail is still signed (the server holds the signature).
+  // Always failing: the note shows, and the server adds the signature it holds.
   const dead = (route) => route.abort();
   await page.route('**/api/signature', dead);
-  assert.equal(await sentSignature(reload, () => page.getByText('Your signature could not be loaded here').waitFor({ timeout: 10000 })), 'true');
+  await list();
+  await openReply();
+  await page.keyboard.type('No luck');
+  await page.getByText('Your signature could not be loaded here').waitFor({ timeout: 10000 });
+  assert.deepEqual(await send(), { text: 'No luck', added: 'true' });
   await page.unroute('**/api/signature', dead);
 
-  // Left out by the agent.
-  assert.equal(await sentSignature(reload, async () => {
-    await page.locator('.signature-preview').getByText('Ann Support').waitFor();
-    await page.getByRole('checkbox', { name: 'Add my signature' }).uncheck();
-  }), 'false');
+  // Deleted by hand: it stays out, also after the draft is opened again.
+  await list();
+  await openReply();
+  await signature.waitFor();
+  let saved = savedDraft();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await page.keyboard.type('Unsigned');
+  await saved;
+  await list();
+  await openReply();
+  await message.getByText('Unsigned').waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await signature.count(), 0);
+  assert.deepEqual(await send(), { text: 'Unsigned', added: 'false' });
+
+  // A draft from an earlier version has no signature in its text: it gets it. Kept once, never twice.
+  await page.evaluate(() => fetch('/api/draft', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'inbox' }, body: JSON.stringify({ key: 'new', data: { subject: 'Old draft', html: 'Written before' } }) }));
+  for (let round = 0; round < 2; round += 1) {
+    await page.getByRole('link', { name: 'Compose mail' }).click();
+    await signature.waitFor();
+    assert.match(await message.innerText(), /^Written before!?\s+Ann Support\s*$/);
+    if (!round) { saved = savedDraft(); await message.evaluate((box) => { box.focus(); getSelection().collapse(box.firstChild, box.firstChild.data.length); }); await page.keyboard.type('!'); await saved; }
+    await page.getByRole('dialog', { name: 'Compose mail' }).getByRole('button', { name: 'Close' }).click();
+  }
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  await signature.waitFor();
+  await page.getByRole('button', { name: 'Discard' }).click();
+
+  // Opened and closed with nothing written: no draft is left behind.
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  await signature.waitFor();
+  await page.getByRole('dialog', { name: 'Compose mail' }).getByRole('button', { name: 'Close' }).click();
+  await page.waitForTimeout(900);
+  assert.equal(await page.evaluate(() => fetch('/api/draft?key=new').then((r) => r.json()).then((r) => r.data)), null);
   await page.evaluate(() => { location.hash = '#/all'; });
 });
 
@@ -500,7 +715,12 @@ test('Compose mail is a circle with an icon, and opens into a pill with its labe
   const circle = await compose.boundingBox();
   assert.ok(Math.abs(circle.width - circle.height) < 2 && circle.height <= 44, `Compose is a circle until hovered: ${circle.width}x${circle.height}`);
   await compose.hover();
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => { // fully open: no longer growing
+    const { width } = document.querySelector('.topbar .compose').getBoundingClientRect();
+    const still = width > 100 && width === globalThis.composeWidth;
+    globalThis.composeWidth = width;
+    return still;
+  }, null, { polling: 100, timeout: 5000 });
   const pill = await compose.boundingBox();
   assert.ok(pill.width > circle.width * 2.5 && pill.height === circle.height && await compose.evaluate((e) => getComputedStyle(e).borderRadius) === '9999px', `hover opens it into a pill: ${pill.width}px`);
   assert.equal(await compose.getByText('Compose mail').evaluate((e) => getComputedStyle(e).opacity), '1');
@@ -514,17 +734,18 @@ test('groups and tags are put in the agent’s own order: drag in the sidebar, o
   await page.reload();
   const tagNames = () => page.locator('.tag-list:not(.group-list) li[data-id] .nav-label').allTextContents();
   const mine = async () => (await tagNames()).filter((n) => n.startsWith('Order '));
+  const kept = async () => (await api('GET', 'tags')).items.map((tag) => tag.name).filter((n) => n.startsWith('Order '));
+  /** Shown in the sidebar, and saved. */
+  const ordered = async (...names) => { await settles(mine, names, 'in the sidebar'); await settles(kept, names, 'on the server'); };
   await page.locator('.tag-list:not(.group-list) li[data-id]').first().waitFor();
   assert.deepEqual(await mine(), ['Order one', 'Order three', 'Order two'], 'by name at first');
 
   const row = (name) => page.locator('.tag-list:not(.group-list) li[data-id]', { hasText: name });
   await row('Order two').dragTo(row('Order one'), { targetPosition: { x: 40, y: 2 } }); // upper half: before it
-  await page.waitForFunction(async () => (await fetch('/api/tags').then((r) => r.json())).items.map((t) => t.name).filter((n) => n.startsWith('Order '))[0] === 'Order two');
-  assert.deepEqual(await mine(), ['Order two', 'Order one', 'Order three']);
+  await ordered('Order two', 'Order one', 'Order three');
 
   await row('Order two').dragTo(row('Order three'), { targetPosition: { x: 40, y: 20 } }); // lower half: after it
-  await page.waitForFunction(async () => (await fetch('/api/tags').then((r) => r.json())).items.map((t) => t.name).filter((n) => n.startsWith('Order ')).join() === 'Order one,Order three,Order two');
-  assert.deepEqual(await mine(), ['Order one', 'Order three', 'Order two']);
+  await ordered('Order one', 'Order three', 'Order two');
 
   await page.reload();
   await page.locator('.tag-list:not(.group-list) li[data-id]').first().waitFor();
@@ -534,8 +755,27 @@ test('groups and tags are put in the agent’s own order: drag in the sidebar, o
   await row('Order two').hover();
   await row('Order two').getByRole('button', { name: /Options for tag/ }).click();
   await page.getByRole('menuitem', { name: 'Move up' }).or(page.getByRole('button', { name: 'Move up' })).click();
-  await page.waitForFunction(async () => (await fetch('/api/tags').then((r) => r.json())).items.map((t) => t.name).filter((n) => n.startsWith('Order ')).join() === 'Order one,Order two,Order three');
-  assert.deepEqual(await mine(), ['Order one', 'Order two', 'Order three']);
+  await ordered('Order one', 'Order two', 'Order three');
+
+  // The sidebar was being read again when the row was dropped: that late answer, with the old order, changes nothing.
+  let answer; let asked;
+  const late = new Promise((resolve) => { answer = resolve; });
+  const reading = new Promise((resolve) => { asked = resolve; });
+  const hold = async (route) => { if (route.request().method() !== 'GET') return route.continue(); const response = await route.fetch(); asked(); await late; return route.fulfill({ response }); };
+  await page.route('**/api/tags', hold, { times: 1 });
+  await deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject: 'While dragging', text: 'x' });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await reading;
+  await row('Order three').dragTo(row('Order one'), { targetPosition: { x: 40, y: 2 } });
+  await ordered('Order three', 'Order one', 'Order two');
+  await page.evaluate(() => {
+    globalThis.orders = new Set();
+    new MutationObserver(() => globalThis.orders.add([...document.querySelectorAll('.tag-list:not(.group-list) li[data-id] .nav-label')].map((e) => e.textContent).filter((n) => n.startsWith('Order ')).join())).observe(document.querySelector('.sidebar'), { childList: true, subtree: true });
+  });
+  answer();
+  await page.waitForFunction(() => globalThis.orders.size > 0);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(() => [...globalThis.orders]), ['Order three,Order one,Order two'], 'never the old order again');
 
   // Groups too.
   const groupNames = () => page.locator('.group-list li[data-id] .nav-label').allTextContents();
@@ -611,12 +851,13 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
   const large = await size();
   assert.ok(large[0] > normal[0] && large[1] > normal[1], `large text makes the buttons bigger too: ${large} vs ${normal}`);
   const look = () => page.evaluate(() => ({ ...document.documentElement.dataset }));
-  assert.deepEqual(await look(), { theme: 'dark', density: 'compact', layout: 'two', sidebar: 'compact', text: 'large' });
+  const rest = { showGroups: 'on', showFolders: 'on', showTags: 'on', support: 'on' }; // not touched here
+  assert.deepEqual(await look(), { ...rest, theme: 'dark', density: 'compact', layout: 'two', sidebar: 'compact', text: 'large' });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light'); // follows the system while the app is open
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.waitForFunction(() => document.documentElement.dataset.text === 'small');
-  assert.deepEqual(await look(), { theme: 'light', density: 'compact', layout: 'two', sidebar: 'tightest', text: 'small' }, 'Cancel puts it all back');
+  assert.deepEqual(await look(), { ...rest, theme: 'light', density: 'compact', layout: 'two', sidebar: 'tightest', text: 'small' }, 'Cancel puts it all back');
 });
 
 test('the dark theme is chosen in Settings and kept after a reload', async () => {
@@ -747,8 +988,20 @@ test('Sign me in automatically: the app signs in by itself after a restart, with
   assert.ok(existsSync(file));
   assert.ok(!readFileSync(file, 'utf8').includes(PASSWORD), 'the password is encrypted on disk');
 
+  // What was chosen in Settings is kept too: the page's storage belongs to its address, so the port must stay the same.
+  const look = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, density: document.documentElement.dataset.density, origin: location.origin }));
+  const original = await look();
+  await openSettings('Appearance');
+  await page.getByRole('radio', { name: /Dark/ }).check();
+  await page.getByRole('combobox', { name: 'List density' }).selectOption('comfortable');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  const chosen = { theme: 'dark', density: 'comfortable', origin: original.origin };
+  assert.deepEqual(await look(), chosen);
+
   await restart();
   await inbox(); // no sign-in form
+  assert.deepEqual(await look(), chosen, 'the settings are kept after a restart');
 
   // Settings: the password is kept, with no expiry option.
   await openSettings('Account and data');

@@ -5,6 +5,7 @@ import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import addressparser from 'nodemailer/lib/addressparser/index.js';
 import { escapeHtml, quoteOriginal } from './render.js';
 import { isEmptySignature, signatureParts } from './signature.js';
+import { TEXT_SIZES } from './text-sizes.js';
 import { tlsOptions } from '../config.js';
 
 export class SendError extends Error {
@@ -38,7 +39,7 @@ export async function buildMail({ address, senderName }, draft, original) {
   // The message: rich (cleaned HTML, pasted pictures sent inline) or, from older callers, plain text.
   const written = draft.html ? signatureParts(draft.html, domain, 'image') : null;
   const body = written ? written.text : draft.text ?? '';
-  const bodyHtml = written ? `<div>${written.html}</div>` : `<div style="white-space:pre-wrap">${escapeHtml(body)}</div>`;
+  const bodyHtml = written ? `<div style="font-size:${TEXT_SIZES.standard}pt">${written.html}</div>` : `<div style="white-space:pre-wrap">${escapeHtml(body)}</div>`;
   const mail = {
     messageId: `<${randomUUID()}@${domain}>`,
     from: senderName ? { name: senderName, address } : address,

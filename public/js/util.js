@@ -106,9 +106,16 @@ export function marked(text, terms = []) {
 export const mailRef = (m) => `folder=${encodeURIComponent(m.folder)}&uid=${m.uid}`;
 
 let timer;
+/** A short message at the bottom. It rises from the edge and sinks back into it (app.css); a new text in an open one just replaces the old. */
 export function toast(text, action, ms) {
   const box = document.getElementById('toast');
   clearTimeout(timer);
-  box.replaceChildren(h('span', {}, text), action ? h('button', { type: 'button', onclick: () => { box.replaceChildren(); action.run(); } }, action.label) : '');
-  timer = setTimeout(() => box.replaceChildren(), ms ?? (action ? 8000 : 5000));
+  const hide = () => {
+    clearTimeout(timer);
+    delete box.dataset.show;
+    timer = setTimeout(() => box.replaceChildren(), 250); // after it has left
+  };
+  box.replaceChildren(h('span', {}, text), action ? h('button', { type: 'button', onclick: () => { if ('show' in box.dataset) { hide(); action.run(); } } }, action.label) : '');
+  box.dataset.show = '';
+  timer = setTimeout(hide, ms ?? (action ? 8000 : 5000));
 }

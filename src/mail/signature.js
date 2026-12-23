@@ -2,15 +2,26 @@
 import { randomUUID } from 'node:crypto';
 import sanitizeHtml from 'sanitize-html';
 import { convert } from 'html-to-text';
+import { TEXT_SIZES } from './text-sizes.js';
 
 export const MAX_SIGNATURE_BYTES = 2 * 1024 * 1024;
 const IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
 
 /** Keeps formatting, links and pasted images (data: URLs only). Nothing that could run or load from elsewhere. */
-export function cleanSignature(html) {
+export const cleanSignature = (html) => clean(html);
+
+/** A message or draft: the same, and the text sizes of text-sizes.js. No other style gets through. */
+export const cleanMessage = (html) => clean(html, {
+  attributes: { '*': ['style'] },
+  allowedStyles: { '*': { 'font-size': [new RegExp(`^(?:${TEXT_SIZES.sizes.join('|')})pt$`)] } },
+});
+
+function clean(html, { attributes = {}, ...more } = {}) {
   return sanitizeHtml(html ?? '', {
+    ...more,
     allowedTags: ['a', 'b', 'blockquote', 'br', 'div', 'em', 'font', 'i', 'img', 'li', 'ol', 'p', 'span', 'strong', 'u', 'ul', 'table', 'tbody', 'tr', 'td'],
     allowedAttributes: {
+      ...attributes,
       a: ['href'], img: ['src', 'alt', 'width', 'height'], font: ['color', 'size', 'face'],
       table: ['border', 'cellpadding', 'cellspacing'], td: ['align', 'valign', 'width', 'colspan', 'rowspan'], p: ['align'], div: ['align'],
     },

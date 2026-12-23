@@ -15,7 +15,7 @@ export const EN = {
   '{n} new tags': { one: '1 new tag', other: '{n} new tags' },
   '{n} new folders': { one: '1 new folder', other: '{n} new folders' },
   '{n} conversations moved to {where}': { one: '1 conversation moved to {where}', other: '{n} conversations moved to {where}' },
-  '{n} saved replies': { one: '1 saved reply', other: '{n} saved replies' },
+  '{n} reply templates': { one: '1 reply template', other: '{n} reply templates' },
   '{n} seconds': { one: '1 second', other: '{n} seconds' },
   'It is removed from {n} conversations. The conversations and their mail stay as they are.': {
     one: 'It is removed from 1 conversation. The conversations and their mail stay as they are.',

@@ -13,7 +13,8 @@ import { parseQuery, localOnly } from './mail/query.js';
 import { zip } from './mail/zip.js';
 import { frameDocument, framePolicy, listAttachments, quoteOriginal } from './mail/render.js';
 import { buildMail, transmit } from './mail/send.js';
-import { cleanSignature, isEmptySignature, MAX_SIGNATURE_BYTES } from './mail/signature.js';
+import { cleanMessage, cleanSignature, isEmptySignature, MAX_SIGNATURE_BYTES } from './mail/signature.js';
+import { TEXT_SIZES } from './mail/text-sizes.js';
 import { replyRecipients } from './mail/recipients.js';
 
 const APP_POLICY = [
@@ -216,6 +217,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     autoDoneDays: config.autoDoneDays,
     historyDays: config.historyDays,
     maxAttachmentBytes: config.maxAttachmentBytes,
+    textSizes: TEXT_SIZES,
     lastSync: req.mailbox.lastSync,
     online: req.mailbox.online,
   }));
@@ -541,23 +543,23 @@ export async function createServer(config, { logger = true, remember = null, upd
     return req.mailbox.moveMail(items, to);
   });
 
-  // ---- saved replies, drafts, people to suggest ----
+  // ---- reply templates, drafts, people to suggest ----
 
   const replyBody = { type: 'object', required: ['name', 'body'], properties: { name: { type: 'string', minLength: 1, maxLength: 200 }, body: { type: 'string', minLength: 1, maxLength: 5000 } } };
   const replyName = (name) => {
     const clean = name.replace(/\s+/g, ' ').trim();
-    if (!clean) throw new HttpError(400, 'Give the reply a name.');
+    if (!clean) throw new HttpError(400, 'Give the template a name.');
     return clean.slice(0, 80);
   };
   app.get('/api/replies', async (req) => ({ items: db.replies(req.mailbox.account.id) }));
   app.post('/api/replies', { schema: { body: replyBody } }, async (req) => db.addReply(req.mailbox.account.id, replyName(req.body.name), req.body.body));
   app.put('/api/replies/:id', { schema: { params: idParams, body: replyBody } }, async (req) => {
     const saved = db.updateReply(req.mailbox.account.id, req.params.id, replyName(req.body.name), req.body.body);
-    if (!saved) throw new NotFound('This saved reply no longer exists.');
+    if (!saved) throw new NotFound('This reply template no longer exists.');
     return saved;
   });
   app.delete('/api/replies/:id', { schema: { params: idParams } }, async (req) => {
-    if (!db.deleteReply(req.mailbox.account.id, req.params.id)) throw new NotFound('This saved reply no longer exists.');
+    if (!db.deleteReply(req.mailbox.account.id, req.params.id)) throw new NotFound('This reply template no longer exists.');
     return { ok: true };
   });
 
@@ -571,8 +573,8 @@ export async function createServer(config, { logger = true, remember = null, upd
     const { data } = req.body;
     // Never cut: half a picture is worse than no draft.
     if (typeof data.html === 'string' && data.html.length > htmlLimit) throw new HttpError(413, 'The message is too big to send. Remove or shrink a picture.');
-    // The page's own text, cleaned like a signature when saved and cleaned again when sent.
-    const clean = { to: field(data.to, 2000), cc: field(data.cc, 2000), bcc: field(data.bcc, 2000), subject: field(data.subject, 1000), quote: ['kept', 'edited', 'none'].includes(data.quote) ? data.quote : 'kept', html: cleanSignature(field(data.html, htmlLimit)) };
+    // The page's own text, cleaned when saved and cleaned again when sent.
+    const clean = { to: field(data.to, 2000), cc: field(data.cc, 2000), bcc: field(data.bcc, 2000), subject: field(data.subject, 1000), quote: ['kept', 'edited', 'none'].includes(data.quote) ? data.quote : 'kept', signature: data.signature === true, html: cleanMessage(field(data.html, htmlLimit)) };
     db.saveDraft(req.mailbox.account.id, req.body.key, clean, Date.now());
     return { ok: true };
   });
@@ -582,7 +584,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     schema: { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', minLength: 1, maxLength: 100 } } } },
   }, async (req) => ({ items: db.contacts(req.mailbox.account.id, req.query.q.trim(), req.mailbox.address) }));
 
-  // ---- backup: tags, hand moves, saved replies and the signature, to take to another PC ----
+  // ---- backup: tags, hand moves, reply templates and the signature, to take to another PC ----
 
   app.get('/api/backup', async (req, reply) => {
     const day = new Date().toISOString().slice(0, 10);
@@ -663,9 +665,9 @@ export async function createServer(config, { logger = true, remember = null, upd
     const { mailbox } = req;
     const accountId = mailbox.account.id;
     const original = mode === 'new' ? null : await mailbox.read(fields.folder, Number(fields.uid));
-    // The stored signature, never one sent by the page: it was cleaned when it was saved.
+    // The signature is part of the message. 'true' only when the page could not load it: then the stored one goes below the message.
     const signature = fields.signature === 'true' ? db.signature(accountId) : '';
-    const built = await buildMail({ address: mailbox.address, senderName: db.senderName(accountId) }, { ...fields, html: fields.html ? cleanSignature(fields.html) : '', mode, files, signature }, original);
+    const built = await buildMail({ address: mailbox.address, senderName: db.senderName(accountId) }, { ...fields, html: fields.html ? cleanMessage(fields.html) : '', mode, files, signature }, original);
     const rejected = await transmit(config, mailbox.credentials, built);
 
     // From here on the mail is out. Problems become warnings, never an error that invites sending twice.

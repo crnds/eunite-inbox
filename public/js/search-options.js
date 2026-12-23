@@ -102,9 +102,7 @@ export function openSearchOptions(anchor, alignTo, current, lists, search) {
   h('div', { class: 'search-actions' },
     h('button', { type: 'button', onclick: () => { for (const f of all) f.input.value = ''; attachment.input.checked = false; unread.input.checked = false; from.input.focus(); } }, t('Clear')),
     h('button', { type: 'submit', class: 'primary' }, t('Search'))));
-  panel = openPopover(anchor, form, { label: t('Search options'), className: 'search-options-popover' });
-  const left = alignTo.getBoundingClientRect().left;
-  panel.element.style.left = `${Math.max(8, Math.min(left, innerWidth - panel.element.offsetWidth - 8))}px`;
+  panel = openPopover(anchor, form, { label: t('Search options'), className: 'search-options-popover', alignTo });
   from.input.focus();
   return panel;
 }

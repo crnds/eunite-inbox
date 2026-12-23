@@ -165,7 +165,7 @@ test('contacts: people who match, most used first (then most recent), never the 
   assert.deepEqual(db.contacts(other.id, 'kim', 'bob@team.com'), []);
 });
 
-test('saved replies and drafts belong to one account', () => {
+test('reply templates and drafts belong to one account', () => {
   const { db, id } = setup();
   const bob = db.account('bob@team.com', 0).id;
   const reply = db.addReply(id, 'Thanks', 'Thank you for writing.');

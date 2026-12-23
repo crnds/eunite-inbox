@@ -53,7 +53,7 @@ test('the newest mail shows at once and the rest of the mailbox follows', async 
   assert.equal(joined.reason, 'manual');
 
   // Unanswered mail from long before the first sign-in is Done, so New and Waiting stay a to-do list.
-  assert.deepEqual(all.counts, { new: 0, waiting: 0, responded: 0, done: OLD, other: 0, snoozed: 0 });
+  assert.deepEqual(all.counts, { new: 0, waiting: 0, responded: 0, done: OLD, other: 0, snoozed: 0, unread: OLD });
   const done = (await ann.get('/api/conversations?category=done&limit=5000')).body.items;
   assert.equal(done.find((c) => c.subject === 'Question 1').reason, 'history');
 });

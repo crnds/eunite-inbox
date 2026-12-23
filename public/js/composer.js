@@ -1,6 +1,6 @@
 import { h, api, fileSize, mailRef, toast, MOD } from './util.js';
 import { sendDelay } from './settings.js';
-import { signaturePreview, signatureEditor } from './signature.js';
+import { loadSignatureSurely, signatureEditor } from './signature.js';
 import { suggestRecipients } from './contacts.js';
 import { repliesMenu } from './replies.js';
 import { t, serverText } from './i18n.js';
@@ -37,7 +37,23 @@ export function composer(o) {
 
   const editor = signatureEditor('', { label: t('Message'), compose: true, onFiles: (dropped) => { files.push(...dropped); drawFiles(); } });
   if (o.body) editor.area.append(...o.body.split('\n').flatMap((line, i) => (i ? [h('br'), line] : [line]))); // not insertText: the box is not on screen yet
-  const signature = signaturePreview();
+  // The signature is part of the text, put in once: the agent changes or deletes it there, and a draft remembers that it was put in.
+  let signed = false;
+  let untouched = ''; // what the box holds before anyone writes
+  const unsignedNote = h('p', { class: 'problem', role: 'status', hidden: true }, t('Your signature could not be loaded here. It is still added when you send.'), ' ',
+    h('button', { type: 'button', class: 'link', onclick: () => { prepared = sign(); } }, t('Try again')));
+  async function sign() {
+    unsignedNote.hidden = true;
+    let html;
+    try { html = await loadSignatureSurely(); } catch { unsignedNote.hidden = signed; return; }
+    if (!html) return;
+    untouched = editor.signatureIs(html);
+    if (signed) return;
+    editor.addSignature(html);
+    signed = true;
+    checkSize();
+    if (dirty) changed();
+  }
   const fileList = h('ul', { class: 'files' });
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { files.push(...picker.files); picker.value = ''; drawFiles(); } });
   const problem = h('p', { class: 'problem', role: 'alert' });
@@ -81,7 +97,7 @@ export function composer(o) {
     } catch (error) { toast(error.message); }
   }
 
-  const repliesButton = h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.text }) }, t('Saved replies'));
+  const repliesButton = h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.ownText }) }, t('Reply Templates'));
   const undoButton = h('button', { type: 'button', class: 'undo-send', hidden: true }, t('Undo'));
   const buttons = h('div', { class: 'send-row' },
     h('button', { type: 'submit', class: 'primary', title: `${MOD}+S` }, t('Send')), undoButton,
@@ -93,7 +109,7 @@ export function composer(o) {
   const form = h('form', { class: 'composer', novalidate: true, 'aria-label': { new: t('Compose mail'), reply: t('Reply'), forward: t('Forward') }[o.mode] },
     withSuggestions(t('To'), 'to', initial.to), copies, showCopies,
     o.mode === 'reply' ? h('input', { type: 'hidden', name: 'subject', value: o.subject }) : withSuggestions(t('Subject'), 'subject', initial.subject),
-    editor.element, signature.element,
+    editor.element, unsignedNote,
     quoteLine,
     h('p', { class: 'hint drop-hint' }, t('Drop files here to attach them. Paste a screenshot into the message to show it in the mail.')),
     fileList, picker, problem, buttons);
@@ -126,25 +142,28 @@ export function composer(o) {
     if (closed || !ready) return Promise.resolve();
     const html = editor.html();
     const now = values();
-    const keep = html || quote !== (o.mode === 'new' ? 'none' : 'kept') || now.to !== initial.to || now.cc !== initial.cc || now.bcc !== initial.bcc || (o.mode !== 'reply' && now.subject !== initial.subject);
-    return (keep ? api('PUT', 'draft', { key: o.draft, data: { ...now, html, quote } }) : api('DELETE', draftPath)).catch(() => {});
+    const keep = html !== untouched || quote !== (o.mode === 'new' ? 'none' : 'kept') || now.to !== initial.to || now.cc !== initial.cc || now.bcc !== initial.bcc || (o.mode !== 'reply' && now.subject !== initial.subject);
+    return (keep ? api('PUT', 'draft', { key: o.draft, data: { ...now, html, quote, signature: signed } }) : api('DELETE', draftPath)).catch(() => {});
   }
   function stopSaving() { closed = true; clearTimeout(timer); unsaved.delete(saveDraft); }
   function changed() { dirty = true; if (ready) { clearTimeout(timer); timer = setTimeout(saveDraft, SAVE_AFTER_MS); unsaved.add(saveDraft); } }
   form.addEventListener('input', changed);
-  api('GET', draftPath).then(({ data }) => {
+  let prepared = api('GET', draftPath).then(({ data }) => {
     if (data && !dirty && !closed) {
       for (const name of ['to', 'cc', 'bcc', 'subject']) if (data[name] !== undefined) form.elements[name].value = data[name];
       editor.setHtml(data.html ?? '');
+      signed = data.signature === true; // a draft from before the signature was in the text gets it now
       if (data.cc || data.bcc) { copies.hidden = false; showCopies.hidden = true; }
       if (quoteLine && ['kept', 'edited', 'none'].includes(data.quote)) { quote = data.quote; drawQuote(); }
     }
-  }, () => {}).finally(() => { ready = true; if (dirty) saveDraft(); });
+  }, () => {}).finally(() => { ready = true; if (dirty) saveDraft(); }).then(sign);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (total() > o.maxBytes) { checkSize(); return; }
-    await signature.settled();
+    const controls = [...form.querySelectorAll('button')];
+    controls.forEach((b) => { b.disabled = true; });
+    await prepared; // the draft and the signature are in the text
     const data = new FormData();
     for (const name of ['to', 'cc', 'bcc', 'subject']) data.append(name, form.elements[name].value);
     data.append('text', editor.text());
@@ -155,11 +174,9 @@ export function composer(o) {
     if (o.lastId) data.append('lastId', o.lastId);
     const finish = event.submitter?.value === 'done';
     data.append('markDone', String(finish));
-    data.append('signature', String(signature.included()));
+    data.append('signature', String(!unsignedNote.hidden));
     for (const f of files) data.append('files', f, f.name);
     problem.textContent = '';
-    const controls = [...form.querySelectorAll('button')];
-    controls.forEach((b) => { b.disabled = true; });
     const label = event.submitter?.textContent;
     if (event.submitter) event.submitter.textContent = t('Sending…');
     if (timer) { clearTimeout(timer); saveDraft(); } // kept if the agent undoes the send after leaving this mail

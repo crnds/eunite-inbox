@@ -5,6 +5,7 @@ import { parseQuery, localOnly } from '../src/mail/query.js';
 import { excerpt } from '../src/mail/excerpt.js';
 import { normalizeMember, isTeamMember } from '../src/mail/groups.js';
 import { replyRecipients } from '../src/mail/recipients.js';
+import { TEXT_SIZES } from '../src/mail/text-sizes.js';
 import { source } from '../public/js/util.js';
 import { ANSWERS, ARCHIVE, ARRIVALS, SELF, TEAM, THREADS, person } from './mails.js';
 
@@ -239,7 +240,7 @@ function answer(method, url, body) {
     if (method === 'POST') { signedIn = true; return { email: SELF }; }
     if (method === 'DELETE') { signedIn = false; return { ok: true }; }
     if (!signedIn) throw new Refusal(401, 'Sign in to continue.');
-    return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, lastSync: Date.now() };
+    return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, lastSync: Date.now() };
   }
   if (path === 'conversations') {
     const limit = Number(params.get('limit')) || 100;

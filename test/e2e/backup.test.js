@@ -17,7 +17,7 @@ before(async () => {
 });
 after(async () => { await first?.app.close(); await second?.app.close(); mail?.stop(); });
 
-test('tags, hand moves, snoozes, saved replies and the signature go to another PC', async () => {
+test('tags, hand moves, snoozes, reply templates and the signature go to another PC', async () => {
   const a = new Agent(first.url);
   await a.signIn(ANN);
   const moved = await a.until('new', 'Moved by hand');
@@ -44,7 +44,7 @@ test('tags, hand moves, snoozes, saved replies and the signature go to another P
   await b.signIn(ANN);
   await b.until('new', 'Left alone');
   const restored = await b.request('POST', '/api/backup', backup);
-  assert.deepEqual(restored.body, { tags: 1, groups: 1, replies: 1, signature: true, conversations: 3, unmatched: 1 });
+  assert.deepEqual(restored.body, { tags: 1, groups: 1, folders: 0, replies: 1, signature: true, conversations: 3, unmatched: 1 });
   const group = (await b.get('/api/groups')).body.items.find((g) => g.name === 'Client');
   assert.deepEqual(group.members, ['@client.test']);
   assert.equal((await b.get(`/api/conversations?group=${group.id}`)).body.total, 4, 'and it finds the mail here');

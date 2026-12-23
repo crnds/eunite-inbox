@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS group_members (
 CREATE TABLE IF NOT EXISTS signatures (
   account_id INTEGER PRIMARY KEY REFERENCES accounts(id), html TEXT NOT NULL
 );
--- The agent's own texts: saved replies and unsent drafts. Not mail from the server.
+-- The agent's own texts: reply templates and unsent drafts. Not mail from the server.
 CREATE TABLE IF NOT EXISTS replies (
   id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id),
   name TEXT NOT NULL, body TEXT NOT NULL
@@ -496,7 +496,7 @@ export function openDatabase(dataDir) {
       q('INSERT INTO signatures (account_id, html) VALUES (?, ?) ON CONFLICT (account_id) DO UPDATE SET html = excluded.html').run(accountId, html);
     },
 
-    // ---- saved replies and drafts ----
+    // ---- reply templates and drafts ----
 
     replies: (accountId) => q('SELECT id, name, body FROM replies WHERE account_id = ? ORDER BY name COLLATE NOCASE, id').all(accountId).map((r) => ({ ...r })),
     addReply(accountId, name, body) {

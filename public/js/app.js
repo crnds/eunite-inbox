@@ -3,7 +3,7 @@ import { CATEGORIES, ALL_MAIL, SNOOZED, FOLDER_ROLES, MOVED, sortingRules } from
 import { snoozeMenu, wakeText } from './snooze.js';
 import { ThreadView } from './thread.js';
 import { composer, flushDrafts } from './composer.js';
-import { icon, openMenu, openDialog } from './ui.js';
+import { icon, leave, openMenu, openDialog } from './ui.js';
 import { tagChip, tagDot, editTag, deleteTag, pickTags } from './tags.js';
 import { editGroup, deleteGroup } from './groups.js';
 import { folderTree, folderTitle, folderPath, canMove, indent, folderIcon, editFolder, moveFolderDialog, deleteFolder, pickFolder } from './user-folders.js';
@@ -13,7 +13,7 @@ import { installShortcuts, showShortcuts } from './shortcuts.js';
 import { t, serverText, lang, setLang, LANGUAGES, dateLocale } from './i18n.js';
 import { updateButton } from './update.js';
 import { openSearchOptions, scopeOf, withoutScope, quoteValue } from './search-options.js';
-import { forgetSignature } from './signature.js';
+import { forgetSignature, useTextSizes } from './signature.js';
 import { recentSearches, rememberSearch } from './recent-searches.js';
 import './scrollbars.js';
 import { notifyPref, showNotice } from './notify.js';
@@ -158,7 +158,7 @@ const phone = () => !matchMedia('(min-width: 900px)').matches;
 function updateNav() {
   if (!ui) return;
   const { classList } = ui.shell;
-  if (wideScreen()) classList.remove('nav-open');
+  if (wideScreen()) { drawerSlide?.cancel(); classList.remove('nav-open'); }
   const slim = wideScreen() ? classList.contains('nav-collapsed') : !phone() && !classList.contains('nav-open');
   classList.toggle('slim', slim);
   ui.menu.setAttribute('aria-expanded', String(wideScreen() ? !slim : classList.contains('nav-open')));
@@ -169,10 +169,45 @@ function toggleNav() {
     const collapsed = !ui.shell.classList.contains('nav-collapsed');
     ui.shell.classList.toggle('nav-collapsed', collapsed);
     setNavCollapsed(collapsed);
-  } else ui.shell.classList.toggle('nav-open');
+    updateNav();
+  } else if (drawerOpen()) closeDrawer();
+  else {
+    ui.shell.classList.add('nav-open');
+    ui.shell.classList.remove('nav-closing');
+    updateNav();
+    slideDrawer(true);
+  }
+}
+const drawerOpen = () => !!ui?.shell.classList.contains('nav-open') && !ui.shell.classList.contains('nav-closing');
+function closeDrawer() {
+  if (!drawerOpen()) return;
+  if (slideDrawer(false)) { ui.shell.classList.add('nav-closing'); ui.menu.setAttribute('aria-expanded', 'false'); return; }
+  ui.shell.classList.remove('nav-open');
   updateNav();
 }
-const closeDrawer = () => { if (ui?.shell.classList.contains('nav-open')) { ui.shell.classList.remove('nav-open'); updateNav(); } };
+
+/**
+ * Medium windows: the open sidebar slides out of the icon rail and back into it, and turns round from where it is when
+ * the agent changes their mind. On a phone app.css does it. Returns false when nothing slides (reduced motion too).
+ */
+let drawerSlide = null;
+function slideDrawer(open) {
+  const { shell } = ui;
+  if (phone() || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  const sidebar = shell.querySelector('.sidebar');
+  const rail = '-12.5rem 0'; // the open width less the rail's: 17.5rem - 5rem
+  const from = drawerSlide ? getComputedStyle(sidebar).translate : open ? rail : '0 0';
+  drawerSlide?.cancel();
+  const slide = sidebar.animate({ translate: [from, open ? '0 0' : rail] },
+    { duration: open ? 360 : 260, easing: getComputedStyle(shell).getPropertyValue('--spring').trim() || 'ease-out' });
+  drawerSlide = slide;
+  slide.oncancel = () => { if (drawerSlide === slide) { drawerSlide = null; shell.classList.remove('nav-closing'); } }; // not when a new slide took over
+  slide.onfinish = () => {
+    drawerSlide = null;
+    if (!open) { shell.classList.remove('nav-open', 'nav-closing'); updateNav(); }
+  };
+  return true;
+}
 for (const query of ['(min-width: 1180px)', '(min-width: 900px)']) matchMedia(query).addEventListener('change', updateNav);
 
 function accountMenu(button) {
@@ -184,6 +219,7 @@ function accountMenu(button) {
 
 async function start() {
   settings = await api('GET', 'session');
+  useTextSizes(settings.textSizes);
   // Hovering a row shows its sorting rule; the full rules are in Settings.
   const rules = sortingRules(settings.autoDoneDays, settings.historyDays);
   const links = Object.fromEntries((SUPPORT ? Object.entries(CATEGORIES) : []).map(([key, c]) => {
@@ -275,8 +311,27 @@ async function start() {
 
 // ---- groups in the sidebar: every conversation with a client's domain or address ----
 
+// Groups, tags and folders the agent has just put in another order: an answer the server gave before it knew must not put the old one back.
+let reordered = 0;
+let savingOrder = Promise.resolve();
+function putOrder(path, body) {
+  reordered += 1;
+  const put = api('PUT', path, body);
+  savingOrder = Promise.allSettled([savingOrder, put]);
+  return put;
+}
+/** The items of a sidebar list, asked again when they were put in another order meanwhile. */
+async function sidebarItems(path) {
+  for (;;) {
+    await savingOrder;
+    const asked = reordered;
+    const { items } = await api('GET', path);
+    if (asked === reordered) return items;
+  }
+}
+
 async function loadGroups() {
-  try { groups = (await api('GET', 'groups')).items; } catch { return; }
+  try { groups = await sidebarItems('groups'); } catch { return; }
   drawGroups();
 }
 
@@ -331,7 +386,7 @@ window.addEventListener('eunite-appearance', () => { if (ui) drawCounts(); });
 // ---- tags in the sidebar ----
 
 async function loadTags() {
-  try { tags = (await api('GET', 'tags')).items; } catch { return; }
+  try { tags = await sidebarItems('tags'); } catch { return; }
   drawTags();
 }
 
@@ -701,7 +756,7 @@ function revealFolder(id) {
 }
 
 async function loadUserFolders() {
-  try { userFolders = (await api('GET', 'user-folders')).items; } catch { return; }
+  try { userFolders = await sidebarItems('user-folders'); } catch { return; }
   drawUserFolders();
   if (state.category === 'filed' && list.loaded) drawList(); // the heading is the folder's path
 }
@@ -747,7 +802,7 @@ async function orderFolders(parent, level) {
   let at = 0;
   userFolders = userFolders.map((f) => (f.parent === parent ? level[at++] : f));
   drawUserFolders();
-  try { await api('PUT', 'user-folders/order', { parent, ids: level.map((f) => f.id) }); } catch (error) { toast(error.message); await loadUserFolders(); }
+  try { await putOrder('user-folders/order', { parent, ids: level.map((f) => f.id) }); } catch (error) { toast(error.message); await loadUserFolders(); }
 }
 
 /** Move up / Move down among the folders of its level: the same as dragging, for keyboards. */
@@ -888,7 +943,7 @@ const ORDER_TYPE = 'application/x-eunite-order';
 let moving = null; // { kind, id } while a sidebar row is being dragged
 
 async function saveOrder(path, next, reload) {
-  try { await api('PUT', `${path}/order`, { ids: next.map((x) => x.id) }); } catch (error) { toast(error.message); await reload(); }
+  try { await putOrder(`${path}/order`, { ids: next.map((x) => x.id) }); } catch (error) { toast(error.message); await reload(); }
 }
 
 /** Move up / Move down for the menu of a group or tag: the same change as dragging, for keyboards. */
@@ -1330,7 +1385,7 @@ function showNewMail(prefill = null) {
         h('button', { type: 'button', class: 'icon-button small', title: t('Close'), 'aria-label': t('Close'), onclick: () => dialog.close() }, icon('close'))),
       form.element));
   dialog.addEventListener('close', async () => {
-    dialog.remove();
+    leave(dialog);
     if (newMailDialog === dialog) newMailDialog = null;
     if (leaving) return;
     leaving = true;
@@ -1401,7 +1456,7 @@ async function refreshOnce() {
 }
 
 window.addEventListener('hashchange', navigate);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui?.shell.classList.contains('nav-open')) { closeDrawer(); ui.menu.focus(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerOpen()) { closeDrawer(); ui.menu.focus(); } });
 window.addEventListener('signed-out', () => { if (ui) signedOut(); });
 setInterval(() => {
   if (!ui || !list.loaded) return;

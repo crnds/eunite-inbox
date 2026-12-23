@@ -38,7 +38,7 @@ export function installShortcuts(actions, active) {
     if (!active() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target;
     if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-    if (document.querySelector('dialog[open], .popover')) return;
+    if (document.querySelector('dialog[open], .popover:not([data-leaving])')) return;
     const run = actions[e.key];
     if (run && run(e) !== false) e.preventDefault();
   });

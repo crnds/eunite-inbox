@@ -14,30 +14,68 @@ const IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,/i;
 const LINK = /^(https?:|mailto:|tel:)/i;
 const MAX_IMAGE_PX = 600;   // stored size; enough for sharp logos on high-DPI screens
 const SHOWN_PX = 240;       // default width in the mail
-const SIZES = [['Small', 120], ['Medium', 200], ['Large', 320]]; // translated when shown
+const SIZES = [['Small', 120], ['Medium', 200], ['Large', 320]]; // in the signature; translated when shown
 
-/** Copies allowed elements and attributes from `from` into `into`. Other elements leave only their text. */
-function copy(from, into) {
+// Text sizes in the message, in points: the server's list and default (src/mail/text-sizes.js), given at sign-in. No copy is kept here.
+let SIZE_LIST = [];
+let STANDARD_SIZE = 0;
+let sizeSheet = null;
+/** @param {{sizes: number[], standard: number}} given from GET /api/session */
+export function useTextSizes({ sizes, standard }) {
+  SIZE_LIST = sizes;
+  STANDARD_SIZE = standard;
+  if (!sizeSheet) { sizeSheet = new CSSStyleSheet(); document.adoptedStyleSheets.push(sizeSheet); } // made by script, so the page policy allows it
+  sizeSheet.replaceSync([`.signature-editor.compose-editor { font-size: ${standard}pt; }`, ...sizes.map((pt) => `.compose-editor font[face^="pt${pt},"] { font-size: ${pt}pt; }`)].join('\n'));
+}
+const LEGACY_SIZES = { 1: 7.5, 2: 10, 3: 12, 4: 13.5, 5: 18, 6: 24, 7: 36 }; // <font size>, in text pasted from old mail
+
+// While it is edited, a size is a font name: <font face="pt18, …the app's own fonts">. The browser's editing then does the
+// rest by itself (typing, Enter, sizes inside sizes, undo). A style attribute cannot do this: the page policy keeps the ones the
+// browser writes from showing, so the box and the mail would differ. Outside the box a size is style="font-size: 18pt".
+const faceOf = (pt) => `pt${pt}, ${getComputedStyle(document.documentElement).getPropertyValue('--body').trim()}`;
+const sizeInFace = (face) => Number(/^["']?pt(\d+)\b/.exec(face ?? '')?.[1]) || null;
+
+/** The size set on this very element, as the nearest one of ours, or null. Not from pixels: browsers put their page's on all they copy. */
+function ownSize(element) {
+  const pt = sizeInFace(element.getAttribute('face'))
+    ?? (Number(/(?:^|;)\s*font-size\s*:\s*([\d.]+)pt/i.exec(element.getAttribute('style') ?? '')?.[1]) || null)
+    ?? (element.tagName === 'FONT' && LEGACY_SIZES[element.getAttribute('size')]) ?? null;
+  return pt ? SIZE_LIST.reduce((best, x) => (Math.abs(x - pt) < Math.abs(best - pt) ? x : best)) : null;
+}
+
+/**
+ * Copies allowed elements and attributes from `from` into `into`. Other elements leave only their text.
+ * `sizes` (the message only) keeps text sizes too: 'edit' as the box has them, 'mail' as they are kept and sent.
+ */
+function copy(from, into, sizes = null) {
   for (const node of from.childNodes) {
     if (node.nodeType === Node.TEXT_NODE) { into.append(node.data); continue; }
     if (node.nodeType !== Node.ELEMENT_NODE || DROP.has(node.tagName)) continue;
-    if (!TAGS.has(node.tagName)) { copy(node, into); continue; }
+    if (!TAGS.has(node.tagName)) { copy(node, into, sizes); continue; }
     if (node.tagName === 'IMG' && !IMAGE.test(node.getAttribute('src') ?? '')) continue;
     const element = document.createElement(node.tagName.toLowerCase());
     for (const name of ATTRIBUTES[node.tagName] ?? []) {
       const value = node.getAttribute(name);
       if (value !== null && (name !== 'href' || LINK.test(value.trim()))) element.setAttribute(name, value);
     }
-    into.append(copy(node, element));
+    into.append(element);
+    const size = sizes && ownSize(node);
+    if (!size) { copy(node, element, sizes); continue; }
+    element.removeAttribute('size');
+    const typeface = element.getAttribute('face') && !sizeInFace(element.getAttribute('face')); // its own: the size then goes one element in
+    const font = node.tagName === 'FONT' && !typeface ? element : element.appendChild(document.createElement('font'));
+    if (sizes === 'edit') font.setAttribute('face', faceOf(size));
+    else { if (sizeInFace(font.getAttribute('face'))) font.removeAttribute('face'); font.style.fontSize = `${size}pt`; }
+    copy(node, font, sizes);
   }
   return into;
 }
 
 /** Safe nodes for a stored or pasted signature. DOMParser documents are inert: nothing loads or runs. */
-export const signatureNodes = (html) => copy(new DOMParser().parseFromString(html ?? '', 'text/html').body, document.createDocumentFragment());
+export const signatureNodes = (html, sizes = null) => copy(new DOMParser().parseFromString(html ?? '', 'text/html').body, document.createDocumentFragment(), sizes);
 
-function serialize(root) {
-  const box = copy(root, document.createElement('div'));
+function serialize(root, sizes = null) {
+  const box = copy(root, document.createElement('div'), sizes);
   return box.textContent.trim() || box.querySelector('img') ? box.innerHTML.trim() : '';
 }
 
@@ -55,6 +93,15 @@ export async function saveSignature(html) {
   return result.html;
 }
 export const forgetSignature = () => { cached = null; };
+/** For the composer: a load that fails is tried again, and rejects only after the fourth time. It never means "no signature". */
+export async function loadSignatureSurely() {
+  for (let attempt = 0; ; attempt += 1) {
+    try { return await loadSignature(); } catch (error) {
+      if (attempt === 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300 * 2 ** attempt));
+    }
+  }
+}
 
 // ---- editor ----
 
@@ -134,14 +181,15 @@ function indentWithTab(area) {
  * A small rich-text editor: the signature in Settings, and the message in the composer.
  * @param {string} html the saved text
  * @param {{label?: string, compose?: boolean, onFiles?: (files: File[]) => void}} [options]
- *   compose: bigger pictures and a taller box; onFiles gets dropped or pasted files that are not pictures
+ *   compose: text sizes, bigger pictures and a taller box; onFiles gets dropped or pasted files that are not pictures
  * @returns {{element: HTMLElement, area: HTMLElement, html: () => string, text: () => string, setHtml: (html: string) => void, insertText: (text: string) => void}}
  */
 export function signatureEditor(html, { label = t('Signature'), compose = false, onFiles } = {}) {
-  const sizes = compose ? [['Small', 240], ['Medium', 400], ['Large', 600]] : SIZES;
+  const sizes = compose ? [['Small', 240], ['Medium', 400], ['Large', 600], ['Real size', 0]] : SIZES; // picture widths; 0: none set
   const area = h('div', { class: `signature-editor${compose ? ' compose-editor' : ''}`, contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'true' });
-  area.append(signatureNodes(html));
-  let picked = null; // the image the size buttons change
+  const nodes = (from) => signatureNodes(from, compose ? 'edit' : null); // the message keeps its text sizes; a signature has none
+  area.append(nodes(html));
+  let picked = null; // the picture the Image size menu changes
 
   // Toolbar clicks can move focus away; put the caret back where the agent left it.
   let lastRange = null;
@@ -156,7 +204,9 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
     document.execCommand('styleWithCSS', false, false); // <b>, <i>, <font>: no style attributes, which the page policy blocks
     const keep = /List$/.test(command) && sel.isCollapsed ? caretOffset() : null;
     document.execCommand(command, false, value);
-    if (keep !== null) placeCaret(keep); // Chrome moves the caret to the start of a new list
+    // Chrome leaves the caret at the start of the line that became a list item. Only letters skipped that way are made up for:
+    // with none (an empty line, the start of a line) it is right already, and counting would end up on the line above.
+    if (keep !== null && caretOffset() !== keep) placeCaret(keep);
   };
   function caretOffset() {
     const range = getSelection().getRangeAt(0);
@@ -178,7 +228,43 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
       left -= node.data.length;
     }
   }
-  const insertNodes = (nodes) => { const box = document.createElement('div'); box.append(nodes); run('insertHTML', serialize(box)); };
+  const insertNodes = (content) => { const box = document.createElement('div'); box.append(content); run('insertHTML', serialize(box, compose ? 'edit' : null)); };
+
+  /** A toolbar button that opens its choices ([value, words]) as a menu; arrow keys move, and it opens on the current one. */
+  function choose(button, label, choices, current, act, end = false) {
+    const items = choices.map(([value, words]) => h('button', { type: 'button', class: 'menu-item', 'aria-current': value === current ? 'true' : null, onclick: () => { menu.close(); act(value); } }, words));
+    const menu = openPopover(button, h('div', { class: 'menu size-menu' }, items), { label, className: 'menu-popover', end });
+    menu.element.addEventListener('keydown', (e) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
+    });
+    (items.find((item) => item.hasAttribute('aria-current')) ?? items[0]).focus();
+  }
+
+  // ---- text size (the message) ----
+  const sizeButton = h('button', { type: 'button', class: 'tool tool-size', 'aria-haspopup': 'dialog', title: t('Font size'), onmousedown: (e) => e.preventDefault(), onclick: () => chooseSize() });
+  let size = null;
+  /** Shows the size at the cursor, or the one chosen for what is typed next (the browser knows both). */
+  function drawSize() {
+    const sel = getSelection();
+    const inside = sel.rangeCount && area.contains(sel.anchorNode);
+    if (size && !inside) return; // the text lost the focus: the size stays as it was
+    const parent = inside && (sel.anchorNode.nodeType === Node.ELEMENT_NODE ? sel.anchorNode : sel.anchorNode.parentElement);
+    size = (inside && (sizeInFace(document.queryCommandValue('fontName')) ?? sizeInFace(parent.closest('font[face^="pt"]')?.getAttribute('face')))) || STANDARD_SIZE;
+    const text = t('{n}pt', { n: size });
+    if (sizeButton.textContent === text) return;
+    sizeButton.textContent = text;
+    sizeButton.setAttribute('aria-label', `${t('Font size')}: ${text}`);
+  }
+  const chooseSize = () => choose(sizeButton, t('Font size'), SIZE_LIST.map((pt) => [pt, t('{n}pt', { n: pt })]), size, (pt) => { run('fontName', faceOf(pt)); drawSize(); });
+  if (compose) {
+    drawSize();
+    document.addEventListener('selectionchange', drawSize);
+    area.addEventListener('input', drawSize);
+  }
+
   async function insertImages(files) {
     for (const file of files) {
       try { insertNodes(await imageFrom(file, { keep: compose })); } catch (error) { toast(error.message); }
@@ -186,13 +272,24 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
   }
 
   // Only the width is set, so the height follows and the picture keeps its shape; Real size takes both away.
-  const resize = (px) => { if (!picked) return; if (px) picked.setAttribute('width', String(px)); else picked.removeAttribute('width'); picked.removeAttribute('height'); area.dispatchEvent(new Event('input', { bubbles: true })); };
-  const sizeButtons = [...sizes, ...(compose ? [['Real size', 0]] : [])].map(([label, px]) => h('button', { type: 'button', class: 'tool', disabled: true, onclick: () => resize(px) }, t(label)));
+  const resize = (px) => { if (!picked) return; if (px) picked.setAttribute('width', String(px)); else picked.removeAttribute('width'); picked.removeAttribute('height'); drawImageSize(); area.dispatchEvent(new Event('input', { bubbles: true })); };
+  // Click a picture, then choose. With none clicked it is off and shows the size pictures come in at.
+  const imageSizeButton = h('button', { type: 'button', class: 'tool tool-image-size', 'aria-haspopup': 'dialog', disabled: true, onclick: () => choose(imageSizeButton, t('Image size'), sizes.map(([label, px]) => [px, t(label)]), imageWidth(), resize, true) });
+  const imageWidth = () => (picked ? Number.parseInt(picked.getAttribute('width'), 10) || 0 : compose ? 0 : SHOWN_PX);
+  function drawImageSize() {
+    const width = imageWidth();
+    const label = sizes.find(([, px]) => px === width)?.[0] ?? (width ? null : 'Real size');
+    const text = label ? t(label) : t('{n}px', { n: width });
+    imageSizeButton.textContent = text;
+    imageSizeButton.setAttribute('aria-label', `${t('Image size')}: ${text}`);
+    imageSizeButton.disabled = !picked;
+  }
+  drawImageSize();
   const pick = (img) => {
     picked?.classList.remove('picked');
     picked = img;
     img?.classList.add('picked');
-    for (const b of sizeButtons) b.disabled = !img;
+    drawImageSize();
   };
   area.addEventListener('click', (e) => pick(e.target instanceof HTMLImageElement ? e.target : null));
   area.addEventListener('keydown', () => pick(null));
@@ -201,7 +298,7 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
   area.addEventListener('paste', (e) => {
     const data = e.clipboardData;
     const html = data.getData('text/html');
-    const pasted = html ? signatureNodes(html) : null;
+    const pasted = html ? nodes(html) : null;
     const images = [...data.files].filter((f) => f.type.startsWith('image/'));
     const others = [...data.files].filter((f) => !f.type.startsWith('image/'));
     if (onFiles && others.length && !images.length && !(pasted && pasted.textContent.trim())) { e.preventDefault(); onFiles(others); return; }
@@ -244,67 +341,51 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
 
   const tool = (label, command, text) => h('button', { type: 'button', class: `tool tool-${command}`, title: t(label), 'aria-label': t(label), onmousedown: (e) => e.preventDefault(), onclick: () => run(command) }, text);
   const toolbar = h('div', { class: 'signature-tools', role: 'toolbar', 'aria-label': compose ? t('Text formatting') : t('Format the signature') },
+    compose && sizeButton,
     tool('Bold', 'bold', 'B'), tool('Italic', 'italic', 'I'), tool('Underline', 'underline', 'U'),
     h('button', { type: 'button', class: 'tool tool-list', title: t('Bulleted list'), 'aria-label': t('Bulleted list'), onmousedown: (e) => e.preventDefault(), onclick: () => run('insertUnorderedList') }, `• ${t('List')}`),
     h('button', { type: 'button', class: 'tool tool-list', title: t('Numbered list'), 'aria-label': t('Numbered list'), onmousedown: (e) => e.preventDefault(), onclick: () => run('insertOrderedList') }, `1. ${t('List')}`),
     linkButton,
     h('button', { type: 'button', class: 'tool', onclick: () => picker.click() }, icon('image'), t('Image')),
-    h('span', { class: 'tool-group', role: 'group', 'aria-label': t('Image size') }, h('span', { class: 'tool-label' }, t('Image size')), sizeButtons),
+    h('span', { class: 'tool-group' }, h('span', { class: 'tool-label', 'aria-hidden': 'true' }, t('Image size')), imageSizeButton),
     picker);
 
   const lines = (text) => { const box = document.createElement('div'); text.split('\n').forEach((line, i) => { if (i) box.append(document.createElement('br')); box.append(line); }); return box; };
+  // The signature in a message: an empty line to write on, then the signature, as text like any other.
+  let signatureText = '';
+  const signatureLines = (from) => {
+    const block = document.createElement('div');
+    block.append(nodes(from));
+    signatureText = block.textContent.trim();
+    const line = document.createElement('div');
+    line.append(document.createElement('br'));
+    return [line, block];
+  };
   return {
     element: h('div', { class: `signature-field${compose ? ' compose-field' : ''}` }, toolbar, area), area,
-    html: () => serialize(area),
+    html: () => serialize(area, compose ? 'mail' : null),
     /** Bytes of the pictures in the text (data: URLs), which go out as inline attachments. */
     pictureBytes: () => [...area.querySelectorAll('img[src^="data:"]')].reduce((sum, img) => { const data = img.getAttribute('src').split(',')[1] ?? ''; return sum + Math.floor(data.replace(/\s+/g, '').length * 3 / 4); }, 0),
     text: () => area.innerText.trim(),
-    setHtml: (value) => area.replaceChildren(signatureNodes(value)),
-    appendHtml: (value) => { area.append(document.createElement('br'), signatureNodes(value)); area.dispatchEvent(new Event('input', { bubbles: true })); },
+    /** What the agent wrote, without the signature as it was put in (one they changed is theirs, and stays). */
+    ownText: () => {
+      const block = signatureText && [...area.querySelectorAll('div')].find((div) => div.textContent.trim() === signatureText);
+      if (block) block.hidden = true;
+      const text = area.innerText.trim();
+      if (block) block.hidden = false;
+      return text;
+    },
+    /** Tells the box which signature is the agent's; returns what the box holds with it before anyone writes. */
+    signatureIs: (from) => { const box = document.createElement('div'); box.append(...signatureLines(from)); return serialize(box, 'mail'); },
+    /** Puts the signature below what is written; in an empty box, below an empty line with the cursor on it. */
+    addSignature: (from) => {
+      const empty = !area.textContent.trim() && !area.querySelector('img');
+      if (empty) area.replaceChildren();
+      area.append(...signatureLines(from));
+      if (empty && document.activeElement === area) getSelection().collapse(area.firstChild, 0);
+    },
+    setHtml: (value) => area.replaceChildren(nodes(value)),
+    appendHtml: (value) => { area.append(document.createElement('br'), nodes(value)); area.dispatchEvent(new Event('input', { bubbles: true })); },
     insertText: (text) => { area.focus(); insertNodes(lines(text)); },
-  };
-}
-
-/**
- * The signature under the message in the composer, with a box to leave it out of this one mail.
- * A load that fails is retried and never means "no signature": the mail is still signed (the server holds the
- * signature), and the agent sees a note instead of a silent gap. `settled()` lets Send wait for a load in flight.
- */
-export function signaturePreview() {
-  const box = h('div', { class: 'signature-preview paper' });
-  const include = h('input', { type: 'checkbox', checked: true, onchange: () => box.classList.toggle('left-out', !include.checked) });
-  const note = h('p', { class: 'problem', role: 'status', hidden: true }, t('Your signature could not be loaded here. It is still added when you send.'), ' ',
-    h('button', { type: 'button', class: 'link', onclick: () => start(true) }, t('Try again')));
-  const element = h('div', { class: 'signature-block', hidden: true }, h('label', { class: 'check' }, include, t('Add my signature')), box, note);
-  let state = 'loading'; // loading, has, none or failed
-  let running = null;
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  async function load() {
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      try {
-        const html = await loadSignature();
-        if (!html) { state = 'none'; return; }
-        box.replaceChildren(signatureNodes(html));
-        state = 'has';
-        element.hidden = false;
-        note.hidden = true;
-        return;
-      } catch { await wait(300 * 2 ** attempt); }
-    }
-    state = 'failed';
-    box.replaceChildren();
-    element.hidden = false;
-    note.hidden = false;
-  }
-  function start(again) {
-    if (again) { state = 'loading'; note.hidden = true; }
-    running = load();
-    return running;
-  }
-  start(false);
-  return {
-    element,
-    settled: () => running,
-    included: () => state !== 'none' && state !== 'loading' && include.checked,
   };
 }

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import path from 'node:path';
 import { loadConfig } from '../src/config.js';
 import { startServer } from '../src/server.js';
+import { appPort } from './port.js';
 import { rememberStore } from './remember.js';
 import { createUpdater } from './updater.js';
 
@@ -32,14 +33,14 @@ const logDir = () => path.join(dataDir(), 'logs');
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
 /** Team settings built into the installer, overridden by settings.json in this PC's data folder. */
-function settings() {
+function settings(port) {
   const own = path.join(dataDir(), 'settings.json');
   const values = { ...readJson(path.join(import.meta.dirname, 'settings.json')), ...(existsSync(own) ? readJson(own) : {}) };
   const missing = REQUIRED.filter((key) => !String(values[key] ?? '').trim());
   if (missing.length) throw new Error(`The team settings are missing ${missing.join(', ')}.\nAsk your administrator for an updated installer.`);
   // Lists (DEFAULT_GROUPS) are passed on as JSON; everything else as text.
   const env = Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith('//')).map(([key, value]) => [key, typeof value === 'object' && value ? JSON.stringify(value) : String(value)]));
-  return { ...env, PUBLIC_URL: 'http://127.0.0.1', HOST: '127.0.0.1', PORT: '0', DATA_DIR: dataDir() };
+  return { ...env, PUBLIC_URL: `http://127.0.0.1${port ? `:${port}` : ''}`, HOST: '127.0.0.1', PORT: String(port), DATA_DIR: dataDir() };
 }
 
 function logFile() {
@@ -141,7 +142,7 @@ function buildMenu() {
 async function start() {
   let url;
   try {
-    const config = loadConfig(settings());
+    const config = loadConfig(settings(await appPort(dataDir()))); // the same port every time: see port.js
     // Remember me: the password encrypted by the system (Keychain, DPAPI); see remember.js.
     const remember = rememberStore({ dir: dataDir(), crypt: {
       available: () => safeStorage.isEncryptionAvailable(),
@@ -166,6 +167,8 @@ async function start() {
   session.defaultSession.on('will-download', (_event, item) => {
     item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
   });
+  // The address stays the same, so files of the version before an update must not come from the cache. What the page saved stays.
+  await session.defaultSession.clearCache().catch(() => {});
   buildMenu();
   pageUrl = url;
   createWindow(url);
