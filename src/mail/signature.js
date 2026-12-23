@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import sanitizeHtml from 'sanitize-html';
 import { convert } from 'html-to-text';
 import { TEXT_SIZES } from './text-sizes.js';
+import { TEXT_COLORS } from './text-colors.js';
 
 export const MAX_SIGNATURE_BYTES = 2 * 1024 * 1024;
 const IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
@@ -10,10 +11,16 @@ const IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
 /** Keeps formatting, links and pasted images (data: URLs only). Nothing that could run or load from elsewhere. */
 export const cleanSignature = (html) => clean(html);
 
-/** A message or draft: the same, and the text sizes of text-sizes.js. No other style gets through. */
+/** A palette colour as it is written in the list, or as browsers write it: rgb(253, 230, 138). */
+const colorPattern = (hex) => `${hex}|rgb\\(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ?')}\\)`;
+
+/** A message or draft: the same, the text sizes of text-sizes.js and the backgrounds of text-colors.js. No other style gets through. */
 export const cleanMessage = (html) => clean(html, {
   attributes: { '*': ['style'] },
-  allowedStyles: { '*': { 'font-size': [new RegExp(`^(?:${TEXT_SIZES.sizes.join('|')})pt$`)] } },
+  allowedStyles: { '*': {
+    'font-size': [new RegExp(`^(?:${TEXT_SIZES.sizes.join('|')})pt$`)],
+    'background-color': [new RegExp(`^(?:${Object.values(TEXT_COLORS.background).map(colorPattern).join('|')})$`, 'i')],
+  } },
 });
 
 function clean(html, { attributes = {}, ...more } = {}) {
@@ -47,6 +54,8 @@ export function signatureParts(html, domain, name = 'signature') {
     attachments.push({ cid, filename: `${name}-${attachments.length + 1}.${ext === 'jpeg' ? 'jpg' : ext}`, content: Buffer.from(data.replace(/\s+/g, ''), 'base64'), contentType: `image/${ext}`, contentDisposition: 'inline' });
     return `${start}cid:${cid}"`;
   });
-  const text = convert(html, { wordwrap: false, selectors: [{ selector: 'img', format: 'skip' }, { selector: 'a', options: { hideLinkHrefIfSameAsText: true } }] }).trim();
-  return { html: withCids, text, attachments };
+  return { html: withCids, text: plainText(html), attachments };
 }
+
+/** The same words without formatting, for the plain-text part of a mail. */
+export const plainText = (html) => convert(html, { wordwrap: false, selectors: [{ selector: 'img', format: 'skip' }, { selector: 'a', options: { hideLinkHrefIfSameAsText: true } }] }).trim();

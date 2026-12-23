@@ -36,6 +36,7 @@ export const ROLE_ORDER = ['inbox', 'sent', 'drafts', 'junk', 'trash', 'archive'
 const HEADERS = ['references', 'auto-submitted', 'return-path', 'x-autoreply', 'x-autorespond', 'precedence', 'list-unsubscribe', 'list-post'];
 
 export class NotFound extends Error {}
+const DRAFT_GONE = 'This draft is no longer in the Drafts folder: it was sent, changed or deleted somewhere else. Copy your text into a new mail to go on.';
 
 const person = (p) => ({ name: p.name && p.name !== p.address ? p.name : '', address: (p.address ?? '').toLowerCase() });
 const people = (list) => (list ?? []).map(person).filter((p) => p.address);
@@ -550,5 +551,39 @@ export class Mailbox extends EventEmitter {
       this.sentPath = created.path;
     }
     if (!(await client.append(this.sentPath, raw, ['\\Seen']))) throw new Error('The mail server did not accept the copy');
+  }
+
+  // ---- drafts in the Drafts folder on the mail server ----
+
+  /** Puts a draft into Drafts (made if missing). @returns {{folder:string, uid:number|null}} */
+  async saveDraft(raw, messageId) {
+    let folder = await this.#folderFor('drafts');
+    if (!folder) {
+      folder = (await this.#live().mailboxCreate('Drafts')).path;
+      this.#folderList = null;
+      await this.listFolders();
+    }
+    const saved = await this.#live().append(folder, raw, ['\\Draft', '\\Seen']);
+    if (!saved) throw new Error('The mail server did not accept the draft');
+    let uid = saved.uid ?? null; // most servers say it (UIDPLUS); else look for it
+    if (!uid && messageId) uid = await this.#inFolder(folder, async (client) => (await client.search({ header: { 'message-id': messageId } }, { uid: true }) || []).at(-1) ?? null).catch(() => null);
+    return { folder, uid };
+  }
+
+  /**
+   * A draft to go on writing, parsed. Asks the mail server each time, never only the copy in memory: a draft that is
+   * gone may have been sent from the webmail or a phone, and must not go out a second time from here.
+   */
+  async savedDraft(folder, uid) {
+    if (folder !== await this.#folderFor('drafts')) throw new NotFound(DRAFT_GONE);
+    const item = await this.#inFolder(folder, (client) => client.fetchOne(String(uid), { uid: true, flags: true }, { uid: true }));
+    if (!item || item.flags?.has('\\Deleted')) throw new NotFound(DRAFT_GONE);
+    return this.read(folder, uid);
+  }
+
+  /** Removes a draft for good, once it was sent or a newer one took its place. Only ever from the Drafts folder. */
+  async dropDraft({ folder, uid }) {
+    if (folder !== await this.#folderFor('drafts')) throw new NotFound(DRAFT_GONE);
+    if (!(await this.#inFolder(folder, (client) => client.messageDelete(String(uid), { uid: true })))) throw new Error('The mail server did not delete the draft');
   }
 }

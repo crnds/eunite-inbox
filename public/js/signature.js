@@ -2,6 +2,7 @@
 // Pasted HTML is copied element by element through an allowlist; nothing is ever written with innerHTML.
 import { h, api, toast } from './util.js';
 import { icon, openPopover } from './ui.js';
+import { COLOR_NAMES } from './tags.js';
 import { t } from './i18n.js';
 
 const TAGS = new Set(['A', 'B', 'BLOCKQUOTE', 'BR', 'DIV', 'EM', 'FONT', 'I', 'IMG', 'LI', 'OL', 'P', 'SPAN', 'STRONG', 'U', 'UL', 'TABLE', 'TBODY', 'TR', 'TD']);
@@ -25,7 +26,7 @@ export function useTextSizes({ sizes, standard }) {
   SIZE_LIST = sizes;
   STANDARD_SIZE = standard;
   if (!sizeSheet) { sizeSheet = new CSSStyleSheet(); document.adoptedStyleSheets.push(sizeSheet); } // made by script, so the page policy allows it
-  sizeSheet.replaceSync([`.signature-editor.compose-editor { font-size: ${standard}pt; }`, ...sizes.map((pt) => `.compose-editor font[face^="pt${pt},"] { font-size: ${pt}pt; }`)].join('\n'));
+  sizeSheet.replaceSync([`.signature-editor.compose-editor { font-size: ${standard}pt; }`, ...sizes.map((pt) => `.compose-editor :is(font[face^="pt${pt},"], [style*="font-family: pt${pt},"]) { font-size: ${pt}pt; }`)].join('\n'));
 }
 const LEGACY_SIZES = { 1: 7.5, 2: 10, 3: 12, 4: 13.5, 5: 18, 6: 24, 7: 36 }; // <font size>, in text pasted from old mail
 
@@ -35,17 +36,51 @@ const LEGACY_SIZES = { 1: 7.5, 2: 10, 3: 12, 4: 13.5, 5: 18, 6: 24, 7: 36 }; // 
 const faceOf = (pt) => `pt${pt}, ${getComputedStyle(document.documentElement).getPropertyValue('--body').trim()}`;
 const sizeInFace = (face) => Number(/^["']?pt(\d+)\b/.exec(face ?? '')?.[1]) || null;
 
+/** What an element's style attribute says, also when the page policy keeps it from counting (then element.style is empty). */
+const styleOf = (element, name) => new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([^;]+)`, 'i').exec(element.getAttribute('style') ?? '')?.[1].trim() ?? null;
+
 /** The size set on this very element, as the nearest one of ours, or null. Not from pixels: browsers put their page's on all they copy. */
 function ownSize(element) {
-  const pt = sizeInFace(element.getAttribute('face'))
-    ?? (Number(/(?:^|;)\s*font-size\s*:\s*([\d.]+)pt/i.exec(element.getAttribute('style') ?? '')?.[1]) || null)
+  const pt = sizeInFace(styleOf(element, 'font-family')) ?? sizeInFace(element.getAttribute('face'))
+    ?? (Number(/^([\d.]+)pt$/i.exec(styleOf(element, 'font-size'))?.[1]) || null)
     ?? (element.tagName === 'FONT' && LEGACY_SIZES[element.getAttribute('size')]) ?? null;
   return pt ? SIZE_LIST.reduce((best, x) => (Math.abs(x - pt) < Math.abs(best - pt) ? x : best)) : null;
 }
 
+// Text and background colours in the message: the server's list (src/mail/text-colors.js), given at sign-in. No copy is kept here.
+let COLORS = { text: {}, background: {} };
+/** @param {{text: Object<string, string>, background: Object<string, string>}} given from GET /api/session: name → #rrggbb */
+export function useTextColors(given) { COLORS = given; }
+/** 'red-dark' → "Red, dark", in the agent's language. */
+function colorWord(name) {
+  const [hue, shade] = name.split('-');
+  const colour = { black: t('Black'), white: t('White'), yellow: t('Yellow') }[hue] ?? t(COLOR_NAMES[hue]);
+  return shade ? { pale: t('{colour}, pale', { colour }), medium: t('{colour}, medium', { colour }), dark: t('{colour}, dark', { colour }), deep: t('{colour}, very dark', { colour }) }[shade] : colour;
+}
+
+/** '#rrggbb' for a colour as browsers write it, or null (see-through, or a name). */
+function hexOf(color) {
+  if (/^#[0-9a-f]{6}$/i.test(color ?? '')) return color.toLowerCase();
+  const rgb = /^rgb\((\d+), ?(\d+), ?(\d+)\)$/.exec(color ?? '');
+  return rgb && `#${rgb.slice(1).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+}
+const nameIn = (palette, hex) => Object.keys(palette).find((name) => palette[name] === hex) ?? null;
+
+// A background is <span style="background-color: …">, as the browser's editing writes it; the page policy keeps that from showing
+// until script sets the same (showStyles() in the editor). Where HTML goes in as text (insertHTML) the policy takes the style
+// away altogether, so there a background travels as a class, "mark-yellow-pale".
+/** The background from our list set on this very element, by name, or null. Only an exact match: browsers put their page's white on all they copy. */
+function ownMark(element) {
+  const style = styleOf(element, 'background-color');
+  const name = style ? nameIn(COLORS.background, hexOf(style)) : /(?:^|\s)mark-([a-z-]+)/.exec(element.getAttribute('class') ?? '')?.[1];
+  return name && Object.hasOwn(COLORS.background, name) ? name : null;
+}
+const isMarked = (element) => Boolean(element && (ownMark(element) || isMarked(element.parentElement)));
+const NO_TEXT = new Set(['TABLE', 'TBODY', 'TR', 'UL', 'OL', 'IMG', 'BR']); // no text right inside them
+
 /**
  * Copies allowed elements and attributes from `from` into `into`. Other elements leave only their text.
- * `sizes` (the message only) keeps text sizes too: 'edit' as the box has them, 'mail' as they are kept and sent.
+ * `sizes` (the message only) keeps text sizes and colours too: 'edit' as the box has them, 'mail' as they are kept and sent.
  */
 function copy(from, into, sizes = null) {
   for (const node of from.childNodes) {
@@ -60,12 +95,24 @@ function copy(from, into, sizes = null) {
     }
     into.append(element);
     const size = sizes && ownSize(node);
-    if (!size) { copy(node, element, sizes); continue; }
-    element.removeAttribute('size');
+    const mark = sizes && !NO_TEXT.has(node.tagName) && ownMark(node);
+    // A colour in a style: in the box, the browser's own editing put it there. From elsewhere (a paste), only one of our list;
+    // black and white, which programs put on nearly all they copy, only on one of our backgrounds: white alone could not be seen.
+    const styled = sizes && !NO_TEXT.has(node.tagName) && hexOf(styleOf(node, 'color'));
+    const ink = styled && (sizes === 'mail' || (nameIn(COLORS.text, styled) && (!/^#(000000|ffffff)$/.test(styled) || isMarked(node)))) ? styled : null;
+    if (!size && !mark && !ink) { copy(node, element, sizes); continue; }
+    if (size) element.removeAttribute('size');
     const typeface = element.getAttribute('face') && !sizeInFace(element.getAttribute('face')); // its own: the size then goes one element in
     const font = node.tagName === 'FONT' && !typeface ? element : element.appendChild(document.createElement('font'));
-    if (sizes === 'edit') font.setAttribute('face', faceOf(size));
-    else { if (sizeInFace(font.getAttribute('face'))) font.removeAttribute('face'); font.style.fontSize = `${size}pt`; }
+    if (ink) font.setAttribute('color', ink);
+    if (sizes === 'edit') {
+      if (size) font.setAttribute('face', faceOf(size));
+      if (mark) font.className = `mark-${mark}`;
+    } else {
+      if (sizeInFace(font.getAttribute('face'))) font.removeAttribute('face');
+      if (size) font.style.fontSize = `${size}pt`;
+      if (mark) font.style.backgroundColor = COLORS.background[mark];
+    }
     copy(node, font, sizes);
   }
   return into;
@@ -181,27 +228,49 @@ function indentWithTab(area) {
  * A small rich-text editor: the signature in Settings, and the message in the composer.
  * @param {string} html the saved text
  * @param {{label?: string, compose?: boolean, onFiles?: (files: File[]) => void}} [options]
- *   compose: text sizes, bigger pictures and a taller box; onFiles gets dropped or pasted files that are not pictures
+ *   compose: text sizes and colours, bigger pictures and a taller box; onFiles gets dropped or pasted files that are not pictures
  * @returns {{element: HTMLElement, area: HTMLElement, html: () => string, text: () => string, setHtml: (html: string) => void, insertText: (text: string) => void}}
  */
 export function signatureEditor(html, { label = t('Signature'), compose = false, onFiles } = {}) {
   const sizes = compose ? [['Small', 240], ['Medium', 400], ['Large', 600], ['Real size', 0]] : SIZES; // picture widths; 0: none set
   const area = h('div', { class: `signature-editor${compose ? ' compose-editor' : ''}`, contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'true' });
-  const nodes = (from) => signatureNodes(from, compose ? 'edit' : null); // the message keeps its text sizes; a signature has none
+  const nodes = (from) => signatureNodes(from, compose ? 'edit' : null); // the message keeps its text sizes and backgrounds; a signature has none
   area.append(nodes(html));
+  /**
+   * Lets sizes and colours in style attributes be seen. The browser's editing writes them (every background; a colour or size when
+   * it splits one), but the page policy only allows a style set by script. So: the same again, by script; anything else goes. Undo writes attributes anew.
+   */
+  function showStyles() {
+    if (!compose) return;
+    for (const element of area.querySelectorAll('[style], [class*="mark-"]')) {
+      if (element.hasAttribute('style') && element.style.cssText === element.getAttribute('style')) continue; // shown already; where they differ, the attribute is newer
+      const [mark, color, family] = [ownMark(element), hexOf(styleOf(element, 'color')), styleOf(element, 'font-family')];
+      element.removeAttribute('style');
+      if (element.classList.length) element.removeAttribute('class');
+      if (mark) element.style.backgroundColor = COLORS.background[mark];
+      if (sizeInFace(family)) element.style.fontFamily = family;
+      if (color && element.tagName !== 'A' /* a link keeps its own; one chosen for it is inside it */ && color !== hexOf(getComputedStyle(element).color)) element.style.color = color;
+    }
+  }
+  showStyles();
+  area.addEventListener('input', showStyles); // before all other listeners, so they see the text as it is shown
   let picked = null; // the picture the Image size menu changes
 
   // Toolbar clicks can move focus away; put the caret back where the agent left it.
   let lastRange = null;
   const remember = () => { const sel = getSelection(); if (sel.rangeCount && area.contains(sel.anchorNode)) lastRange = sel.getRangeAt(0).cloneRange(); };
   document.addEventListener('selectionchange', remember);
-  const run = (command, value = null) => {
+  const backToText = () => {
     const sel = getSelection();
     if (document.activeElement !== area || !sel.rangeCount || !area.contains(sel.anchorNode)) {
       area.focus();
       if (lastRange && area.contains(lastRange.startContainer)) { sel.removeAllRanges(); sel.addRange(lastRange); }
     }
-    document.execCommand('styleWithCSS', false, false); // <b>, <i>, <font>: no style attributes, which the page policy blocks
+    return sel;
+  };
+  const run = (command, value = null, css = false) => {
+    const sel = backToText();
+    document.execCommand('styleWithCSS', false, css); // off: <b>, <i>, <font>, no style attributes, which the page policy blocks
     const keep = /List$/.test(command) && sel.isCollapsed ? caretOffset() : null;
     document.execCommand(command, false, value);
     // Chrome leaves the caret at the start of the line that became a list item. Only letters skipped that way are made up for:
@@ -230,10 +299,14 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
   }
   const insertNodes = (content) => { const box = document.createElement('div'); box.append(content); run('insertHTML', serialize(box, compose ? 'edit' : null)); };
 
+  // A double click in a menu would select its words, and the text would lose its cursor.
+  const keepCursor = (menu) => menu.element.addEventListener('mousedown', (e) => e.preventDefault());
+
   /** A toolbar button that opens its choices ([value, words]) as a menu; arrow keys move, and it opens on the current one. */
   function choose(button, label, choices, current, act, end = false) {
     const items = choices.map(([value, words]) => h('button', { type: 'button', class: 'menu-item', 'aria-current': value === current ? 'true' : null, onclick: () => { menu.close(); act(value); } }, words));
     const menu = openPopover(button, h('div', { class: 'menu size-menu' }, items), { label, className: 'menu-popover', end });
+    keepCursor(menu);
     menu.element.addEventListener('keydown', (e) => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
       if (!step) return;
@@ -258,11 +331,176 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
     sizeButton.textContent = text;
     sizeButton.setAttribute('aria-label', `${t('Font size')}: ${text}`);
   }
-  const chooseSize = () => choose(sizeButton, t('Font size'), SIZE_LIST.map((pt) => [pt, t('{n}pt', { n: pt })]), size, (pt) => { run('fontName', faceOf(pt)); drawSize(); });
+  const chooseSize = () => choose(sizeButton, t('Font size'), SIZE_LIST.map((pt) => [pt, t('{n}pt', { n: pt })]), size, (pt) => style('size', pt));
   if (compose) {
     drawSize();
     document.addEventListener('selectionchange', drawSize);
     area.addEventListener('input', drawSize);
+  }
+
+  // ---- text and background colour (the message) ----
+  const colorButton = (label, sign, open) => h('button', { type: 'button', class: 'tool tool-color', 'aria-haspopup': 'dialog', title: label, 'aria-label': label, onmousedown: (e) => e.preventDefault(), onclick: open },
+    sign, h('span', { class: 'color-bar', 'aria-hidden': 'true' }));
+  const inkButton = colorButton(t('Text colour'), h('span', { class: 'color-letter', 'aria-hidden': 'true' }, 'A'),
+    () => chooseColor(inkButton, t('Text colour'), t('Default colour'), COLORS.text, ink, (name) => style('ink', COLORS.text[name] ?? null)));
+  const markButton = colorButton(t('Background colour'), icon('marker'),
+    () => chooseColor(markButton, t('Background colour'), t('No background'), COLORS.background, mark, (name) => style('mark', name)));
+  let ink = null; // the colours at the cursor, or chosen for what is typed next; null: none of ours
+  let mark = null;
+  function drawColors() {
+    const sel = getSelection();
+    if (!sel.rangeCount || !area.contains(sel.anchorNode)) return; // the text lost the focus: they stay as they were
+    const front = hexOf(document.queryCommandValue('foreColor'));
+    ink = nameIn(COLORS.text, front);
+    mark = nameIn(COLORS.background, hexOf(document.queryCommandValue('backColor')));
+    const draw = (button, label, name, color) => {
+      button.lastChild.style.backgroundColor = color ?? '';
+      button.setAttribute('aria-label', name ? `${label}: ${colorWord(name)}` : label);
+    };
+    draw(inkButton, t('Text colour'), ink, front); // a pasted colour shows too, without a name
+    draw(markButton, t('Background colour'), mark, COLORS.background[mark]);
+  }
+  if (compose) {
+    document.addEventListener('selectionchange', drawColors);
+    area.addEventListener('input', drawColors);
+  }
+
+  /** The palette under its button: no colour, black and white; then a column per colour, light to dark. Arrow keys move, and it opens on the current one. */
+  function chooseColor(button, label, none, palette, current, act) {
+    const choice = (name, attributes, ...content) => h('button', { type: 'button', 'aria-current': name === current ? 'true' : null, onclick: () => { menu.close(); act(name); }, ...attributes }, content);
+    const items = [choice(null, { class: 'menu-item' }, none), ...Object.entries(palette).map(([name, color]) => {
+      const swatch = choice(name, { class: 'color-swatch', title: colorWord(name), 'aria-label': colorWord(name) });
+      swatch.style.backgroundColor = color;
+      return swatch;
+    })];
+    const top = 1 + Object.keys(palette).filter((name) => !name.includes('-')).length;
+    const menu = openPopover(button, h('div', { class: 'menu color-menu' }, h('div', { class: 'color-top' }, items.slice(0, top)), h('div', { class: 'color-grid' }, items.slice(top))), { label, className: 'menu-popover' });
+    keepCursor(menu);
+    menu.element.addEventListener('keydown', (e) => {
+      const at = items.indexOf(document.activeElement);
+      const columns = 9; // as .color-grid in app.css
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: at < top ? top : at + columns, ArrowUp: at < top + columns ? 0 : at - columns }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      items[to]?.focus();
+    });
+    (items.find((item) => item.hasAttribute('aria-current')) ?? items[0]).focus();
+  }
+
+  // ---- giving text a size or a colour (the message) ----
+  // While a command works, the styles it has just written do not count yet (see showStyles()), so where sizes and colours meet the
+  // browser misjudges: it takes them off the letters beside the selection, leaves some as they were, or gives what is typed next
+  // the old ones. So every letter is compared with what it should be, and the command runs again on those that differ.
+  const plainInk = () => getComputedStyle(area).color;
+  const linkInk = () => getComputedStyle(area.querySelector('a')).color; // of the link itself: a colour chosen for one is on an element inside it
+  const COMMANDS = {
+    size: (pt, css) => run('fontName', faceOf(pt), css),
+    ink: (hex, css) => run('foreColor', hex === 'link' ? linkInk() : hex ?? plainInk(), css),
+    // For what is typed next, white: "transparent" does not end a background there. White is not in the list, so it stays out of the mail.
+    mark: (name, css) => run('hiliteColor', COLORS.background[name] ?? (getSelection().isCollapsed ? '#ffffff' : 'transparent'), css),
+  };
+  const textNodes = () => { const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT); const found = []; while (walker.nextNode()) found.push(walker.currentNode); return found; };
+  /** {size, ink, mark, link} of every letter in the box (ink: #rrggbb, null for the usual, 'link' for a link's own; link: it is in one); null for text that is not on the screen (line breaks between blocks). */
+  function letters() {
+    const plain = hexOf(plainInk());
+    const purple = area.querySelector('a') && hexOf(linkInk());
+    return textNodes().flatMap((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if (!range.getClientRects().length) return Array(node.data.length).fill(null);
+      const found = {}; // the nearest element that sets each
+      for (let e = node.parentElement; e !== area; e = e.parentElement) {
+        found.size ??= ownSize(e) ?? undefined;
+        found.mark ??= ownMark(e) ?? undefined;
+        found.ink ??= hexOf(styleOf(e, 'color')) ?? e.getAttribute('color') ?? (e.tagName === 'A' ? 'link' : undefined);
+        found.link ??= e.tagName === 'A' || undefined;
+      }
+      const ink = found.link ? (found.ink === purple ? 'link' : found.ink) : found.ink === plain ? null : found.ink ?? null;
+      return Array(node.data.length).fill({ size: found.size ?? STANDARD_SIZE, mark: found.mark ?? null, ink, link: Boolean(found.link) });
+    });
+  }
+  /** How many letters come before this place. */
+  function lettersBefore(node, offset) {
+    const range = document.createRange();
+    range.selectNodeContents(area);
+    range.setEnd(node, offset);
+    return range.toString().length;
+  }
+  function selectLetters(from, to) {
+    const range = document.createRange();
+    let seen = 0;
+    let started = false;
+    for (const node of textNodes()) {
+      const end = seen + node.data.length;
+      if (!started && from < end) { range.setStart(node, from - seen); started = true; }
+      if (started && to <= end) { range.setEnd(node, to - seen); break; }
+      seen = end;
+    }
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  }
+  /** Runs the commands again until every letter is as wanted. */
+  function settle(wanted) {
+    const tried = new Map(); // what and where → times: a letter that cannot be changed is left after four
+    for (let pass = 0; pass < 100; pass += 1) {
+      const now = letters();
+      let what;
+      const wrong = (i) => now[i] && wanted[i] && now[i][what] !== wanted[i][what] && !(tried.get(`${what}${i}`) >= 4);
+      let start = -1;
+      for (what of Object.keys(COMMANDS)) { start = now.findIndex((_, i) => wrong(i)); if (start >= 0) break; }
+      if (start < 0) return;
+      let end = start + 1;
+      while (end < now.length && wrong(end) && wanted[end][what] === wanted[start][what]) end += 1;
+      const times = tried.get(`${what}${start}`) ?? 0;
+      tried.set(`${what}${start}`, times + 1);
+      selectLetters(start, end);
+      COMMANDS[what](wanted[start][what], times % 2 === 1); // the other way of writing it gets through where the first does not
+    }
+  }
+  /** The usual colour is purple for a letter in a link. */
+  const usual = (what, value, letter) => (what === 'ink' && value === null && letter?.link ? 'link' : value);
+  let next = null; // chosen with only a cursor, for what is typed there: {size, ink, mark, node, offset}
+  const nextHere = () => { const sel = getSelection(); next = { size, ink: COLORS.text[ink] ?? null, mark, node: sel.anchorNode, offset: sel.anchorOffset }; };
+  /** Gives the selection, or what is typed next, a size (points), a text colour (#rrggbb, null: the usual) or a background (name, null: none). */
+  function style(what, value) {
+    const sel = backToText();
+    if (sel.isCollapsed) {
+      COMMANDS[what](value);
+      drawSize();
+      drawColors();
+      nextHere();
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const from = lettersBefore(range.startContainer, range.startOffset);
+    const to = from + range.toString().length;
+    const wanted = letters().map((was, i) => (was && i >= from && i < to ? { ...was, [what]: usual(what, value, was) } : was));
+    COMMANDS[what](value);
+    settle(wanted);
+    if (to > from) selectLetters(from, to);
+    drawSize();
+    drawColors();
+  }
+  if (compose) {
+    let typing = null;
+    area.addEventListener('beforeinput', (e) => {
+      const sel = getSelection();
+      typing = null;
+      if (!next || !sel.isCollapsed || sel.anchorNode !== next.node || sel.anchorOffset !== next.offset) { next = null; return; }
+      if (e.inputType === 'insertText' && !e.isComposing) typing = { was: letters(), at: lettersBefore(sel.anchorNode, sel.anchorOffset), as: next };
+    });
+    area.addEventListener('input', (e) => {
+      if (next && /^insert(Paragraph|LineBreak)$/.test(e.inputType)) { nextHere(); return; } // on the new line, still what was chosen
+      if (!typing) return;
+      const { was, at, as } = typing;
+      typing = next = null;
+      const now = letters();
+      const count = now.length - was.length;
+      if (count < 1) return;
+      settle([...was.slice(0, at), ...now.slice(at, at + count).map((letter) => ({ size: as.size, ink: usual('ink', as.ink, letter), mark: as.mark })), ...was.slice(at)]);
+      selectLetters(at, at + count);
+      getSelection().collapseToEnd();
+    });
   }
 
   async function insertImages(files) {
@@ -343,6 +581,7 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
   const toolbar = h('div', { class: 'signature-tools', role: 'toolbar', 'aria-label': compose ? t('Text formatting') : t('Format the signature') },
     compose && sizeButton,
     tool('Bold', 'bold', 'B'), tool('Italic', 'italic', 'I'), tool('Underline', 'underline', 'U'),
+    compose && inkButton, compose && markButton,
     h('button', { type: 'button', class: 'tool tool-list', title: t('Bulleted list'), 'aria-label': t('Bulleted list'), onmousedown: (e) => e.preventDefault(), onclick: () => run('insertUnorderedList') }, `• ${t('List')}`),
     h('button', { type: 'button', class: 'tool tool-list', title: t('Numbered list'), 'aria-label': t('Numbered list'), onmousedown: (e) => e.preventDefault(), onclick: () => run('insertOrderedList') }, `1. ${t('List')}`),
     linkButton,
@@ -382,9 +621,10 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
       const empty = !area.textContent.trim() && !area.querySelector('img');
       if (empty) area.replaceChildren();
       area.append(...signatureLines(from));
+      showStyles();
       if (empty && document.activeElement === area) getSelection().collapse(area.firstChild, 0);
     },
-    setHtml: (value) => area.replaceChildren(nodes(value)),
+    setHtml: (value) => { area.replaceChildren(nodes(value)); showStyles(); },
     appendHtml: (value) => { area.append(document.createElement('br'), nodes(value)); area.dispatchEvent(new Event('input', { bubbles: true })); },
     insertText: (text) => { area.focus(); insertNodes(lines(text)); },
   };

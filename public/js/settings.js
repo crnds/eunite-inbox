@@ -3,7 +3,7 @@
 import { h, api, toast, MAC, SYSTEM } from './util.js';
 import { openDialog, icon } from './ui.js';
 import { CATEGORIES, sortingRules } from './labels.js';
-import { manageReplies } from './replies.js';
+import { repliesList } from './replies.js';
 import { loadSignature, saveSignature, signatureEditor, forgetSignature } from './signature.js';
 import { t, lang, setLang, calendar, setCalendar, LANGUAGES } from './i18n.js';
 import { versionSection } from './update.js';
@@ -272,12 +272,11 @@ export async function openSettings(session = {}) {
         h('fieldset', { class: 'signature-settings' }, h('legend', {}, t('Signature')),
           h('p', { class: 'hint' }, t('Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.')),
           editor ? editor.element : h('p', { class: 'problem' }, unavailable)),
-        h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Reply Templates')),
-          h('button', { type: 'button', onclick: manageReplies }, t('Manage reply templates…'))),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Undo send')),
           h('label', { for: 'send-delay' }, t('Wait before sending')), delay,
           h('p', { class: 'hint' }, t('Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only.'))),
       ] },
+      { id: 'replies', label: t('Reply Templates'), icon: 'reply', content: [h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Reply Templates')), repliesList())] },
       { id: 'account', label: t('Account and data'), icon: 'archive', content: [
         signIn.element,
         mailbox,

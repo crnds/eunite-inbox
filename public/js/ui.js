@@ -84,17 +84,18 @@ export function openMenu(anchor, label, items) {
 
 /**
  * A modal dialog with a title, a body and buttons. `onSubmit` runs for the submit button;
- * return false (or throw) from it to keep the dialog open.
+ * return false (or throw) from it to keep the dialog open. `other` is a third way out, at the left: {label, run}.
  */
-export function openDialog({ title, body, submit, danger = false, cancel = t('Cancel'), onSubmit, onClose, wide = false, kind = '' }) {
+export function openDialog({ title, body, submit, danger = false, cancel = t('Cancel'), other, onSubmit, onClose, wide = false, kind = '' }) {
   const titleId = `dialog-${Math.random().toString(36).slice(2)}`;
   const problem = h('p', { class: 'problem', role: 'alert' });
   const button = submit && h('button', { type: 'submit', class: danger ? 'danger' : 'primary' }, submit);
+  const third = other && h('button', { type: 'button', class: 'other danger-text', onclick: () => { other.run(); dialog.close(); } }, other.label);
   const form = h('form', { class: 'dialog-form', novalidate: true },
     h('h2', { id: titleId }, title),
     h('div', { class: 'dialog-body' }, body),
     problem,
-    h('div', { class: 'dialog-actions' },
+    h('div', { class: 'dialog-actions' }, third,
       h('button', { type: 'button', class: submit ? '' : 'primary', onclick: () => dialog.close() }, cancel),
       button));
   const dialog = h('dialog', { class: ['dialog', wide && 'wide', kind].filter(Boolean).join(' '), 'aria-labelledby': titleId }, form);
@@ -103,10 +104,12 @@ export function openDialog({ title, body, submit, danger = false, cancel = t('Ca
     if (!onSubmit) { dialog.close(); return; }
     problem.textContent = '';
     button.disabled = true;
+    if (third) third.disabled = true;
     try {
       if ((await onSubmit()) !== false) dialog.close();
     } catch (error) { problem.textContent = error.message; }
     if (button.isConnected) button.disabled = false;
+    if (third) third.disabled = false;
   });
   dialog.addEventListener('close', () => { leave(dialog); onClose?.(); });
   document.body.append(dialog);

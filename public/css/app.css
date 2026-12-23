@@ -598,7 +598,7 @@ div.row:hover { background: none; }
 .compose-editor { min-height: 11.5rem; max-height: 60vh; background: var(--surface); color: var(--text); font-size: .9375rem; line-height: 1.5rem; resize: vertical; }
 .compose-editor a { color: var(--primary-text); }
 .composer.dropping { outline: 2px dashed var(--primary); outline-offset: 4px; }
-.attach-row { display: flex; }
+.attach-row { display: flex; flex-wrap: wrap; gap: .5rem; }
 .has-suggest { position: relative; }
 .suggest { position: absolute; z-index: 20; top: 100%; left: 4rem; right: 0; max-height: 16.25rem; margin-top: 2px; padding: .25rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); box-shadow: var(--shadow-md); }
 .suggest li { display: flex; flex-wrap: wrap; gap: 0 .625rem; align-items: baseline; padding: .375rem .625rem; border-radius: var(--radius-small); cursor: pointer; }
@@ -665,7 +665,9 @@ button.discard { color: var(--danger-text); }
 .dialog h2 { font-size: 1.25rem; }
 .dialog-body { display: grid; gap: .5rem; color: var(--text-2); }
 .dialog-body label, .dialog-body legend { color: var(--text); }
-.dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.dialog-actions .other { margin-right: auto; }
+.danger-text:not(:disabled) { color: var(--danger-text); }
 .dialog.wide { width: min(40rem, calc(100vw - 2rem)); }
 .dialog-form { max-height: calc(100vh - 2.125rem); overflow-y: auto; }
 
@@ -698,6 +700,19 @@ button.discard { color: var(--danger-text); }
 .signature-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; padding: .375rem; border-bottom: 1px solid var(--border); background: var(--surface-alt); }
 .tool { min-height: 2rem; padding: 0 .625rem; font-size: .8125rem; }
 .tool-bold { font-weight: 700; } .tool-italic { font-style: italic; } .tool-underline { text-decoration: underline; }
+/* Text and background colour: the sign over a bar in the colour at the cursor. The colours come from the server's list (useTextColors()). */
+.tool-color { flex-direction: column; gap: .125rem; width: 2rem; padding: 0; }
+.tool-color .icon { width: 1rem; height: 1rem; }
+.color-letter { height: 1rem; font-size: .9375rem; font-weight: 600; line-height: 1rem; }
+.color-bar { width: 1.125rem; height: .25rem; border-radius: 1px; outline: 1px solid var(--border-field); }
+.color-top { display: flex; align-items: center; gap: .375rem; padding-right: .5rem; }
+.color-top .menu-item { flex: 1; width: auto; }
+.color-grid { display: grid; grid-template-columns: repeat(9, 1.5rem); gap: .375rem; padding: .375rem .5rem .5rem; }
+.color-swatch, .color-swatch:hover { flex: none; width: 1.5rem; min-height: 1.5rem; padding: 0; border: 1px solid var(--border-field); }
+.color-swatch[aria-current] { box-shadow: 0 0 0 1px var(--surface), 0 0 0 3px var(--text); }
+.color-swatch:focus-visible { outline-offset: 1px; }
+.color-swatch[aria-current]:focus-visible { outline-offset: 3px; }
+.color-menu .menu-item[aria-current] { background: var(--tint); color: var(--primary-text); font-weight: 500; }
 .tool-group { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
 .tool-label { color: var(--text-2); font-size: .75rem; }
 .signature-editor { min-height: 8.75rem; max-height: 20rem; overflow: auto; padding: .875rem 1rem; background: #fff; color: #0a2540; font-size: .875rem; line-height: 1.5; outline: none; }
@@ -729,6 +744,10 @@ button.discard { color: var(--danger-text); }
 .notify-options { display: grid; gap: .5rem; margin-left: 1.625rem; }
 .notify-options:disabled { opacity: .5; }
 .replies-settings button { justify-self: start; }
+.about-drafts { margin-block: -.375rem; color: var(--text-2); } /* as high as a heading without it */
+.facts { display: grid; gap: .875rem; margin: 0; padding: 0; list-style: none; }
+.facts li { display: grid; gap: .125rem; color: var(--text-2); }
+.facts strong { color: var(--text); font-weight: 600; }
 .rules-settings { display: grid; gap: .5rem; }
 .rules { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; counter-reset: rule; }
 .rules li { display: grid; grid-template-columns: 1.5rem 10rem minmax(0, 1fr); gap: .5rem; align-items: baseline; color: var(--text-2); counter-increment: rule; }
@@ -1004,6 +1023,8 @@ button.link:active:not(:disabled) { opacity: .6; }
 .icon-refresh { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.25 12a7.25 7.25 0 1 1-2.12-5.13'/%3E%3Cpath d='M19.25 4.75v4.5h-4.5'/%3E%3C/svg%3E"); }
 .icon-bell { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a6 6 0 0 1 12 0c0 5.5 2 7.5 2 7.5H4S6 14.5 6 9'/%3E%3Cpath d='M10 20a2.25 2.25 0 0 0 4 0'/%3E%3C/svg%3E"); }
 .icon-image { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.75' y='4.75' width='16.5' height='14.5' rx='2'/%3E%3Ccircle cx='9' cy='10' r='1.75'/%3E%3Cpath d='m20.25 15.5-4.5-4.5-8.5 8.25'/%3E%3C/svg%3E"); }
+.icon-marker { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 11.5 17 4l3.5 3.5L13 15M9.5 11.5 13 15M9.5 11.5 8 15.5l1 1 4-1.5M8 15.5l-4 4h4l1.5-2.5'/%3E%3C/svg%3E"); }
+.icon-info { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 11.5V16M12 8.25h.01'/%3E%3C/svg%3E"); }
 .icon-keyboard { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='6' width='18' height='12' rx='2'/%3E%3Cpath d='M7 10h.01M11 10h.01M15 10h.01M7 14h10'/%3E%3C/svg%3E"); }
 .icon-reply { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 8 5 12.5 9.5 17'/%3E%3Cpath d='M5 12.5h9a5 5 0 0 1 5 5V19'/%3E%3C/svg%3E"); }
 .icon-reply-all { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.5 8 7 12.5l4.5 4.5'/%3E%3Cpath d='M7 8l-4.5 4.5L7 17'/%3E%3Cpath d='M7 12.5h8a5 5 0 0 1 5 5V19'/%3E%3C/svg%3E"); }

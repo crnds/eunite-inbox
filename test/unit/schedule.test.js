@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { markerOf } from '../../src/mail/schedule.js';
+import { Schedule, markerOf } from '../../src/mail/schedule.js';
 import { buildMail } from '../../src/mail/send.js';
 
 const draft = { mode: 'new', to: 'kim@client.test', subject: 'x', text: 'Hello', files: [] };
@@ -18,4 +18,24 @@ test('the boundary is read from the mail’s own header only: folded, quoted or 
   assert.equal(markerOf('Subject: a\r\nContent-Type: multipart/mixed;\r\n boundary="a b=1"; x=y\r\n\r\nbody'), 'a b=1');
   assert.equal(markerOf('content-type: multipart/mixed; boundary=abc\n\nbody'), 'abc');
   assert.equal(markerOf('Content-Type: text/plain\r\n\r\nContent-Type: multipart/mixed; boundary=inside'), null);
+});
+
+// The list of scheduled mails, as this app keeps it between two questions to the mail server.
+const db = { pruneScheduled() {}, moveScheduledTime() {}, scheduled: () => null };
+const mails = (items) => { const zimbra = { items, asked: 0, list: async () => { zimbra.asked += 1; return zimbra.items; }, reschedule: async (id, at) => { zimbra.items = [{ id, at }]; return { id }; } }; return zimbra; };
+
+test('Send now: a mail still leaving when the list was read does not stay in it', async () => {
+  const zimbra = mails([{ id: '1', at: Date.now() + 3600_000 }]);
+  const schedule = new Schedule({ zimbra, db, accountId: 1 });
+  await schedule.move('1', Date.now(), { now: true });
+  assert.equal((await schedule.list()).length, 1, 'not gone yet');
+  zimbra.items = [];
+  assert.deepEqual(await schedule.list(), []);
+});
+
+test('the mail server is not asked again for mails that wait, or for one that failed long ago', async () => {
+  const zimbra = mails([{ id: '1', at: Date.now() + 3600_000 }, { id: '2', at: Date.now() - 3600_000 }]);
+  const schedule = new Schedule({ zimbra, db, accountId: 1 });
+  await schedule.list(); await schedule.list();
+  assert.equal(zimbra.asked, 1);
 });

@@ -50,6 +50,14 @@ async function openSettings(section, settings = 'Settings') {
   await page.getByRole('tab', { name: section, exact: true }).click();
 }
 
+/** Discard, and Discard again when the app asks whether to save what was written. `within`: the form's window. */
+async function discard(within = page) {
+  await within.getByRole('button', { name: 'Discard' }).click();
+  const ask = page.locator('.ask-draft');
+  if (await ask.count()) await ask.getByRole('button', { name: 'Discard' }).click();
+  await ask.waitFor({ state: 'detached' });
+}
+
 /** Reads until it gives what is expected (waitForFunction takes an async function's promise for a yes, and does not wait). */
 async function settles(read, expected, message) {
   for (const end = Date.now() + 5000; Date.now() < end; await new Promise((r) => setTimeout(r, 50))) {
@@ -107,7 +115,7 @@ test('a conversation reads newest first: only the newest mail is open, and the r
   await box.waitFor();
   assert.ok((await box.boundingBox()).y < (await turns.nth(0).boundingBox()).y, 'the reply box is above the newest mail');
   assert.equal(await page.locator('.answer.offer').isVisible(), false);
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
   await page.locator('.answer.offer').getByRole('button', { name: 'Reply', exact: true }).waitFor();
   assert.equal(await page.locator('.compose-top').isVisible(), false);
 
@@ -312,15 +320,13 @@ test('tick conversations and act on all of them at once', async () => {
 
 test('new mail: suggested recipients, a draft that survives a reload, and reply templates', async () => {
   await page.getByRole('link', { name: 'Compose mail' }).click();
-  // Compose mail is a window of its own, not the reading pane: closing it keeps the draft and leaves the list as it was.
+  // Compose mail is a window of its own, not the reading pane.
   const dialog = page.getByRole('dialog', { name: 'Compose mail' });
   await dialog.waitFor();
   assert.equal(await page.locator('.reading .composer').count(), 0, 'not in the reading pane');
   await page.getByLabel('Subject').fill('Kept when closed');
-  await dialog.getByRole('button', { name: 'Close' }).click();
-  await dialog.waitFor({ state: 'detached' });
-  await page.waitForFunction(() => !/\/new$/.test(location.hash)); // closing leaves the compose address
-  await page.getByRole('link', { name: 'Compose mail' }).click();
+  await page.waitForTimeout(900); // kept by the app after a short pause
+  await page.reload();
   await dialog.waitFor();
   await page.waitForFunction(() => document.querySelector('.compose-dialog [name=subject]')?.value === 'Kept when closed');
   await page.getByLabel('Subject').fill('');
@@ -342,7 +348,7 @@ test('new mail: suggested recipients, a draft that survives a reload, and reply 
   await page.getByLabel('Name').fill('Patience');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByText('Reply template added').waitFor();
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
 
   await page.getByRole('link', { name: 'Compose mail' }).click();
   const message = page.getByRole('textbox', { name: 'Message' });
@@ -351,7 +357,31 @@ test('new mail: suggested recipients, a draft that survives a reload, and reply 
   await page.getByRole('button', { name: 'Reply Templates' }).click();
   await page.getByRole('button', { name: 'Patience' }).click();
   await message.getByText('Thanks for your patience.').waitFor();
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
+});
+
+test('Settings: Reply Templates have a section of their own, with the list to add to, change and delete from', async () => {
+  await openSettings('Writing');
+  assert.equal(await page.locator('#settings-panel-writing').getByText(/reply templates/i).count(), 0);
+  await page.getByRole('tab', { name: 'Reply Templates', exact: true }).click();
+  const section = page.locator('#settings-panel-replies');
+  await section.getByText('Patience').waitFor();
+  await section.getByRole('button', { name: 'New reply template' }).click();
+  await page.getByLabel('Name').fill('Greeting');
+  await page.getByLabel('Text of the reply template').fill('Good morning.');
+  await page.locator('dialog[open]', { has: page.locator('#reply-name') }).getByRole('button', { name: 'Save', exact: true }).click();
+  await section.getByText('Good morning.').waitFor(); // Settings is still open, on this section
+  await page.waitForTimeout(400); // the small dialog has left, for the picture
+  mkdirSync(path.join(import.meta.dirname, '../../test-results'), { recursive: true });
+  await page.screenshot({ path: path.join(import.meta.dirname, '../../test-results/settings-replies.png') });
+  await section.getByRole('button', { name: 'Edit Greeting' }).click();
+  await page.getByLabel('Text of the reply template').fill('Good afternoon.');
+  await page.locator('dialog[open]', { has: page.locator('#reply-name') }).getByRole('button', { name: 'Save', exact: true }).click();
+  await section.getByText('Good afternoon.').waitFor();
+  await section.getByRole('button', { name: 'Delete Greeting' }).click();
+  await section.getByText('Good afternoon.').waitFor({ state: 'detached' });
+  await page.getByRole('tab', { name: 'General', exact: true }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Cancel' }).click();
 });
 
 test('a new client mail shows a desktop notice while the window is in the background', async () => {
@@ -377,7 +407,7 @@ test('Undo send: the mail waits a few seconds, and Undo keeps it in the composer
   await page.locator('.undo-send').click();
   await page.getByText('Not sent. You can go on writing.').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Send', exact: true }).isEnabled(), true);
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
 });
 
 test('font size: seven sizes, 14pt until the agent chooses another; the draft keeps what the box shows', async () => {
@@ -411,7 +441,155 @@ test('font size: seven sizes, 14pt until the agent chooses another; the draft ke
   const { data } = await page.evaluate(() => fetch('/api/draft?key=new').then((res) => res.json()));
   assert.match(data.html, /font-size:12pt/);
   assert.doesNotMatch(data.html, /font-size:(?!12pt)|face=/);
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
+});
+
+test('text and background colours: only from the server’s list; typed next, over each other, cleared, undone; the draft and the mail keep them', async () => {
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  const message = page.getByRole('textbox', { name: 'Message' });
+  const { textColors } = await page.evaluate(() => fetch('/api/session').then((res) => res.json()));
+  const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+  const open = (label) => page.locator('.compose-dialog').getByRole('button', { name: new RegExp(`^${label}`) }).click();
+  const choose = async (label, name) => { await open(label); await page.locator('.popover:not([data-leaving]) .color-menu').getByRole('button', { name, exact: true }).click(); };
+  /** Each piece of text with the colour and the background it is seen in. */
+  const seen = () => message.evaluate((box) => {
+    const pieces = [];
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const parent = walker.currentNode.parentElement;
+      let back = 'none';
+      for (let e = parent; back === 'none' && e !== box; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'rgb(255, 255, 255)') back = c; }
+      const piece = [walker.currentNode.data.replace(/\u00a0/g, ' '), getComputedStyle(parent).color, back];
+      const last = pieces.at(-1);
+      if (last && last[1] === piece[1] && last[2] === piece[2]) last[0] += piece[0]; else pieces.push(piece);
+    }
+    return pieces;
+  });
+  const select = (words) => message.evaluate((box, wanted) => {
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const from = box.textContent.indexOf(wanted);
+    for (let at = 0; walker.nextNode(); at += walker.currentNode.data.length) {
+      const node = walker.currentNode;
+      if (from >= at && from < at + node.data.length) range.setStart(node, from - at);
+      if (from + wanted.length > at && from + wanted.length <= at + node.data.length) range.setEnd(node, from + wanted.length - at);
+    }
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  }, words);
+  const black = 'rgb(10, 37, 64)';
+  const [red, blue] = [textColors.text['red-dark'], textColors.text['blue-dark']].map(rgb);
+  const [yellow, green] = [textColors.background['yellow-medium'], textColors.background['green-pale']].map(rgb);
+
+  const navy = rgb(textColors.background['blue-deep']);
+  const [white, purple] = ['rgb(255, 255, 255)', 'rgb(83, 58, 253)'];
+
+  await message.click();
+  for (const [label, none, palette] of [['Text colour', 'Default colour', textColors.text], ['Background colour', 'No background', textColors.background]]) {
+    await open(label);
+    const menu = page.locator('.popover:not([data-leaving])');
+    assert.equal(await menu.getByRole('button', { name: none }).getAttribute('aria-current'), 'true');
+    assert.deepEqual(await menu.locator('.color-swatch').evaluateAll((all) => all.map((b) => getComputedStyle(b).backgroundColor)), Object.values(palette).map(rgb), 'the server’s list');
+    assert.equal(await menu.locator('input').count(), 0, 'no field for a code');
+    await page.keyboard.press('Escape');
+  }
+
+  // For what is typed next, all three together; then back to plain.
+  await message.click();
+  await page.keyboard.type('plain ');
+  await choose('Text colour', 'Red, dark');
+  await choose('Background colour', 'Yellow, medium');
+  await page.getByRole('button', { name: /^Font size/ }).click();
+  await page.locator('.size-menu').getByRole('button', { name: '24pt', exact: true }).click();
+  await page.keyboard.type('loud');
+  await page.getByRole('button', { name: 'Text colour: Red, dark' }).waitFor();
+  await page.getByRole('button', { name: 'Background colour: Yellow, medium' }).waitFor();
+  await choose('Text colour', 'Default colour');
+  await choose('Background colour', 'No background');
+  await page.keyboard.type(' calm');
+  await settles(seen, [['plain ', black, 'none'], ['loud', red, yellow], [' calm', black, 'none']]);
+
+  // No background in the middle of one: what is typed there has none, on the screen and in the mail.
+  await select('lo');
+  await page.keyboard.press('ArrowRight');
+  await choose('Background colour', 'No background');
+  await page.keyboard.type('X');
+  await settles(seen, [['plain ', black, 'none'], ['lo', red, yellow], ['X', red, 'none'], ['ud', red, yellow], [' calm', black, 'none']]);
+
+  // One over the other, a part cleared, and undone.
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await choose('Text colour', 'Default colour');
+  await choose('Background colour', 'No background');
+  await page.keyboard.type('one two three');
+  await select('one two three');
+  await choose('Background colour', 'Yellow, medium');
+  await select('two');
+  await choose('Background colour', 'Green, pale');
+  await settles(seen, [['one ', black, yellow], ['two', black, green], [' three', black, yellow]], 'the words beside it keep theirs');
+  await choose('Text colour', 'Blue, dark');
+  await select('one');
+  await choose('Background colour', 'No background');
+  const expected = [['one', black, 'none'], [' ', black, yellow], ['two', blue, green], [' three', black, yellow]];
+  await settles(seen, expected);
+  await page.keyboard.press('ControlOrMeta+z');
+  await settles(seen, [['one ', black, yellow], ...expected.slice(2)]);
+  await select('one');
+  await choose('Background colour', 'No background');
+  await settles(seen, expected);
+
+  // The draft, opened again.
+  await page.waitForTimeout(1200);
+  const { data } = await page.evaluate(() => fetch('/api/draft?key=new').then((res) => res.json()));
+  assert.doesNotMatch(data.html, /class=|rgb\(255/);
+  await page.reload(); // the address says compose, so the window opens again with the draft
+  await settles(seen, expected);
+
+  // Pasted: our background stays, the white and other colours browsers put on what they copy do not.
+  await message.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await message.evaluate((box, back) => {
+    const data = new DataTransfer();
+    data.setData('text/html', `<span style="color: rgb(1, 2, 3); background-color: rgb(255, 255, 255)">p </span><span style="background-color: ${back}">q</span>`);
+    box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, green);
+  await settles(async () => (await seen()).map(([text, , back]) => [text, back]), [['p ', 'none'], ['q', green]]);
+
+  // White from elsewhere, alone, would not be seen on the paper; on one of our backgrounds it is ours. A link takes a colour and gives it back.
+  await page.keyboard.press('ControlOrMeta+a');
+  await message.evaluate((box, back) => {
+    const data = new DataTransfer();
+    data.setData('text/html', `<span style="color: rgb(255, 255, 255)">a </span><span style="color: rgb(255, 255, 255); background-color: ${back}">b</span> see <a href="https://help.client.test/">this</a> q`);
+    box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, navy);
+  await settles(seen, [['a ', black, 'none'], ['b', white, navy], [' see ', black, 'none'], ['this', purple, 'none'], [' q', black, 'none']]);
+  await select('see this');
+  await choose('Background colour', 'Blue, very dark');
+  await settles(seen, [['a ', black, 'none'], ['b', white, navy], [' ', black, 'none'], ['see ', black, navy], ['this', purple, navy], [' q', black, 'none']], 'a background leaves the text colour alone');
+  await choose('Text colour', 'White');
+  const paired = [['a ', black, 'none'], ['b', white, navy], [' ', black, 'none'], ['see this', white, navy], [' q', black, 'none']];
+  await settles(seen, paired);
+  await choose('Text colour', 'Default colour');
+  await settles(seen, [...paired.slice(0, 3), ['see ', black, navy], ['this', purple, navy], [' q', black, 'none']]);
+  await choose('Text colour', 'White');
+  await settles(seen, paired);
+
+  // Sent.
+  await select('q');
+  await choose('Background colour', 'Green, pale');
+  await choose('Text colour', 'Red, dark');
+  await page.getByRole('combobox', { name: 'To' }).fill(KIM);
+  await page.getByLabel('Subject').fill('In colour');
+  const sent = page.waitForRequest((req) => req.url().endsWith('/api/send'), { timeout: 15000 });
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const body = (await sent).postDataBuffer()?.toString() ?? '';
+  if (body) { assert.ok(body.includes(textColors.text['red-dark']), 'the text colour'); assert.ok(body.includes(`background-color: ${green}`), 'the background'); assert.ok(body.includes('#ffffff') && body.includes(`background-color: ${navy}`), 'white on dark'); }
+  await page.locator('.compose-dialog[open]').waitFor({ state: 'detached', timeout: 15000 });
+
+  await openSettings('Writing');
+  await page.locator('.signature-tools').waitFor();
+  assert.equal(await page.locator('.settings .tool-color').count(), 0, 'not in the signature');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 });
 
 test('a list button keeps the cursor on its line: an empty one, its start, its middle', async () => {
@@ -435,7 +613,7 @@ test('a list button keeps the cursor on its line: an empty one, its start, its m
       assert.equal(await message.locator(list).count(), 0);
     }
   }
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
 });
 
 test('Compose mail is always 90% of the window high, and the text gets the room that is left', async () => {
@@ -469,7 +647,7 @@ test('Compose mail is always 90% of the window high, and the text gets the room 
   const full = await measure();
   check(full, 'Cc, Bcc and a file');
   assert.ok(full.text < long.text, 'they take their room from the text');
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
 });
 
 test('Image size is a menu at the right of the toolbar: Real size until another is chosen for the clicked picture', async () => {
@@ -500,7 +678,7 @@ test('Image size is a menu at the right of the toolbar: Real size until another 
     assert.equal(await picture.getAttribute('width'), width);
     assert.equal(await button.innerText(), label);
   }
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
 });
 
 test('snooze from the conversation; it waits in Snoozed with its wake time', async () => {
@@ -782,7 +960,7 @@ test('a signature with a pasted logo is made in Settings and shown in new mail',
   assert.equal(await message.locator('img').getAttribute('width'), '120');
   assert.equal(await message.evaluate((box) => box.firstElementChild.innerHTML), '<br>', 'an empty first line');
   assert.equal(await page.getByRole('checkbox', { name: /signature/ }).count(), 0);
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
 });
 
 test('the signature is in the text of a reply, also when it loads late; deleted by hand it stays out', async () => {
@@ -866,11 +1044,13 @@ test('the signature is in the text of a reply, also when it loads late; deleted 
     await signature.waitFor();
     assert.match(await message.innerText(), /^Written before!?\s+Ann Support\s*$/);
     if (!round) { saved = savedDraft(); await message.evaluate((box) => { box.focus(); getSelection().collapse(box.firstChild, box.firstChild.data.length); }); await page.keyboard.type('!'); await saved; }
-    await page.getByRole('dialog', { name: 'Compose mail' }).getByRole('button', { name: 'Close' }).click();
+    await page.waitForTimeout(900); // kept by the app; closing would ask, so start again elsewhere
+    await page.evaluate(() => { history.replaceState(null, '', '#/all'); location.reload(); });
+    await page.locator('.compose-dialog').waitFor({ state: 'detached' });
   }
   await page.getByRole('link', { name: 'Compose mail' }).click();
   await signature.waitFor();
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
 
   // Opened and closed with nothing written: no draft is left behind.
   await page.getByRole('link', { name: 'Compose mail' }).click();
@@ -1034,7 +1214,7 @@ test('files attached to a new mail show the same type icons as the cards in a ma
   assert.match(rows[0], /^1px,/);
   await page.getByRole('button', { name: 'Remove logo.svg' }).click();
   assert.equal(await icons.count(), 2);
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await discard();
 });
 
 test('appearance: the theme can follow Windows or macOS; the list can be compact; text size scales the whole screen', async () => {

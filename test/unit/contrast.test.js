@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { TEXT_COLORS } from '../../src/mail/text-colors.js';
 
 const css = readFileSync(path.join(import.meta.dirname, '../../public/css/app.css'), 'utf8');
 
@@ -20,6 +21,19 @@ const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16
   .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
   .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+
+test('colours in a message: black goes with every pale and medium background, white with every dark one, 4.5:1 or more', () => {
+  const low = [];
+  const check = (text, back, what) => { if (ratio(text, back) < 4.5) low.push(`${what}: ${ratio(text, back).toFixed(2)}`); };
+  const { text, background } = TEXT_COLORS;
+  for (const [name, back] of Object.entries(background)) {
+    if (/-(pale|medium)$/.test(name)) for (const [which, black] of [['black', text.black], ['the default colour', '#0a2540']]) check(black, back, `${which} on ${name}`);
+    else check(text.white, back, `white on ${name}`);
+  }
+  for (const [name, color] of Object.entries(text)) if (/-(dark|deep)$|^black$/.test(name)) check(color, '#ffffff', `${name} on the paper`);
+  assert.equal(Object.keys(background).length, 37);
+  assert.deepEqual(low, []);
+});
 
 for (const [name, theme, onPrimary] of [['light', light, 7], ['dark', dark, 6]]) { // dark: purple must also stand out on black, so white on it stops short of 7
   test(`high contrast, ${name}: text is 7:1 or more, lines and marks 3:1 or more`, () => {

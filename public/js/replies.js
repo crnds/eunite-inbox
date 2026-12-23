@@ -31,8 +31,8 @@ function editReply(reply = null, text = '') {
   });
 }
 
-/** The list of reply templates with New, Edit and Delete. */
-export async function manageReplies() {
+/** The list of reply templates with New, Edit and Delete: a section of Settings, and a dialog from the composer's menu. */
+export function repliesList() {
   const list = h('ul', { class: 'reply-list' });
   async function draw() {
     let items;
@@ -44,13 +44,12 @@ export async function manageReplies() {
         try { await api('DELETE', `replies/${r.id}`); forget(); draw(); } catch (error) { toast(error.message); }
       } }, t('Delete')))) : [h('li', { class: 'hint' }, t('No reply templates yet.'))]));
   }
-  openDialog({
-    title: t('Reply Templates'), cancel: t('Close'), wide: true,
-    body: [h('p', { class: 'hint' }, t('Texts for answers you write often. In a mail, choose Reply Templates to put one in.')),
-      list, h('button', { type: 'button', onclick: async () => { if (await editReply()) draw(); } }, icon('plus'), t('New reply template'))],
-  });
   draw();
+  return [h('p', { class: 'hint' }, t('Texts for answers you write often. In a mail, choose Reply Templates to put one in.')),
+    list, h('button', { type: 'button', onclick: async () => { if (await editReply()) draw(); } }, icon('plus'), t('New reply template'))];
 }
+
+const manageReplies = () => openDialog({ title: t('Reply Templates'), cancel: t('Close'), wide: true, body: repliesList() });
 
 /** The menu under the composer's Reply Templates button. */
 export async function repliesMenu(anchor, { insert, currentText }) {

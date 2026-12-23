@@ -4,6 +4,7 @@ import { simpleParser } from 'mailparser';
 import { cleanMessage, cleanSignature, isEmptySignature, signatureParts } from '../../src/mail/signature.js';
 import { buildMail } from '../../src/mail/send.js';
 import { TEXT_SIZES } from '../../src/mail/text-sizes.js';
+import { TEXT_COLORS } from '../../src/mail/text-colors.js';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
@@ -114,6 +115,23 @@ test('a message keeps the seven text sizes and no other style; a signature keeps
   assert.doesNotMatch(cleanSignature('<span style="font-size:18pt">Ann</span>'), /style/);
 });
 
+test('a message keeps the palette’s backgrounds and no others; a signature keeps none', () => {
+  const written = (color) => cleanMessage(`<span style="background-color: ${color}">x</span>`);
+  for (const hex of Object.values(TEXT_COLORS.background)) {
+    const rgb = `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+    for (const color of [hex, rgb]) assert.equal(written(color), `<span style="background-color:${color}">x</span>`);
+  }
+  for (const color of ['#ffffff', 'red', 'rgb(253, 224, 72)', 'rgba(253, 224, 71, .5)', '#fde04700', 'url(https://t.test/a.png)']) assert.equal(written(color), '<span>x</span>', color);
+  assert.equal(cleanMessage('<span style="background: #fde047 url(https://t.test/a.png); color: #b3122f">x</span>'), '<span>x</span>');
+  assert.doesNotMatch(cleanSignature('<span style="background-color:#fde047">Ann</span>'), /style/);
+});
+
+test('a message goes out with its text and background colours', async () => {
+  const { raw } = await buildMail(sender, reply({ html: cleanMessage('<font color="#ffffff">white <span style="background-color: rgb(0, 82, 168);">on blue</span></font>') }), original);
+  const { html } = await simpleParser(raw);
+  assert.match(html, /<font color="#ffffff">white <span style="background-color:rgb\(0, 82, 168\)">on blue<\/span><\/font>/);
+});
+
 test('text sizes: seven, as in Zimbra, 14 the default', () => {
   assert.deepEqual(TEXT_SIZES, { sizes: [8, 10, 12, 14, 18, 24, 36], standard: 14 });
 });
@@ -121,5 +139,5 @@ test('text sizes: seven, as in Zimbra, 14 the default', () => {
 test('a message goes out at 14 pt, with the sizes the agent chose', async () => {
   const { raw } = await buildMail(sender, reply({ html: cleanMessage('Hello <span style="font-size: 24pt;">big</span>'), signature: '<p>Ann</p>' }), original);
   const { html } = await simpleParser(raw);
-  assert.match(html, /<div style="font-size:14pt">Hello <span style="font-size:24pt">big<\/span><\/div><br><div class="signature">/);
+  assert.match(html, /<div class="mail-text" style="font-size:14pt">Hello <span style="font-size:24pt">big<\/span><\/div><br><div class="signature">/);
 });

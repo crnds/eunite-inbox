@@ -71,7 +71,7 @@ test('the server’s messages have Thai too', async () => {
   for (const m of read('src/mail/zimbra.js').matchAll(/^  '[\w.]+': '((?:[^'\\]|\\.)*)'/gm)) messages.add(unquote(m[1])); // REFUSED
   messages.add('Something went wrong on the server. Try again.');
   const translated = (message) => TH_SERVER[message] || TH_SERVER_PATTERNS.some(([pattern]) => pattern.test(message));
-  const ignored = ['The mail server did not accept the copy']; // logged only
+  const ignored = ['The mail server did not accept the copy', 'The mail server did not accept the draft', 'The mail server did not delete the draft']; // logged only
   assert.deepEqual([...messages].filter((m) => !ignored.includes(m) && !translated(m)), [], 'add these to TH_SERVER in public/js/i18n/th.js');
   // Messages with a changing part, as the server writes them.
   for (const sample of ['Attachments can be up to 25 MB in total.', '“abc” is not a domain like @abc.com or an email address like john@abc.com.',

@@ -307,6 +307,28 @@
     "Not sent. Your draft is kept: open the mail again to go on writing.": "ยังไม่ได้ส่ง เก็บฉบับร่างไว้แล้ว เปิดอีเมลอีกครั้งเพื่อเขียนต่อ",
     "Not sent: {reason} Your draft is kept.": "ยังไม่ได้ส่ง: {reason} เก็บฉบับร่างไว้แล้ว",
     "Suggested people": "รายชื่อที่แนะนำ",
+    "Save draft": "บันทึกร่าง",
+    "Save this mail as a draft?": "บันทึกอีเมลนี้เป็นฉบับร่างหรือไม่",
+    "It has not been sent. Save it in Drafts to go on later, or discard it.": "อีเมลนี้ยังไม่ได้ส่ง บันทึกไว้ในฉบับร่างเพื่อเขียนต่อภายหลัง หรือทิ้ง",
+    "Save your changes to this draft?": "บันทึกการแก้ไขฉบับร่างนี้หรือไม่",
+    "Without saving, the draft stays in Drafts as it was before.": "ถ้าไม่บันทึก ฉบับร่างจะอยู่ในฉบับร่างเหมือนเดิมก่อนแก้ไข",
+    "Discard changes": "ทิ้งการแก้ไข",
+    "Save in the Drafts folder on the mail server": "บันทึกไว้ในโฟลเดอร์ฉบับร่างบนเซิร์ฟเวอร์อีเมล",
+    "Saving…": "กำลังบันทึก…",
+    "Saved in Drafts": "บันทึกในฉบับร่างแล้ว",
+    "The draft was not saved in Drafts: {reason} Your text is kept.": "ยังไม่ได้บันทึกในฉบับร่าง: {reason} เก็บข้อความของคุณไว้แล้ว",
+    "Open": "เปิด",
+    "Draft": "ฉบับร่าง",
+    "Continue writing": "เขียนต่อ",
+    "How drafts are kept from being sent twice": "การป้องกันไม่ให้ฉบับร่างถูกส่งซ้ำ",
+    "Sent, changed or deleted somewhere else": "ถูกส่ง แก้ไข หรือลบจากที่อื่น",
+    "If a draft was already sent, changed or deleted in the webmail, in Outlook or on a phone, the app does not send it again and tells you why.": "ถ้าฉบับร่างถูกส่ง แก้ไข หรือลบไปแล้วในเว็บเมล Outlook หรือโทรศัพท์ แอปจะไม่ส่งซ้ำและแจ้งเหตุผลให้ทราบ",
+    "Scheduled mails": "อีเมลที่ตั้งเวลาส่งไว้",
+    "The mail server keeps mails that wait for their time in this folder too. They do not open as drafts here. Change their time or cancel them under Scheduled.": "เซิร์ฟเวอร์อีเมลเก็บอีเมลที่รอเวลาส่งไว้ในโฟลเดอร์นี้ด้วย แอปจะไม่เปิดอีเมลเหล่านี้เป็นฉบับร่าง เปลี่ยนเวลาหรือยกเลิกได้ที่ตั้งเวลาส่งไว้",
+    "Cancelled mails": "อีเมลที่ยกเลิกการตั้งเวลา",
+    "If you schedule a saved draft and then cancel it, the whole mail comes back to Drafts, with its files.": "ถ้าตั้งเวลาส่งฉบับร่างที่บันทึกไว้แล้วยกเลิก อีเมลทั้งฉบับพร้อมไฟล์แนบจะกลับมาอยู่ในฉบับร่าง",
+    "The original mail is included below your message.": "อีเมลต้นฉบับอยู่ใต้ข้อความของคุณ",
+    "Cancelled. The mail is back in Drafts.": "ยกเลิกแล้ว อีเมลกลับไปอยู่ในฉบับร่าง",
     // ---- groups, tags and reply templates ----
     "e.g. @abc.com or ABC Company": "เช่น @abc.com หรือ บริษัท ABC",
     "@abc.com or john@abc.com": "@abc.com หรือ john@abc.com",
@@ -507,6 +529,17 @@
     "Font size": "ขนาดตัวอักษร",
     "{n}pt": "{n}pt",
     "{n}px": "{n}px",
+    "Text colour": "สีตัวอักษร",
+    "Background colour": "สีพื้นหลังข้อความ",
+    "Default colour": "สีปกติ",
+    "No background": "ไม่มีสีพื้นหลัง",
+    "Yellow": "เหลือง",
+    "Black": "ดำ",
+    "White": "ขาว",
+    "{colour}, pale": "{colour}อ่อน",
+    "{colour}, medium": "{colour}กลาง",
+    "{colour}, dark": "{colour}เข้ม",
+    "{colour}, very dark": "{colour}เข้มมาก",
     "Bold": "ตัวหนา",
     "Italic": "ตัวเอียง",
     "Underline": "ขีดเส้นใต้",
@@ -624,6 +657,13 @@
     "Your signature is not saved on this account, so none was added.": "ยังไม่ได้บันทึกลายเซ็นในบัญชีนี้ จึงไม่ได้เพิ่มลายเซ็น",
     "Sent, but no copy was saved in the Sent folder.": "ส่งแล้ว แต่ไม่ได้บันทึกสำเนาไว้ในโฟลเดอร์ส่งแล้ว",
     "Not part of the demo.": "ไม่มีในตัวอย่างนี้",
+    // Save draft (the Drafts folder on the mail server)
+    "This draft is no longer in the Drafts folder: it was sent, changed or deleted somewhere else. Copy your text into a new mail to go on.": "ฉบับร่างนี้ไม่อยู่ในโฟลเดอร์ฉบับร่างแล้ว เพราะถูกส่ง แก้ไข หรือลบจากที่อื่น คัดลอกข้อความของคุณไปใส่อีเมลใหม่เพื่อเขียนต่อ",
+    "This mail is scheduled. Open it under Scheduled to change its time or to cancel it.": "อีเมลนี้ตั้งเวลาส่งไว้ เปิดจากตั้งเวลาส่งไว้เพื่อเปลี่ยนเวลาหรือยกเลิก",
+    "An older version of this draft is still in the Drafts folder. Delete it there.": "ฉบับร่างเดิมยังอยู่ในโฟลเดอร์ฉบับร่าง ลบออกจากที่นั่น",
+    "Sent, but the draft is still in the Drafts folder. Delete it there, so nobody sends it again.": "ส่งแล้ว แต่ฉบับร่างยังอยู่ในโฟลเดอร์ฉบับร่าง ลบออกจากที่นั่นเพื่อไม่ให้ส่งซ้ำ",
+    "The draft is still in the Drafts folder. Delete it there, so nobody sends it again.": "ฉบับร่างยังอยู่ในโฟลเดอร์ฉบับร่าง ลบออกจากที่นั่นเพื่อไม่ให้ส่งซ้ำ",
+    "The mail server did not accept the draft.": "เซิร์ฟเวอร์อีเมลไม่รับฉบับร่างนี้",
     // Schedule send (src/mail/zimbra.js, src/mail/schedule.js)
     "This mail server cannot schedule mail.": "เซิร์ฟเวอร์อีเมลนี้ตั้งเวลาส่งไม่ได้",
     "Choose a time within a year.": "เลือกเวลาภายในหนึ่งปี",
@@ -1341,6 +1381,18 @@
   // src/mail/text-sizes.js
   var TEXT_SIZES = { sizes: [8, 10, 12, 14, 18, 24, 36], standard: 14 };
 
+  // src/mail/text-colors.js
+  var NAMES = ["gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"];
+  var SHADES = {
+    // its rows
+    pale: ["#e2e8f0", "#fee2e2", "#ffedd5", "#fef3c7", "#dcfce7", "#ccfbf1", "#dbeafe", "#e6e2ff", "#fce7f3"],
+    medium: ["#b6c2d1", "#fca5a5", "#fdba74", "#fde047", "#86efac", "#5eead4", "#93c5fd", "#c4b5fd", "#f9a8d4"],
+    dark: ["#4a586b", "#b3122f", "#a84a00", "#7a5c00", "#0b6b33", "#086570", "#0052a8", "#3d25d6", "#a81c66"],
+    deep: ["#1f2a36", "#6b0f1f", "#5f2a00", "#463500", "#07401f", "#053d44", "#06305f", "#241685", "#630f3c"]
+  };
+  var grid = Object.fromEntries(Object.entries(SHADES).flatMap(([shade, colors]) => colors.map((hex, i) => [`${NAMES[i]}-${shade}`, hex])));
+  var TEXT_COLORS = { text: { black: "#000000", white: "#ffffff", ...grid }, background: { black: "#000000", ...grid } };
+
   // public/js/ui.js
   var icon = (name) => h("span", { class: `icon icon-${name}`, "aria-hidden": "true" });
   function leave(element) {
@@ -1413,10 +1465,14 @@
     buttons2[0]?.focus();
     return menu;
   }
-  function openDialog({ title, body, submit, danger = false, cancel = t("Cancel"), onSubmit, onClose, wide = false, kind = "" }) {
+  function openDialog({ title, body, submit, danger = false, cancel = t("Cancel"), other, onSubmit, onClose, wide = false, kind = "" }) {
     const titleId = `dialog-${Math.random().toString(36).slice(2)}`;
     const problem = h("p", { class: "problem", role: "alert" });
     const button = submit && h("button", { type: "submit", class: danger ? "danger" : "primary" }, submit);
+    const third = other && h("button", { type: "button", class: "other danger-text", onclick: () => {
+      other.run();
+      dialog.close();
+    } }, other.label);
     const form = h(
       "form",
       { class: "dialog-form", novalidate: true },
@@ -1426,6 +1482,7 @@
       h(
         "div",
         { class: "dialog-actions" },
+        third,
         h("button", { type: "button", class: submit ? "" : "primary", onclick: () => dialog.close() }, cancel),
         button
       )
@@ -1439,12 +1496,14 @@
       }
       problem.textContent = "";
       button.disabled = true;
+      if (third) third.disabled = true;
       try {
         if (await onSubmit() !== false) dialog.close();
       } catch (error) {
         problem.textContent = error.message;
       }
       if (button.isConnected) button.disabled = false;
+      if (third) third.disabled = false;
     });
     dialog.addEventListener("close", () => {
       leave(dialog);
@@ -1626,6 +1685,7 @@
   var drafts = /* @__PURE__ */ new Map();
   var scheduled = [];
   var nextScheduled = 1;
+  var savedDrafts = [];
   var COLORS = ["gray", "red", "orange", "green", "teal", "blue", "purple", "pink"];
   var SAMPLE_TAGS = [["Billing", "blue", ["Update our invoice address", "ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้"]], ["Payroll", "purple", ["Payroll export is missing two employees", "Payslips show the old logo"]]];
   var SAMPLE_GROUPS = [["@siamfoods.example", ["@siamfoods.example"]], ["Northwind", ["@northwind.example", "lena@fjordlogistik.example"]]];
@@ -1720,7 +1780,7 @@
     return saved;
   }
   var everything = () => [...conversations.flatMap((c) => c.messages.map((m) => ({ m, conversationId: c.id }))), ...archive.map((m) => ({ m, conversationId: null }))];
-  var findMail = (params) => params.get("folder") === SCHEDULED_FOLDER ? waitingMail(params.get("uid")) : everything().find(({ m }) => m.folder === params.get("folder") && m.uid === Number(params.get("uid")));
+  var findMail = (params) => params.get("folder") === SCHEDULED_FOLDER ? waitingMail(params.get("uid")) : params.get("folder") === "Drafts" ? savedDrafts.find((d) => d.m.uid === Number(params.get("uid"))) : everything().find(({ m }) => m.folder === params.get("folder") && m.uid === Number(params.get("uid")));
   function receiveNew() {
     const a = ARRIVALS[arrivals++ % ARRIVALS.length];
     conversations.push({ id: nextConversation++, manual: null, tags: [], messages: [makeMail({ from: person(a.from), to: [person("ann")], subject: a.subject, text: a.text, at: Date.now(), seen: false })] });
@@ -1754,9 +1814,10 @@
     }
   };
   var gone = () => new Refusal(404, "This conversation is no longer in the mailbox.");
-  function recipients(text) {
+  function recipients(text, incomplete = false) {
     return (text ?? "").split(/[,;]/).map((s) => s.trim()).filter(Boolean).map((entry) => {
       const [, name = "", address] = entry.match(/^(.*?)\s*<([^<>]+)>$/) ?? [null, "", entry];
+      if (incomplete && !/^[^\s@<>]+@[^\s@<>]+$/.test(address)) return { name: "", address: entry };
       if (!/^[^\s@<>]+@[^\s@<>]+$/.test(address)) throw new Refusal(400, `“${entry}” is not a valid email address.`);
       const known = everything().flatMap(({ m }) => [m.detail.from, ...m.recipients]).find((p) => p.address === address.toLowerCase());
       return { name: name || known?.name || "", address: address.toLowerCase() };
@@ -1769,19 +1830,24 @@ Date: ${new Date(m.receivedAt).toUTCString()}\r
 Content-Type: text/plain; charset=utf-8\r
 \r
 ${m.detail.text}`;
-  function written(form) {
-    const [to, cc, bcc] = ["to", "cc", "bcc"].map((f) => recipients(form.get(f)));
-    if (!to.length && !cc.length && !bcc.length) throw new Refusal(400, "Add at least one recipient.");
-    const files = form.getAll("files").map((f) => ({ name: f.name, blob: f }));
+  function written(form, incomplete = false) {
+    const [to, cc, bcc] = ["to", "cc", "bcc"].map((f) => recipients(form.get(f), incomplete));
+    if (!incomplete && !to.length && !cc.length && !bcc.length) throw new Refusal(400, "Add at least one recipient.");
+    const saved = form.get("savedUid") ? draftAt(form.get("savedUid"), { gone: true }) : null;
+    const files = [...saved ? JSON.parse(form.get("kept")).map((i) => saved.m.detail.files[i]) : [], ...form.getAll("files").map((f) => ({ name: f.name, blob: f }))];
     const together = mailList(form.get("mails"));
     const names = mailFileNames(together.map((m) => m.subject));
     together.forEach((ref, i) => {
       const m = everything().find((x) => x.m.folder === ref.folder && x.m.uid === ref.uid)?.m;
       if (m) files.push({ name: names[i], blob: new Blob([asFile(m)], { type: "message/rfc822" }) });
     });
-    const original = form.get("mode") === "new" ? null : findMail(form);
+    const mode = saved?.mode ?? form.get("mode");
+    const original = saved ? saved.original : mode === "new" ? null : findMail(form);
     let text = form.get("text");
-    if (original && form.get("mode") === "forward") {
+    const quoted = original && form.get("quote") !== "false";
+    if (saved) {
+      if (quoted) text += saved.quote;
+    } else if (original && mode === "forward") {
       text += `
 
 ---------- Forwarded message ----------
@@ -1790,21 +1856,38 @@ Subject: ${original.m.subject}
 
 ${original.m.detail.text}`;
       files.push(...original.m.detail.files);
-    } else if (original) {
+    } else if (quoted) {
       text += `
 
 ${original.m.fromName} wrote:
 ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
-    return { original, mail: makeMail({ from: person("ann"), to, cc, bcc, subject: form.get("subject"), text, at: Date.now(), files }) };
+    return { original, mode, saved, quoted, quote: text.slice(form.get("text").length), mail: makeMail({ from: person("ann"), to, cc, bcc, subject: form.get("subject"), text, at: Date.now(), files }) };
+  }
+  var draftAt = (uid, { gone: gone2 = false } = {}) => {
+    const found = savedDrafts.find((d) => d.m.uid === Number(uid));
+    if (!found || found.gone && !gone2) throw new Refusal(404, "This draft is no longer in the Drafts folder: it was sent, changed or deleted somewhere else. Copy your text into a new mail to go on.");
+    return found;
+  };
+  function answerDrafts(method, params, form) {
+    if (method === "GET") {
+      const { m, fields, quoted: quoted2, quote: quote2 } = draftAt(params.get("uid"));
+      return { ...fields, quoteHtml: quoted2 ? escape2(quote2).replace(/\n/g, "<br>") : null, files: m.detail.files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size })) };
+    }
+    const { mail, original, mode, saved, quoted, quote } = written(form, true);
+    savedDrafts = [...savedDrafts.filter((d) => d !== saved), { m: { ...mail, folder: "Drafts" }, original, mode, quoted, quote, fields: Object.fromEntries(["to", "cc", "bcc", "subject", "html"].map((f) => [f, form.get(f)])) }];
+    drafts.delete(form.get("draftKey"));
+    changed();
+    return { folder: "Drafts", uid: mail.uid, warnings: [] };
   }
   function waitingMail(id) {
     const m = scheduled.find((x) => x.id === id);
     return m && { m: { ...written(m.form).mail, folder: SCHEDULED_FOLDER, uid: Number(id) } };
   }
   function send(form, scheduledFor = null) {
-    const { original, mail } = written(form);
-    let c = form.get("mode") === "reply" && original?.conversationId ? db.conversation(1, original.conversationId) : null;
+    const { original, mode, saved, mail } = written(form);
+    if (saved) saved.gone = true;
+    let c = mode === "reply" && original?.conversationId ? db.conversation(1, original.conversationId) : null;
     if (!c) conversations.push(c = { id: nextConversation++, manual: null, tags: [], messages: [] });
     if (scheduledFor) mail.detail.scheduledFor = scheduledFor;
     c.messages.push(mail);
@@ -1825,6 +1908,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const to = ["to", "cc", "bcc"].flatMap((f) => recipients(body.get(f)));
       if (!to.length) throw new Refusal(400, "Add at least one recipient.");
       const m2 = { id: String(nextScheduled++), at: Number(body.get("at")), chosen: Number(body.get("at")), subject: body.get("subject"), to, form: body, conversationId: body.get("mode") === "reply" ? findMail(body)?.conversationId ?? null : null };
+      const saved = body.get("savedUid") ? draftAt(body.get("savedUid")) : null;
+      if (saved) {
+        saved.gone = true;
+        m2.conversationId = saved.mode === "reply" ? saved.original?.conversationId ?? null : null;
+      }
       scheduled.push(m2);
       drafts.delete(body.get("draftKey"));
       plan(m2);
@@ -1843,6 +1931,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     clearTimeout(m.timer);
     scheduled = scheduled.filter((x) => x !== m);
     changed();
+    if (m.form.get("savedUid")) return { key: null, kept: false, files: 0, saved: answerDrafts("POST", null, m.form) };
     const key = m.form.get("draftKey");
     if (drafts.has(key)) return { key, kept: false, files: 0 };
     drafts.set(key, { ...Object.fromEntries(["to", "cc", "bcc", "subject", "html"].map((f) => [f, m.form.get(f)])), quote: m.form.get("quoteState"), signature: m.form.get("signed") === "true", mails: mailList(m.form.get("mails")) });
@@ -1929,7 +2018,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         return { ok: true };
       }
       if (!signedIn) throw new Refusal(401, "Sign in to continue.");
-      return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, canSchedule: true, lastSync: Date.now() };
+      return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now() };
     }
     if (path === "conversations") {
       const limit = Number(params.get("limit")) || 100;
@@ -1991,11 +2080,17 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       };
     }
     if (path === "search/local") return searchConversations(config, db, mailbox, params.get("q"), 200, Date.now(), { unread: params.get("unread") === "true", attachments: params.get("attachments") === "true", reverse: params.get("reverse") === "true" });
-    if (path === "folders") return { items: [] };
+    if (path === "folders") return { items: [{ path: "Drafts", name: "Drafts", delimiter: "/", role: "drafts" }] };
+    if (path === "folder") {
+      const items = savedDrafts.filter((d) => !d.gone).map(({ m }) => ({ folder: m.folder, uid: m.uid, mine: true, seen: true, hasAttachments: m.hasAttachments, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId: null }));
+      return { folder: "Drafts", total: items.length, page: 0, pageSize: 50, items: items.sort((a, b) => b.receivedAt - a.receivedAt) };
+    }
+    if (path === "drafts") return answerDrafts(method, params, body);
     if (path === "backup") return { conversations: 0, tags: 0, replies: 0, signature: false, unmatched: 0 };
     if (path === "mail/move") {
       const gone2 = new Set(body.ids ?? []);
       conversations = conversations.filter((c) => !gone2.has(c.id));
+      for (const ref of body.items ?? []) if (ref.folder === "Drafts") savedDrafts = savedDrafts.filter((d) => d.m.uid !== ref.uid);
       changed();
       return { moved: [] };
     }
@@ -2215,7 +2310,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       return dialog;
     });
   }
-  async function manageReplies() {
+  function repliesList() {
     const list2 = h("ul", { class: "reply-list" });
     async function draw() {
       let items;
@@ -2243,20 +2338,16 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         } }, t("Delete"))
       )) : [h("li", { class: "hint" }, t("No reply templates yet."))]);
     }
-    openDialog({
-      title: t("Reply Templates"),
-      cancel: t("Close"),
-      wide: true,
-      body: [
-        h("p", { class: "hint" }, t("Texts for answers you write often. In a mail, choose Reply Templates to put one in.")),
-        list2,
-        h("button", { type: "button", onclick: async () => {
-          if (await editReply()) draw();
-        } }, icon("plus"), t("New reply template"))
-      ]
-    });
     draw();
+    return [
+      h("p", { class: "hint" }, t("Texts for answers you write often. In a mail, choose Reply Templates to put one in.")),
+      list2,
+      h("button", { type: "button", onclick: async () => {
+        if (await editReply()) draw();
+      } }, icon("plus"), t("New reply template"))
+    ];
   }
+  var manageReplies = () => openDialog({ title: t("Reply Templates"), cancel: t("Close"), wide: true, body: repliesList() });
   async function repliesMenu(anchor, { insert, currentText }) {
     let items = [];
     try {
@@ -2280,6 +2371,126 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       entry(t("Manage reply templates…"), manageReplies)
     ), { label: t("Reply Templates"), className: "menu-popover" });
     popover.element.querySelector("button")?.focus();
+  }
+
+  // public/js/tags.js
+  var COLOR_NAMES = { gray: "Gray", red: "Red", orange: "Orange", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple", pink: "Pink" };
+  var COLORS2 = Object.keys(COLOR_NAMES);
+  var tagDot = (tag) => h("span", { class: `dot tag-${tag.color}`, "aria-hidden": "true" });
+  function tagChip(tag, onRemove) {
+    return h(
+      "span",
+      { class: `chip tag-${tag.color}` },
+      tagDot(tag),
+      h("span", { class: "chip-name" }, tag.name),
+      onRemove && h("button", { type: "button", class: "chip-remove", title: t("Remove tag"), "aria-label": t("Remove tag {name}", { name: tag.name }), onclick: onRemove }, icon("close"))
+    );
+  }
+  function colorPicker(selected2) {
+    const inputs = COLORS2.map((c) => h("input", { type: "radio", name: "tag-color", value: c, checked: c === selected2 }));
+    return {
+      element: h("fieldset", { class: "swatches" }, h("legend", {}, t("Colour")), COLORS2.map((c, i) => h(
+        "label",
+        { class: `swatch tag-${c}`, title: t(COLOR_NAMES[c]) },
+        inputs[i],
+        h("span", { class: "sr" }, t(COLOR_NAMES[c]))
+      ))),
+      value: () => inputs.find((input) => input.checked)?.value ?? selected2
+    };
+  }
+  function editTag({ tag = null, name = "", used = [] } = {}) {
+    return new Promise((resolve) => {
+      let saved = null;
+      const fresh = ["blue", "green", "orange", "purple", "teal", "pink", "red", "gray"].find((c) => !used.includes(c)) ?? "blue";
+      const colours = colorPicker(tag?.color ?? fresh);
+      const input = h("input", { id: "tag-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: tag?.name ?? name });
+      const dialog = openDialog({
+        title: tag ? t("Edit tag") : t("New tag"),
+        submit: tag ? t("Save") : t("Create tag"),
+        body: [
+          h("label", { for: "tag-name" }, t("Name")),
+          input,
+          colours.element
+        ],
+        async onSubmit() {
+          const color = colours.value();
+          saved = tag ? await api("PATCH", `tags/${tag.id}`, { name: input.value, color }) : await api("POST", "tags", { name: input.value, color });
+        },
+        onClose: () => resolve(saved)
+      });
+      input.focus();
+      input.select();
+    });
+  }
+  function deleteTag(tag, count) {
+    return new Promise((resolve) => {
+      let done = false;
+      openDialog({
+        title: t("Delete the tag “{name}”?", { name: tag.name }),
+        body: h("p", {}, count ? t("It is removed from {n} conversations. The conversations and their mail stay as they are.", { n: count }) : t("No conversation has this tag. Mail is not affected.")),
+        submit: t("Delete tag"),
+        danger: true,
+        async onSubmit() {
+          await api("DELETE", `tags/${tag.id}`);
+          done = true;
+        },
+        onClose: () => resolve(done)
+      });
+    });
+  }
+  function pickTags(anchor, o) {
+    const selected2 = new Set(o.selected);
+    const filter = h("input", { type: "search", placeholder: t("Find or create a tag"), "aria-label": t("Find or create a tag"), autocomplete: "off" });
+    const list2 = h("ul", { class: "picker-list" });
+    const create = h("button", { type: "button", class: "menu-item picker-create" });
+    const typed = () => filter.value.replace(/\s+/g, " ").trim();
+    function draw() {
+      const q = typed().toLowerCase();
+      const shown = o.tags.filter((tg) => tg.name.toLowerCase().includes(q));
+      list2.replaceChildren(...shown.map((tg) => h("li", {}, h(
+        "label",
+        { class: "menu-item picker-item" },
+        h("input", { type: "checkbox", checked: selected2.has(tg.id), onchange: (e) => toggle(tg, e.target.checked) }),
+        tagDot(tg),
+        h("span", { class: "chip-name" }, tg.name)
+      ))));
+      if (!shown.length) list2.append(h("li", { class: "picker-empty" }, o.tags.length ? t("No tag has that name.") : t("You have no tags yet.")));
+      create.hidden = o.tags.some((tg) => tg.name.toLowerCase() === q);
+      create.replaceChildren(icon("plus"), q ? t("Create “{name}”", { name: typed() }) : t("Create a new tag"));
+    }
+    async function toggle(tag, on) {
+      if (on) selected2.add(tag.id);
+      else selected2.delete(tag.id);
+      try {
+        await o.onChange([...selected2]);
+      } catch {
+        if (on) selected2.delete(tag.id);
+        else selected2.add(tag.id);
+        draw();
+      }
+    }
+    create.addEventListener("click", async () => {
+      const name = typed();
+      picker.close();
+      const tag = await o.onCreate(name);
+      if (tag) {
+        selected2.add(tag.id);
+        await o.onChange([...selected2]);
+      }
+    });
+    filter.addEventListener("input", draw);
+    filter.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      const q = typed().toLowerCase();
+      const exact = o.tags.find((tg) => tg.name.toLowerCase() === q);
+      if (exact) toggle(exact, !selected2.has(exact.id)).then(draw);
+      else if (q) create.click();
+    });
+    draw();
+    const picker = openPopover(anchor, h("div", { class: "picker" }, h("p", { class: "picker-title" }, t("Tag this conversation")), filter, list2, create), { label: t("Tags"), className: "picker-popover" });
+    filter.focus();
+    return picker;
   }
 
   // public/js/signature.js
@@ -2309,15 +2520,38 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       sizeSheet = new CSSStyleSheet();
       document.adoptedStyleSheets.push(sizeSheet);
     }
-    sizeSheet.replaceSync([`.signature-editor.compose-editor { font-size: ${standard}pt; }`, ...sizes.map((pt) => `.compose-editor font[face^="pt${pt},"] { font-size: ${pt}pt; }`)].join("\n"));
+    sizeSheet.replaceSync([`.signature-editor.compose-editor { font-size: ${standard}pt; }`, ...sizes.map((pt) => `.compose-editor :is(font[face^="pt${pt},"], [style*="font-family: pt${pt},"]) { font-size: ${pt}pt; }`)].join("\n"));
   }
   var LEGACY_SIZES = { 1: 7.5, 2: 10, 3: 12, 4: 13.5, 5: 18, 6: 24, 7: 36 };
   var faceOf = (pt) => `pt${pt}, ${getComputedStyle(document.documentElement).getPropertyValue("--body").trim()}`;
   var sizeInFace = (face) => Number(/^["']?pt(\d+)\b/.exec(face ?? "")?.[1]) || null;
+  var styleOf = (element, name) => new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([^;]+)`, "i").exec(element.getAttribute("style") ?? "")?.[1].trim() ?? null;
   function ownSize(element) {
-    const pt = sizeInFace(element.getAttribute("face")) ?? (Number(/(?:^|;)\s*font-size\s*:\s*([\d.]+)pt/i.exec(element.getAttribute("style") ?? "")?.[1]) || null) ?? (element.tagName === "FONT" && LEGACY_SIZES[element.getAttribute("size")]) ?? null;
+    const pt = sizeInFace(styleOf(element, "font-family")) ?? sizeInFace(element.getAttribute("face")) ?? (Number(/^([\d.]+)pt$/i.exec(styleOf(element, "font-size"))?.[1]) || null) ?? (element.tagName === "FONT" && LEGACY_SIZES[element.getAttribute("size")]) ?? null;
     return pt ? SIZE_LIST.reduce((best, x) => Math.abs(x - pt) < Math.abs(best - pt) ? x : best) : null;
   }
+  var COLORS3 = { text: {}, background: {} };
+  function useTextColors(given) {
+    COLORS3 = given;
+  }
+  function colorWord(name) {
+    const [hue, shade] = name.split("-");
+    const colour = { black: t("Black"), white: t("White"), yellow: t("Yellow") }[hue] ?? t(COLOR_NAMES[hue]);
+    return shade ? { pale: t("{colour}, pale", { colour }), medium: t("{colour}, medium", { colour }), dark: t("{colour}, dark", { colour }), deep: t("{colour}, very dark", { colour }) }[shade] : colour;
+  }
+  function hexOf(color) {
+    if (/^#[0-9a-f]{6}$/i.test(color ?? "")) return color.toLowerCase();
+    const rgb = /^rgb\((\d+), ?(\d+), ?(\d+)\)$/.exec(color ?? "");
+    return rgb && `#${rgb.slice(1).map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`;
+  }
+  var nameIn = (palette, hex) => Object.keys(palette).find((name) => palette[name] === hex) ?? null;
+  function ownMark(element) {
+    const style = styleOf(element, "background-color");
+    const name = style ? nameIn(COLORS3.background, hexOf(style)) : /(?:^|\s)mark-([a-z-]+)/.exec(element.getAttribute("class") ?? "")?.[1];
+    return name && Object.hasOwn(COLORS3.background, name) ? name : null;
+  }
+  var isMarked = (element) => Boolean(element && (ownMark(element) || isMarked(element.parentElement)));
+  var NO_TEXT = /* @__PURE__ */ new Set(["TABLE", "TBODY", "TR", "UL", "OL", "IMG", "BR"]);
   function copy(from, into, sizes = null) {
     for (const node of from.childNodes) {
       if (node.nodeType === Node.TEXT_NODE) {
@@ -2337,17 +2571,24 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }
       into.append(element);
       const size = sizes && ownSize(node);
-      if (!size) {
+      const mark = sizes && !NO_TEXT.has(node.tagName) && ownMark(node);
+      const styled = sizes && !NO_TEXT.has(node.tagName) && hexOf(styleOf(node, "color"));
+      const ink = styled && (sizes === "mail" || nameIn(COLORS3.text, styled) && (!/^#(000000|ffffff)$/.test(styled) || isMarked(node))) ? styled : null;
+      if (!size && !mark && !ink) {
         copy(node, element, sizes);
         continue;
       }
-      element.removeAttribute("size");
+      if (size) element.removeAttribute("size");
       const typeface = element.getAttribute("face") && !sizeInFace(element.getAttribute("face"));
       const font = node.tagName === "FONT" && !typeface ? element : element.appendChild(document.createElement("font"));
-      if (sizes === "edit") font.setAttribute("face", faceOf(size));
-      else {
+      if (ink) font.setAttribute("color", ink);
+      if (sizes === "edit") {
+        if (size) font.setAttribute("face", faceOf(size));
+        if (mark) font.className = `mark-${mark}`;
+      } else {
         if (sizeInFace(font.getAttribute("face"))) font.removeAttribute("face");
-        font.style.fontSize = `${size}pt`;
+        if (size) font.style.fontSize = `${size}pt`;
+        if (mark) font.style.backgroundColor = COLORS3.background[mark];
       }
       copy(node, font, sizes);
     }
@@ -2455,6 +2696,20 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const area = h("div", { class: `signature-editor${compose ? " compose-editor" : ""}`, contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": label, spellcheck: "true" });
     const nodes = (from) => signatureNodes(from, compose ? "edit" : null);
     area.append(nodes(html));
+    function showStyles() {
+      if (!compose) return;
+      for (const element of area.querySelectorAll('[style], [class*="mark-"]')) {
+        if (element.hasAttribute("style") && element.style.cssText === element.getAttribute("style")) continue;
+        const [mark2, color, family] = [ownMark(element), hexOf(styleOf(element, "color")), styleOf(element, "font-family")];
+        element.removeAttribute("style");
+        if (element.classList.length) element.removeAttribute("class");
+        if (mark2) element.style.backgroundColor = COLORS3.background[mark2];
+        if (sizeInFace(family)) element.style.fontFamily = family;
+        if (color && element.tagName !== "A" && color !== hexOf(getComputedStyle(element).color)) element.style.color = color;
+      }
+    }
+    showStyles();
+    area.addEventListener("input", showStyles);
     let picked = null;
     let lastRange = null;
     const remember = () => {
@@ -2462,7 +2717,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (sel.rangeCount && area.contains(sel.anchorNode)) lastRange = sel.getRangeAt(0).cloneRange();
     };
     document.addEventListener("selectionchange", remember);
-    const run = (command, value = null) => {
+    const backToText = () => {
       const sel = getSelection();
       if (document.activeElement !== area || !sel.rangeCount || !area.contains(sel.anchorNode)) {
         area.focus();
@@ -2471,7 +2726,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           sel.addRange(lastRange);
         }
       }
-      document.execCommand("styleWithCSS", false, false);
+      return sel;
+    };
+    const run = (command, value = null, css = false) => {
+      const sel = backToText();
+      document.execCommand("styleWithCSS", false, css);
       const keep = /List$/.test(command) && sel.isCollapsed ? caretOffset() : null;
       document.execCommand(command, false, value);
       if (keep !== null && caretOffset() !== keep) placeCaret(keep);
@@ -2501,12 +2760,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       box.append(content);
       run("insertHTML", serialize(box, compose ? "edit" : null));
     };
+    const keepCursor = (menu) => menu.element.addEventListener("mousedown", (e) => e.preventDefault());
     function choose(button, label2, choices, current, act, end = false) {
       const items = choices.map(([value, words3]) => h("button", { type: "button", class: "menu-item", "aria-current": value === current ? "true" : null, onclick: () => {
         menu.close();
         act(value);
       } }, words3));
       const menu = openPopover(button, h("div", { class: "menu size-menu" }, items), { label: label2, className: "menu-popover", end });
+      keepCursor(menu);
       menu.element.addEventListener("keydown", (e) => {
         const step2 = { ArrowDown: 1, ArrowUp: -1 }[e.key];
         if (!step2) return;
@@ -2528,14 +2789,198 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       sizeButton.textContent = text;
       sizeButton.setAttribute("aria-label", `${t("Font size")}: ${text}`);
     }
-    const chooseSize = () => choose(sizeButton, t("Font size"), SIZE_LIST.map((pt) => [pt, t("{n}pt", { n: pt })]), size, (pt) => {
-      run("fontName", faceOf(pt));
-      drawSize();
-    });
+    const chooseSize = () => choose(sizeButton, t("Font size"), SIZE_LIST.map((pt) => [pt, t("{n}pt", { n: pt })]), size, (pt) => style("size", pt));
     if (compose) {
       drawSize();
       document.addEventListener("selectionchange", drawSize);
       area.addEventListener("input", drawSize);
+    }
+    const colorButton = (label2, sign, open) => h(
+      "button",
+      { type: "button", class: "tool tool-color", "aria-haspopup": "dialog", title: label2, "aria-label": label2, onmousedown: (e) => e.preventDefault(), onclick: open },
+      sign,
+      h("span", { class: "color-bar", "aria-hidden": "true" })
+    );
+    const inkButton = colorButton(
+      t("Text colour"),
+      h("span", { class: "color-letter", "aria-hidden": "true" }, "A"),
+      () => chooseColor(inkButton, t("Text colour"), t("Default colour"), COLORS3.text, ink, (name) => style("ink", COLORS3.text[name] ?? null))
+    );
+    const markButton = colorButton(
+      t("Background colour"),
+      icon("marker"),
+      () => chooseColor(markButton, t("Background colour"), t("No background"), COLORS3.background, mark, (name) => style("mark", name))
+    );
+    let ink = null;
+    let mark = null;
+    function drawColors() {
+      const sel = getSelection();
+      if (!sel.rangeCount || !area.contains(sel.anchorNode)) return;
+      const front = hexOf(document.queryCommandValue("foreColor"));
+      ink = nameIn(COLORS3.text, front);
+      mark = nameIn(COLORS3.background, hexOf(document.queryCommandValue("backColor")));
+      const draw = (button, label2, name, color) => {
+        button.lastChild.style.backgroundColor = color ?? "";
+        button.setAttribute("aria-label", name ? `${label2}: ${colorWord(name)}` : label2);
+      };
+      draw(inkButton, t("Text colour"), ink, front);
+      draw(markButton, t("Background colour"), mark, COLORS3.background[mark]);
+    }
+    if (compose) {
+      document.addEventListener("selectionchange", drawColors);
+      area.addEventListener("input", drawColors);
+    }
+    function chooseColor(button, label2, none, palette, current, act) {
+      const choice2 = (name, attributes, ...content) => h("button", { type: "button", "aria-current": name === current ? "true" : null, onclick: () => {
+        menu.close();
+        act(name);
+      }, ...attributes }, content);
+      const items = [choice2(null, { class: "menu-item" }, none), ...Object.entries(palette).map(([name, color]) => {
+        const swatch = choice2(name, { class: "color-swatch", title: colorWord(name), "aria-label": colorWord(name) });
+        swatch.style.backgroundColor = color;
+        return swatch;
+      })];
+      const top = 1 + Object.keys(palette).filter((name) => !name.includes("-")).length;
+      const menu = openPopover(button, h("div", { class: "menu color-menu" }, h("div", { class: "color-top" }, items.slice(0, top)), h("div", { class: "color-grid" }, items.slice(top))), { label: label2, className: "menu-popover" });
+      keepCursor(menu);
+      menu.element.addEventListener("keydown", (e) => {
+        const at2 = items.indexOf(document.activeElement);
+        const columns = 9;
+        const to = { ArrowRight: at2 + 1, ArrowLeft: at2 - 1, ArrowDown: at2 < top ? top : at2 + columns, ArrowUp: at2 < top + columns ? 0 : at2 - columns }[e.key];
+        if (to === void 0) return;
+        e.preventDefault();
+        items[to]?.focus();
+      });
+      (items.find((item) => item.hasAttribute("aria-current")) ?? items[0]).focus();
+    }
+    const plainInk = () => getComputedStyle(area).color;
+    const linkInk = () => getComputedStyle(area.querySelector("a")).color;
+    const COMMANDS = {
+      size: (pt, css) => run("fontName", faceOf(pt), css),
+      ink: (hex, css) => run("foreColor", hex === "link" ? linkInk() : hex ?? plainInk(), css),
+      // For what is typed next, white: "transparent" does not end a background there. White is not in the list, so it stays out of the mail.
+      mark: (name, css) => run("hiliteColor", COLORS3.background[name] ?? (getSelection().isCollapsed ? "#ffffff" : "transparent"), css)
+    };
+    const textNodes = () => {
+      const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
+      const found = [];
+      while (walker.nextNode()) found.push(walker.currentNode);
+      return found;
+    };
+    function letters() {
+      const plain = hexOf(plainInk());
+      const purple = area.querySelector("a") && hexOf(linkInk());
+      return textNodes().flatMap((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        if (!range.getClientRects().length) return Array(node.data.length).fill(null);
+        const found = {};
+        for (let e = node.parentElement; e !== area; e = e.parentElement) {
+          found.size ??= ownSize(e) ?? void 0;
+          found.mark ??= ownMark(e) ?? void 0;
+          found.ink ??= hexOf(styleOf(e, "color")) ?? e.getAttribute("color") ?? (e.tagName === "A" ? "link" : void 0);
+          found.link ??= e.tagName === "A" || void 0;
+        }
+        const ink2 = found.link ? found.ink === purple ? "link" : found.ink : found.ink === plain ? null : found.ink ?? null;
+        return Array(node.data.length).fill({ size: found.size ?? STANDARD_SIZE, mark: found.mark ?? null, ink: ink2, link: Boolean(found.link) });
+      });
+    }
+    function lettersBefore(node, offset) {
+      const range = document.createRange();
+      range.selectNodeContents(area);
+      range.setEnd(node, offset);
+      return range.toString().length;
+    }
+    function selectLetters(from, to) {
+      const range = document.createRange();
+      let seen = 0;
+      let started = false;
+      for (const node of textNodes()) {
+        const end = seen + node.data.length;
+        if (!started && from < end) {
+          range.setStart(node, from - seen);
+          started = true;
+        }
+        if (started && to <= end) {
+          range.setEnd(node, to - seen);
+          break;
+        }
+        seen = end;
+      }
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+    }
+    function settle(wanted) {
+      const tried = /* @__PURE__ */ new Map();
+      for (let pass = 0; pass < 100; pass += 1) {
+        const now = letters();
+        let what;
+        const wrong = (i) => now[i] && wanted[i] && now[i][what] !== wanted[i][what] && !(tried.get(`${what}${i}`) >= 4);
+        let start2 = -1;
+        for (what of Object.keys(COMMANDS)) {
+          start2 = now.findIndex((_, i) => wrong(i));
+          if (start2 >= 0) break;
+        }
+        if (start2 < 0) return;
+        let end = start2 + 1;
+        while (end < now.length && wrong(end) && wanted[end][what] === wanted[start2][what]) end += 1;
+        const times = tried.get(`${what}${start2}`) ?? 0;
+        tried.set(`${what}${start2}`, times + 1);
+        selectLetters(start2, end);
+        COMMANDS[what](wanted[start2][what], times % 2 === 1);
+      }
+    }
+    const usual2 = (what, value, letter) => what === "ink" && value === null && letter?.link ? "link" : value;
+    let next = null;
+    const nextHere = () => {
+      const sel = getSelection();
+      next = { size, ink: COLORS3.text[ink] ?? null, mark, node: sel.anchorNode, offset: sel.anchorOffset };
+    };
+    function style(what, value) {
+      const sel = backToText();
+      if (sel.isCollapsed) {
+        COMMANDS[what](value);
+        drawSize();
+        drawColors();
+        nextHere();
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      const from = lettersBefore(range.startContainer, range.startOffset);
+      const to = from + range.toString().length;
+      const wanted = letters().map((was, i) => was && i >= from && i < to ? { ...was, [what]: usual2(what, value, was) } : was);
+      COMMANDS[what](value);
+      settle(wanted);
+      if (to > from) selectLetters(from, to);
+      drawSize();
+      drawColors();
+    }
+    if (compose) {
+      let typing = null;
+      area.addEventListener("beforeinput", (e) => {
+        const sel = getSelection();
+        typing = null;
+        if (!next || !sel.isCollapsed || sel.anchorNode !== next.node || sel.anchorOffset !== next.offset) {
+          next = null;
+          return;
+        }
+        if (e.inputType === "insertText" && !e.isComposing) typing = { was: letters(), at: lettersBefore(sel.anchorNode, sel.anchorOffset), as: next };
+      });
+      area.addEventListener("input", (e) => {
+        if (next && /^insert(Paragraph|LineBreak)$/.test(e.inputType)) {
+          nextHere();
+          return;
+        }
+        if (!typing) return;
+        const { was, at: at2, as } = typing;
+        typing = next = null;
+        const now = letters();
+        const count = now.length - was.length;
+        if (count < 1) return;
+        settle([...was.slice(0, at2), ...now.slice(at2, at2 + count).map((letter) => ({ size: as.size, ink: usual2("ink", as.ink, letter), mark: as.mark })), ...was.slice(at2)]);
+        selectLetters(at2, at2 + count);
+        getSelection().collapseToEnd();
+      });
     }
     async function insertImages(files) {
       for (const file of files) {
@@ -2656,6 +3101,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       tool("Bold", "bold", "B"),
       tool("Italic", "italic", "I"),
       tool("Underline", "underline", "U"),
+      compose && inkButton,
+      compose && markButton,
       h("button", { type: "button", class: "tool tool-list", title: t("Bulleted list"), "aria-label": t("Bulleted list"), onmousedown: (e) => e.preventDefault(), onclick: () => run("insertUnorderedList") }, `• ${t("List")}`),
       h("button", { type: "button", class: "tool tool-list", title: t("Numbered list"), "aria-label": t("Numbered list"), onmousedown: (e) => e.preventDefault(), onclick: () => run("insertOrderedList") }, `1. ${t("List")}`),
       linkButton,
@@ -2709,9 +3156,13 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         const empty = !area.textContent.trim() && !area.querySelector("img");
         if (empty) area.replaceChildren();
         area.append(...signatureLines(from));
+        showStyles();
         if (empty && document.activeElement === area) getSelection().collapse(area.firstChild, 0);
       },
-      setHtml: (value) => area.replaceChildren(nodes(value)),
+      setHtml: (value) => {
+        area.replaceChildren(nodes(value));
+        showStyles();
+      },
       appendHtml: (value) => {
         area.append(document.createElement("br"), nodes(value));
         area.dispatchEvent(new Event("input", { bubbles: true }));
@@ -3229,12 +3680,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           ),
           h(
             "fieldset",
-            { class: "replies-settings" },
-            h("legend", {}, t("Reply Templates")),
-            h("button", { type: "button", onclick: manageReplies }, t("Manage reply templates…"))
-          ),
-          h(
-            "fieldset",
             { class: "notify-settings" },
             h("legend", {}, t("Undo send")),
             h("label", { for: "send-delay" }, t("Wait before sending")),
@@ -3242,6 +3687,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             h("p", { class: "hint" }, t("Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only."))
           )
         ] },
+        { id: "replies", label: t("Reply Templates"), icon: "reply", content: [h("fieldset", { class: "replies-settings" }, h("legend", {}, t("Reply Templates")), repliesList())] },
         { id: "account", label: t("Account and data"), icon: "archive", content: [
           signIn.element,
           mailbox2,
@@ -3353,6 +3799,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         e.preventDefault();
         pick(items[active]);
       } else if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         close();
       }
@@ -3407,6 +3854,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   function composer(o) {
     let files = [];
     let mails = o.mails ?? [];
+    let kept = o.saved?.files ?? [];
     const initial = { to: (o.to ?? []).join(", "), cc: (o.cc ?? []).join(", "), bcc: (o.bcc ?? []).join(", "), subject: o.subject ?? "" };
     const withSuggestions = (label, name, value) => {
       const input = h("input", { name, type: "text", value, autocomplete: "off", spellcheck: "false", id: `field-${name}-${o.draft.replace(/\W/g, "")}` });
@@ -3415,7 +3863,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       return wrap;
     };
     const copies = h("div", { class: "copies" }, withSuggestions(t("Cc"), "cc", initial.cc), withSuggestions(t("Bcc"), "bcc", initial.bcc));
-    copies.hidden = !o.cc?.length && !o.bcc?.length;
+    copies.hidden = !initial.cc && !initial.bcc;
     const showCopies = h("button", { type: "button", class: "link show-copies", title: t("Add Cc or Bcc"), onclick: () => {
       copies.hidden = false;
       showCopies.hidden = true;
@@ -3441,6 +3889,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       } }, t("Try again"))
     );
     async function sign() {
+      if (o.saved) return;
       unsignedNote.hidden = true;
       let html;
       try {
@@ -3464,7 +3913,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       drawFiles();
     } });
     const problem = h("p", { class: "problem", role: "alert" });
-    const total = () => [...files, ...mails].reduce((sum, f) => sum + f.size, 0) + editor.pictureBytes();
+    const total = () => [...files, ...mails, ...kept].reduce((sum, f) => sum + f.size, 0) + editor.pictureBytes();
     const fileChip = (f) => {
       const { kind, label } = fileKind(f.name, f.type);
       return h(
@@ -3494,6 +3943,16 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             changed2();
           } }, t("Remove"))
         )),
+        ...kept.map((f) => h(
+          "li",
+          {},
+          fileChip(f),
+          h("button", { type: "button", class: "link", "aria-label": t("Remove {name}", { name: f.name }), onclick: () => {
+            kept = kept.filter((x) => x !== f);
+            drawFiles();
+            changed2();
+          } }, t("Remove"))
+        )),
         ...files.map((f) => h(
           "li",
           {},
@@ -3510,15 +3969,16 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       problem.textContent = total() > o.maxBytes ? t("Attachments and pictures are {size}. The limit is {limit} in total.", { size: fileSize(total()), limit: fileSize(o.maxBytes) }) : "";
     }
     editor.area.addEventListener("input", checkSize);
-    let quote = o.mode === "new" ? "none" : "kept";
-    const quoteLine = o.mode !== "new" ? h("p", { class: "hint quote-line" }) : null;
+    const quoted = o.saved ? o.saved.quoteHtml !== null : o.mode !== "new";
+    let quote = quoted ? "kept" : "none";
+    const quoteLine = quoted ? h("p", { class: "hint quote-line" }) : null;
     function drawQuote() {
       if (!quoteLine) return;
       const action = (label, run) => h("button", { type: "button", class: "link", onclick: run }, label);
       const forward = o.mode === "forward";
       if (quote === "kept") {
         quoteLine.replaceChildren(
-          `${forward ? t("The original mail and its attachments are included below.") : t("The original mail is quoted below your reply.")} `,
+          `${forward ? t("The original mail and its attachments are included below.") : o.saved ? t("The original mail is included below your message.") : t("The original mail is quoted below your reply.")} `,
           action(t("Edit quoted text"), editQuote),
           " · ",
           action(t("Leave it out"), () => {
@@ -3536,7 +3996,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     async function editQuote() {
       try {
-        const { html } = await api("GET", `mail/quote?${mailRef(o.source)}&mode=${o.mode}`);
+        const html = o.saved ? o.saved.quoteHtml : (await api("GET", `mail/quote?${mailRef(o.source)}&mode=${o.mode}`)).html;
         editor.appendHtml(html);
         quote = "edited";
         drawQuote();
@@ -3556,24 +4016,21 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       "aria-haspopup": "true",
       onclick: () => openMenu(laterButton, t("Schedule send"), [{ label: t("Schedule Mail"), icon: "schedule", run: () => pickSendTime(schedule) }])
     }, icon("chevron"));
+    const draftButton = h("button", { type: "button", title: t("Save in the Drafts folder on the mail server"), onclick: () => keepOnServer() }, t("Save draft"));
     const buttons2 = h(
       "div",
       { class: "send-row" },
       laterButton ? h("span", { class: "send-split" }, sendButton, laterButton) : sendButton,
       undoButton,
       o.canFinish && h("button", { type: "submit", value: "done" }, icon("send"), t("Send and mark done")),
-      repliesButton,
-      h("button", { type: "button", class: "link discard", onclick: () => {
-        stopSaving();
-        api("DELETE", `draft?key=${encodeURIComponent(o.draft)}`).catch(() => {
-        });
-        o.onCancel();
-      } }, t("Discard"))
+      draftButton,
+      h("button", { type: "button", class: "link discard", onclick: () => leave2({ discard: true }) }, t("Discard"))
     );
     const attachRow = h(
       "div",
       { class: "attach-row" },
-      h("button", { type: "button", onclick: () => picker.click() }, icon("attach"), t("Attach files"))
+      h("button", { type: "button", onclick: () => picker.click() }, icon("attach"), t("Attach files")),
+      repliesButton
     );
     const form = h(
       "form",
@@ -3618,15 +4075,19 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     let dirty = false;
     let ready = false;
     let closed = false;
+    let held = false;
+    let asking = false;
     const values = () => Object.fromEntries(["to", "cc", "bcc", "subject"].map((n) => [n, form.elements[n].value]));
+    function written2() {
+      if (!ready) return dirty;
+      const now = values();
+      return editor.html() !== untouched || quote !== (quoted ? "kept" : "none") || kept.length !== (o.saved?.files.length ?? 0) || now.to !== initial.to || now.cc !== initial.cc || now.bcc !== initial.bcc || o.mode !== "reply" && now.subject !== initial.subject;
+    }
     function saveDraft() {
       timer2 = 0;
       unsaved.delete(saveDraft);
       if (closed || !ready) return Promise.resolve();
-      const html = editor.html();
-      const now = values();
-      const keep = html !== untouched || quote !== (o.mode === "new" ? "none" : "kept") || now.to !== initial.to || now.cc !== initial.cc || now.bcc !== initial.bcc || o.mode !== "reply" && now.subject !== initial.subject;
-      return (keep ? api("PUT", "draft", { key: o.draft, data: { ...now, html, quote, signature: signed, mails } }) : api("DELETE", draftPath)).catch(() => {
+      return (written2() ? api("PUT", "draft", { key: o.draft, data: { ...values(), html: editor.html(), quote, signature: signed, mails, ...o.saved && { kept: kept.map((f) => f.index) } } }) : api("DELETE", draftPath)).catch(() => {
       });
     }
     function stopSaving() {
@@ -3643,6 +4104,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }
     }
     form.addEventListener("input", changed2);
+    if (o.saved) {
+      editor.setHtml(o.saved.html);
+      signed = true;
+      untouched = editor.html();
+    }
     let prepared = api("GET", draftPath).then(({ data }) => {
       if (data && !dirty && !closed) {
         for (const name of ["to", "cc", "bcc", "subject"]) if (data[name] !== void 0) form.elements[name].value = data[name];
@@ -3650,6 +4116,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         signed = data.signature === true;
         if (!o.mails && data.mails?.length) {
           mails = data.mails;
+          drawFiles();
+        }
+        if (o.saved && data.kept) {
+          kept = kept.filter((f) => data.kept.includes(f.index));
           drawFiles();
         }
         if (data.cc || data.bcc) {
@@ -3677,6 +4147,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         data.append("folder", o.source.folder);
         data.append("uid", o.source.uid);
       }
+      if (o.saved) {
+        data.append("savedFolder", o.saved.folder);
+        data.append("savedUid", o.saved.uid);
+        data.append("kept", JSON.stringify(kept.map((f) => f.index)));
+      }
       if (mails.length) data.append("mails", JSON.stringify(mails));
       if (o.lastId) data.append("lastId", o.lastId);
       data.append("signature", String(!unsignedNote.hidden));
@@ -3691,10 +4166,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       controls.forEach((b) => {
         b.disabled = true;
       });
+      held = true;
       problem.textContent = "";
       if (button) button.textContent = label;
       return () => {
         closed = false;
+        held = false;
         controls.forEach((b) => {
           b.disabled = false;
         });
@@ -3727,6 +4204,55 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         problem.textContent = error.message;
         if (!form.isConnected) toast(t("Not scheduled: {reason} Your draft is kept.", { reason: error.message }));
       }
+    }
+    async function saveToServer() {
+      if (total() > o.maxBytes) {
+        checkSize();
+        throw new Error(problem.textContent);
+      }
+      const restore2 = hold(draftButton, t("Saving…"));
+      await prepared;
+      const data = mailData();
+      data.append("draftKey", o.draft);
+      addFiles(data);
+      if (timer2) {
+        clearTimeout(timer2);
+        await saveDraft();
+      }
+      stopSaving();
+      try {
+        const result = await api("POST", "drafts", data);
+        o.onSaved(result, form.isConnected);
+      } catch (error) {
+        restore2();
+        throw error;
+      }
+    }
+    const keepOnServer = () => saveToServer().catch((error) => {
+      problem.textContent = error.message;
+      if (!form.isConnected) toast(t("The draft was not saved in Drafts: {reason} Your text is kept.", { reason: error.message }));
+    });
+    const asks = () => !closed && !held && (written2() || files.length > 0);
+    async function leave2({ discard = false } = {}) {
+      if (asking) return false;
+      const ask = asks();
+      if (ask) {
+        asking = true;
+        const choice2 = await askToKeep(saveToServer, !!o.saved && !discard);
+        asking = false;
+        if (choice2 === "stay") {
+          editor.area.focus();
+          return false;
+        }
+        if (choice2 === "saved") return "saved";
+      }
+      if (ask || discard) {
+        stopSaving();
+        await api("DELETE", draftPath).catch(() => {
+        });
+      }
+      if (discard) o.onCancel();
+      return "gone";
     }
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -3764,7 +4290,35 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
     drawQuote();
     drawFiles();
-    return { element: form, focus: () => (form.elements.to.value ? editor.area : form.elements.to).focus() };
+    return { element: form, asks, leave: leave2, focus: () => (form.elements.to.value ? editor.area : form.elements.to).focus() };
+  }
+  function askToKeep(save2, changes) {
+    return new Promise((resolve) => {
+      let choice2 = "stay";
+      let saving = null;
+      const { element } = openDialog({
+        title: changes ? t("Save your changes to this draft?") : t("Save this mail as a draft?"),
+        body: h("p", {}, changes ? t("Without saving, the draft stays in Drafts as it was before.") : t("It has not been sent. Save it in Drafts to go on later, or discard it.")),
+        submit: t("Save draft"),
+        other: { label: changes ? t("Discard changes") : t("Discard"), run: () => {
+          choice2 = "discard";
+        } },
+        async onSubmit() {
+          saving = save2();
+          try {
+            await saving;
+          } catch (error) {
+            saving = null;
+            throw error;
+          }
+          choice2 = "saved";
+        },
+        onClose: () => resolve(saving ? saving.then(() => "saved", () => "stay") : choice2)
+        // Cancel pressed while it is being saved: too late
+      });
+      element.classList.add("ask-draft");
+      element.querySelector('[type="submit"]').focus();
+    });
   }
   function waitToSend(seconds, undoButton) {
     if (!seconds) return Promise.resolve(true);
@@ -3803,126 +4357,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (kind === "forward") return composer({ ...common, mode: "forward", subject: forwarded(mail.subject), canFinish: false });
     const { to, cc } = kind === "all" ? mail.reply.all : { to: mail.reply.to, cc: [] };
     return composer({ ...common, mode: "reply", to, cc, subject: prefixed("Re", /^\s*(re|ตอบ)\s*:/i) });
-  }
-
-  // public/js/tags.js
-  var COLOR_NAMES = { gray: "Gray", red: "Red", orange: "Orange", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple", pink: "Pink" };
-  var COLORS2 = Object.keys(COLOR_NAMES);
-  var tagDot = (tag) => h("span", { class: `dot tag-${tag.color}`, "aria-hidden": "true" });
-  function tagChip(tag, onRemove) {
-    return h(
-      "span",
-      { class: `chip tag-${tag.color}` },
-      tagDot(tag),
-      h("span", { class: "chip-name" }, tag.name),
-      onRemove && h("button", { type: "button", class: "chip-remove", title: t("Remove tag"), "aria-label": t("Remove tag {name}", { name: tag.name }), onclick: onRemove }, icon("close"))
-    );
-  }
-  function colorPicker(selected2) {
-    const inputs = COLORS2.map((c) => h("input", { type: "radio", name: "tag-color", value: c, checked: c === selected2 }));
-    return {
-      element: h("fieldset", { class: "swatches" }, h("legend", {}, t("Colour")), COLORS2.map((c, i) => h(
-        "label",
-        { class: `swatch tag-${c}`, title: t(COLOR_NAMES[c]) },
-        inputs[i],
-        h("span", { class: "sr" }, t(COLOR_NAMES[c]))
-      ))),
-      value: () => inputs.find((input) => input.checked)?.value ?? selected2
-    };
-  }
-  function editTag({ tag = null, name = "", used = [] } = {}) {
-    return new Promise((resolve) => {
-      let saved = null;
-      const fresh = ["blue", "green", "orange", "purple", "teal", "pink", "red", "gray"].find((c) => !used.includes(c)) ?? "blue";
-      const colours = colorPicker(tag?.color ?? fresh);
-      const input = h("input", { id: "tag-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: tag?.name ?? name });
-      const dialog = openDialog({
-        title: tag ? t("Edit tag") : t("New tag"),
-        submit: tag ? t("Save") : t("Create tag"),
-        body: [
-          h("label", { for: "tag-name" }, t("Name")),
-          input,
-          colours.element
-        ],
-        async onSubmit() {
-          const color = colours.value();
-          saved = tag ? await api("PATCH", `tags/${tag.id}`, { name: input.value, color }) : await api("POST", "tags", { name: input.value, color });
-        },
-        onClose: () => resolve(saved)
-      });
-      input.focus();
-      input.select();
-    });
-  }
-  function deleteTag(tag, count) {
-    return new Promise((resolve) => {
-      let done = false;
-      openDialog({
-        title: t("Delete the tag “{name}”?", { name: tag.name }),
-        body: h("p", {}, count ? t("It is removed from {n} conversations. The conversations and their mail stay as they are.", { n: count }) : t("No conversation has this tag. Mail is not affected.")),
-        submit: t("Delete tag"),
-        danger: true,
-        async onSubmit() {
-          await api("DELETE", `tags/${tag.id}`);
-          done = true;
-        },
-        onClose: () => resolve(done)
-      });
-    });
-  }
-  function pickTags(anchor, o) {
-    const selected2 = new Set(o.selected);
-    const filter = h("input", { type: "search", placeholder: t("Find or create a tag"), "aria-label": t("Find or create a tag"), autocomplete: "off" });
-    const list2 = h("ul", { class: "picker-list" });
-    const create = h("button", { type: "button", class: "menu-item picker-create" });
-    const typed = () => filter.value.replace(/\s+/g, " ").trim();
-    function draw() {
-      const q = typed().toLowerCase();
-      const shown = o.tags.filter((tg) => tg.name.toLowerCase().includes(q));
-      list2.replaceChildren(...shown.map((tg) => h("li", {}, h(
-        "label",
-        { class: "menu-item picker-item" },
-        h("input", { type: "checkbox", checked: selected2.has(tg.id), onchange: (e) => toggle(tg, e.target.checked) }),
-        tagDot(tg),
-        h("span", { class: "chip-name" }, tg.name)
-      ))));
-      if (!shown.length) list2.append(h("li", { class: "picker-empty" }, o.tags.length ? t("No tag has that name.") : t("You have no tags yet.")));
-      create.hidden = o.tags.some((tg) => tg.name.toLowerCase() === q);
-      create.replaceChildren(icon("plus"), q ? t("Create “{name}”", { name: typed() }) : t("Create a new tag"));
-    }
-    async function toggle(tag, on) {
-      if (on) selected2.add(tag.id);
-      else selected2.delete(tag.id);
-      try {
-        await o.onChange([...selected2]);
-      } catch {
-        if (on) selected2.delete(tag.id);
-        else selected2.add(tag.id);
-        draw();
-      }
-    }
-    create.addEventListener("click", async () => {
-      const name = typed();
-      picker.close();
-      const tag = await o.onCreate(name);
-      if (tag) {
-        selected2.add(tag.id);
-        await o.onChange([...selected2]);
-      }
-    });
-    filter.addEventListener("input", draw);
-    filter.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter") return;
-      event.preventDefault();
-      const q = typed().toLowerCase();
-      const exact = o.tags.find((tg) => tg.name.toLowerCase() === q);
-      if (exact) toggle(exact, !selected2.has(exact.id)).then(draw);
-      else if (q) create.click();
-    });
-    draw();
-    const picker = openPopover(anchor, h("div", { class: "picker" }, h("p", { class: "picker-title" }, t("Tag this conversation")), filter, list2, create), { label: t("Tags"), className: "picker-popover" });
-    filter.focus();
-    return picker;
   }
 
   // public/js/viewer.js
@@ -4378,8 +4812,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var ThreadView = class {
     #messages = /* @__PURE__ */ new Map();
     #composer = null;
-    constructor({ settings: settings2, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, role = null }) {
-      Object.assign(this, { settings: settings2, onMove, onBack, onSent, onScheduled, onScheduledAction, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
+    constructor({ settings: settings2, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, onSaved, onContinue, role = null }) {
+      Object.assign(this, { settings: settings2, onMove, onBack, onSent, onScheduled, onScheduledAction, onSaved, onContinue, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
       this.title = h("h1", { tabindex: "-1" });
       this.chips = h("span", { class: "thread-tags" });
       this.standing = h("p", { class: "standing" });
@@ -4412,7 +4846,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     #more() {
       const act = (kind) => () => this.onAction(kind, this.data);
-      const where = this.role === "trash" ? [{ label: t("Move to Inbox"), icon: "inbox", run: act("restore") }, { label: t("Delete for good"), icon: "trash", danger: true, run: act("forever") }] : this.role === "junk" ? [{ label: t("Not spam"), icon: "inbox", run: act("notspam") }, { label: t("Delete"), icon: "trash", danger: true, run: act("delete") }] : [{ label: t("Report spam"), icon: "spam", run: act("spam") }, { label: t("Delete"), icon: "trash", danger: true, run: act("delete") }];
+      const where = this.role === "trash" ? [{ label: t("Move to Inbox"), icon: "inbox", run: act("restore") }, { label: t("Delete for good"), icon: "trash", danger: true, run: act("forever") }] : this.role === "junk" ? [{ label: t("Not spam"), icon: "inbox", run: act("notspam") }, { label: t("Delete"), icon: "trash", danger: true, run: act("delete") }] : [this.role !== "drafts" && { label: t("Report spam"), icon: "spam", run: act("spam") }, { label: t("Delete"), icon: "trash", danger: true, run: act("delete") }].filter(Boolean);
       if (this.role === "scheduled") {
         openMenu(this.moreButton, t("More actions"), [{ label: t("Print"), icon: "print", run: () => this.print() }]);
         return;
@@ -4472,7 +4906,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       [...conversation.messages].reverse().forEach((m, at2) => {
         const key = mailRef(m);
         keys.add(key);
-        if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at2 === 0 || !m.seen && !m.mine, this.role === "scheduled" ? null : (kind) => this.write(kind, m), this.onMailto));
+        if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at2 === 0 || !m.seen && !m.mine, this.role === "scheduled" || this.role === "drafts" ? null : (kind) => this.write(kind, m), this.onMailto));
         const { element } = this.#messages.get(key);
         if (this.list.children[at2] !== element) this.list.insertBefore(element, this.list.children[at2] ?? null);
       });
@@ -4480,7 +4914,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         view.element.remove();
         this.#messages.delete(key);
       }
-      if (first && this.role !== "scheduled") this.#offerAnswer();
+      if (this.role === "drafts") {
+        if (first) this.moves.replaceChildren(h("button", { type: "button", class: "primary", onclick: (e) => this.onContinue(conversation.messages[0], e.currentTarget) }, icon("edit"), t("Continue writing")));
+      } else if (first && this.role !== "scheduled") this.#offerAnswer();
     }
     /** The replies of this conversation that the mail server sends later. */
     showScheduled(items) {
@@ -4517,6 +4953,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         h("button", { type: "button", onclick: () => this.#write("forward") }, icon("forward"), t("Forward"))
       ));
     }
+    /** The reply or forward being written here, or null. */
+    get writing() {
+      return this.#composer;
+    }
     /** Starts a reply (kind 'reply' or 'all') or a forward, to `message` or to the latest client mail, unless one is being written. */
     write(kind, message = null) {
       if (this.data && !this.#composer) this.#write(kind, message);
@@ -4538,6 +4978,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           onScheduled: (result, here) => {
             if (here) this.#offerAnswer();
             this.onScheduled({ ...result, conversationId: kind === "forward" ? null : this.data.id });
+          },
+          onSaved: (result, here) => {
+            if (here) this.#offerAnswer();
+            this.onSaved(result);
           },
           onSent: (result, finished) => {
             this.#offerAnswer();
@@ -5363,6 +5807,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   async function start() {
     settings = await api("GET", "session");
     useTextSizes(settings.textSizes);
+    useTextColors(settings.textColors);
     const rules = sortingRules(settings.autoDoneDays, settings.historyDays);
     const links = Object.fromEntries((SUPPORT2 ? Object.entries(CATEGORIES2) : []).map(([key, c]) => {
       const count = h("span", { class: "count" });
@@ -5685,11 +6130,20 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       onCreate: (name) => newTag(name)
     });
   }
+  var shownAddress = "#/";
   async function navigate() {
     if (!ui) return;
     const next = readAddress();
     const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || next.filed !== state.filed || !list.loaded;
     const openChanged = !sameOpen(next.open, state.open) || !ui.reading.hasChildNodes();
+    const writing = openChanged && [newMailDialog && newMailForm, thread?.writing].find((form) => form?.asks());
+    if (writing) {
+      const wanted = location.hash;
+      history.replaceState(null, "", shownAddress);
+      if (await writing.leave()) go(wanted);
+      return;
+    }
+    shownAddress = location.hash || location.pathname;
     if (next.category === "search" && next.query !== state.query) rememberSearch(settings.email, next.query);
     state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? { ...NO_FILTERS, reverse: isReversed(settings.email, listKey(next)) } : state.filters };
     ui.shell.classList.toggle("is-reading", !!state.open);
@@ -5841,7 +6295,9 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     else if (group) ui.heading.replaceChildren(icon("group"), group.name, groupFilterName(group) && h("span", { class: "heading-filter" }, ` · ${groupFilterName(group)}`));
     else if (category === "filed") ui.heading.replaceChildren(folderIcon(userFolders2.find((f) => f.id === state.filed)), folderTitle(userFolders2, state.filed));
     else if (searching) ui.heading.replaceChildren(h("span", {}, t("Results for “{query}”", { query: state.query })), list.query === state.query && datesText(list.dates) && h("span", { class: "heading-dates" }, datesText(list.dates)));
-    else ui.heading.textContent = category === "tag" ? t("Tag") : category === "group" ? t("Group") : inFolder ? folder ? folderName(folder) : state.folder : viewOf(category).name;
+    else if (folder?.role === "drafts") {
+      if (!ui.heading.querySelector(".about-drafts")) ui.heading.replaceChildren(folderName(folder), aboutDrafts());
+    } else ui.heading.textContent = category === "tag" ? t("Tag") : category === "group" ? t("Group") : inFolder ? folder ? folderName(folder) : state.folder : viewOf(category).name;
     if (!list.loaded) {
       ui.rows.replaceChildren(waitRow(searching));
       ui.more.replaceChildren();
@@ -5945,6 +6401,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       return;
     }
     history.replaceState(null, "", base());
+    shownAddress = base();
     state.open = null;
     thread = null;
     ui.shell.classList.remove("is-reading");
@@ -5976,7 +6433,11 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       toast(t("Sending…"));
     });
     else run(async () => {
-      const { key, kept, files } = await api("DELETE", path);
+      const { key, kept, files, saved } = await api("DELETE", path);
+      if (saved) {
+        toast(t("Cancelled. The mail is back in Drafts."), { label: t("Open"), run: () => go(draftAddress(saved)) });
+        return;
+      }
       toast(kept ? files ? t("Cancelled. Your text is back; attach the files again.") : t("Cancelled. Your text is back.") : key ? t("Cancelled. You have another draft there already, so this mail is only in Trash.") : t("Cancelled. The mail is in Trash."));
       if (kept) resumeDraft(key, m.conversationId);
     });
@@ -6826,7 +7287,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       return;
     }
     closeNewMail();
-    const view = new ThreadView({ settings: { ...settings, support: SUPPORT2 }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders2.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? "scheduled" : folders.find((f) => f.path === open.folder)?.role ?? null });
+    const view = new ThreadView({ settings: { ...settings, support: SUPPORT2 }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onSaved: draftSaved, onContinue: continueDraft, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders2.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? "scheduled" : folders.find((f) => f.path === open.folder)?.role ?? null });
     thread = view;
     ui.reading.replaceChildren(placeholder(t("Loading…")));
     try {
@@ -6849,6 +7310,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     return { subject: mail.subject, people: [mail.from], messages: [{ ...ref, label: mine ? "reply" : "client", mine, seen: true, from: mail.from, to: mail.to, receivedAt: mail.date ?? Date.now() }] };
   }
   var newMailDialog = null;
+  var newMailForm = null;
   function closeNewMail() {
     if (!newMailDialog) return;
     const dialog = newMailDialog;
@@ -6875,8 +7337,16 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
         prefill?.onGone?.();
         scheduledNow(result);
       },
+      onSaved: (result, here) => {
+        if (here) finish(prefill ? null : base());
+        prefill?.onGone?.();
+        draftSaved(result);
+      },
       ...prefill && { ...prefill, draft: (prefill.draft ?? `new:${prefill.to.join(",").toLowerCase()}`).slice(0, 500), label: prefill.title },
-      onCancel: () => finish(prefill ? null : base()),
+      onCancel: () => {
+        finish(prefill ? null : base());
+        prefill?.onDiscard?.();
+      },
       onSent: (result) => {
         report(t("Sent"), result.warnings);
         prefill?.onGone?.();
@@ -6897,11 +7367,25 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
           "header",
           { class: "compose-head" },
           h("h2", { id: titleId }, prefill?.title ?? t("Compose mail")),
-          h("button", { type: "button", class: "icon-button small", title: t("Close"), "aria-label": t("Close"), onclick: () => dialog.close() }, icon("close"))
+          h("button", { type: "button", class: "icon-button small", title: t("Close"), "aria-label": t("Close"), onclick: () => close() }, icon("close"))
         ),
         form.element
       )
     );
+    const close = async () => {
+      if (await form.leave() === "gone") dialog.close();
+    };
+    dialog.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || dialog.querySelector(".popover:not([data-leaving])")) return;
+      e.preventDefault();
+      close();
+    });
+    dialog.addEventListener("cancel", (e) => {
+      if (e.target === dialog) {
+        e.preventDefault();
+        close();
+      }
+    });
     dialog.addEventListener("close", async () => {
       leave(dialog);
       if (newMailDialog === dialog) newMailDialog = null;
@@ -6911,9 +7395,63 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       if (state.open?.compose) go(base());
     });
     newMailDialog = dialog;
+    newMailForm = form;
     document.body.append(dialog);
     dialog.showModal();
     form.focus();
+  }
+  var draftAddress = ({ folder, uid }) => `#/folder/${encodeURIComponent(folder)}${uid ? `/m/${uid}` : ""}`;
+  function draftSaved(result) {
+    toast([t("Saved in Drafts"), ...result.warnings.map(serverText)].join(". "), { label: t("Open"), run: () => go(draftAddress(result)) });
+    loadFolders();
+    refresh();
+  }
+  function aboutDrafts() {
+    const rules = () => [
+      [t("Sent, changed or deleted somewhere else"), t("If a draft was already sent, changed or deleted in the webmail, in Outlook or on a phone, the app does not send it again and tells you why.")],
+      settings.canSchedule && [t("Scheduled mails"), t("The mail server keeps mails that wait for their time in this folder too. They do not open as drafts here. Change their time or cancel them under Scheduled.")],
+      settings.canSchedule && [t("Cancelled mails"), t("If you schedule a saved draft and then cancel it, the whole mail comes back to Drafts, with its files.")]
+    ].filter(Boolean);
+    const label = t("How drafts are kept from being sent twice");
+    return h("button", {
+      type: "button",
+      class: "icon-button small about-drafts",
+      title: label,
+      "aria-label": label,
+      "aria-haspopup": "dialog",
+      onclick: () => openDialog({ title: label, cancel: t("Close"), body: h("ul", { class: "facts" }, rules().map(([what, text]) => h("li", {}, h("strong", {}, what), h("span", {}, text)))) })
+    }, icon("info"));
+  }
+  async function continueDraft({ folder, uid }, button) {
+    const here = location.hash;
+    const away = () => {
+      if (location.hash === here) go(base());
+    };
+    button.disabled = true;
+    try {
+      const { to, cc, bcc, subject, ...draft } = await api("GET", `drafts?${mailRef({ folder, uid })}`);
+      if (location.hash !== here) return;
+      showNewMail({
+        to: [to],
+        cc: [cc],
+        bcc: [bcc],
+        subject,
+        title: t("Draft"),
+        draft: `saved:${mailRef({ folder, uid })}`,
+        saved: { folder, uid, ...draft },
+        onGone: away,
+        onDiscard: async () => {
+          if (await moveMail({ items: [{ folder, uid }] }, "trash")) {
+            away();
+            refresh();
+          }
+        }
+      });
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
   }
   var report = (text, warnings) => toast(warnings.length ? warnings.map(serverText).join(" ") : text);
   function sent(result, finished) {

@@ -133,6 +133,7 @@ export async function startZimbra(mail = null, { savesSent = true } = {}) {
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   return Object.assign(state, {
     url: `http://127.0.0.1:${server.address().port}`,
+    raw: (id) => drafts.get(id).raw, // a waiting mail as it is kept
     stop: () => { for (const d of drafts.values()) clearTimeout(d.timer); server.closeAllConnections(); server.close(); },
   });
 }

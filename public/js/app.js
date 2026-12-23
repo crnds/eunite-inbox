@@ -15,7 +15,7 @@ import { installShortcuts, showShortcuts } from './shortcuts.js';
 import { t, serverText, lang, setLang, LANGUAGES, dateLocale } from './i18n.js';
 import { updateButton } from './update.js';
 import { openSearchOptions, scopeOf, withoutScope, quoteValue } from './search-options.js';
-import { forgetSignature, useTextSizes } from './signature.js';
+import { forgetSignature, useTextColors, useTextSizes } from './signature.js';
 import { recentSearches, rememberSearch } from './recent-searches.js';
 import './scrollbars.js';
 import { notifyPref, showNotice } from './notify.js';
@@ -225,6 +225,7 @@ function accountMenu(button) {
 async function start() {
   settings = await api('GET', 'session');
   useTextSizes(settings.textSizes);
+  useTextColors(settings.textColors);
   // Hovering a row shows its sorting rule; the full rules are in Settings.
   const rules = sortingRules(settings.autoDoneDays, settings.historyDays);
   const links = Object.fromEntries((SUPPORT ? Object.entries(CATEGORIES) : []).map(([key, c]) => {
@@ -454,11 +455,21 @@ function chooseTags(anchor, conversation) {
   });
 }
 
+let shownAddress = '#/'; // what is on the screen, also while the address already says something else
 async function navigate() {
   if (!ui) return;
   const next = readAddress();
   const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || next.filed !== state.filed || !list.loaded;
   const openChanged = !sameOpen(next.open, state.open) || !ui.reading.hasChildNodes();
+  // What is being written would go: ask first, and stay on the same address meanwhile.
+  const writing = openChanged && [newMailDialog && newMailForm, thread?.writing].find((form) => form?.asks());
+  if (writing) {
+    const wanted = location.hash;
+    history.replaceState(null, '', shownAddress);
+    if (await writing.leave()) go(wanted);
+    return;
+  }
+  shownAddress = location.hash || location.pathname;
   if (next.category === 'search' && next.query !== state.query) rememberSearch(settings.email, next.query);
   state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? { ...NO_FILTERS, reverse: isReversed(settings.email, listKey(next)) } : state.filters };
   ui.shell.classList.toggle('is-reading', !!state.open);
@@ -596,6 +607,7 @@ function drawList() {
   else if (group) ui.heading.replaceChildren(icon('group'), group.name, groupFilterName(group) && h('span', { class: 'heading-filter' }, ` · ${groupFilterName(group)}`));
   else if (category === 'filed') ui.heading.replaceChildren(folderIcon(userFolders.find((f) => f.id === state.filed)), folderTitle(userFolders, state.filed));
   else if (searching) ui.heading.replaceChildren(h('span', {}, t('Results for “{query}”', { query: state.query })), list.query === state.query && datesText(list.dates) && h('span', { class: 'heading-dates' }, datesText(list.dates)));
+  else if (folder?.role === 'drafts') { if (!ui.heading.querySelector('.about-drafts')) ui.heading.replaceChildren(folderName(folder), aboutDrafts()); } // not redrawn: the button keeps the focus
   else ui.heading.textContent = category === 'tag' ? t('Tag') : category === 'group' ? t('Group') : inFolder ? (folder ? folderName(folder) : state.folder) : viewOf(category).name;
   if (!list.loaded) { ui.rows.replaceChildren(waitRow(searching)); ui.more.replaceChildren(); ui.tools.hidden = true; return; }
   for (const id of [...selected]) if (!list.items.some((c) => c.id === id)) selected.delete(id);
@@ -687,6 +699,7 @@ function closeGone() {
   if (thread?.answers) { go(`${base()}/${thread.answers}`); return; }
   // Not through go(): that would close a Compose mail window that Cancel has just opened.
   history.replaceState(null, '', base());
+  shownAddress = base();
   state.open = null;
   thread = null;
   ui.shell.classList.remove('is-reading');
@@ -711,7 +724,8 @@ async function scheduledAction(kind, m, anchor) {
     }), m.at);
   } else if (kind === 'now') run(async () => { await api('POST', `${path}/time`, { now: true }); toast(t('Sending…')); });
   else run(async () => {
-    const { key, kept, files } = await api('DELETE', path);
+    const { key, kept, files, saved } = await api('DELETE', path);
+    if (saved) { toast(t('Cancelled. The mail is back in Drafts.'), { label: t('Open'), run: () => go(draftAddress(saved)) }); return; }
     toast(kept ? files ? t('Cancelled. Your text is back; attach the files again.') : t('Cancelled. Your text is back.')
       : key ? t('Cancelled. You have another draft there already, so this mail is only in Trash.') : t('Cancelled. The mail is in Trash.'));
     if (kept) resumeDraft(key, m.conversationId);
@@ -1435,7 +1449,7 @@ async function showOpen() {
   if (!open) { closeNewMail(); ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); return; }
   if (open.compose) { ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); showNewMail(); return; }
   closeNewMail();
-  const view = new ThreadView({ settings: { ...settings, support: SUPPORT }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? 'scheduled' : folders.find((f) => f.path === open.folder)?.role ?? null });
+  const view = new ThreadView({ settings: { ...settings, support: SUPPORT }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onSaved: draftSaved, onContinue: continueDraft, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? 'scheduled' : folders.find((f) => f.path === open.folder)?.role ?? null });
   thread = view;
   ui.reading.replaceChildren(placeholder(t('Loading…')));
   try {
@@ -1459,8 +1473,9 @@ async function loadSingle(ref) {
   return { subject: mail.subject, people: [mail.from], messages: [{ ...ref, label: mine ? 'reply' : 'client', mine, seen: true, from: mail.from, to: mail.to, receivedAt: mail.date ?? Date.now() }] };
 }
 
-/** Compose mail is a window of its own (a modal dialog), never the reading pane. The draft is kept when it is closed. */
+/** Compose mail is a window of its own (a modal dialog), never the reading pane. Closing it asks whether to save what was written. */
 let newMailDialog = null;
+let newMailForm = null;
 function closeNewMail() {
   if (!newMailDialog) return;
   const dialog = newMailDialog;
@@ -1475,8 +1490,9 @@ function showNewMail(prefill = null) {
   const form = composer({
     mode: 'new', draft: 'new', maxBytes: settings.maxAttachmentBytes, canFinish: false, canSchedule: settings.canSchedule,
     onScheduled: (result, here) => { if (here) finish(prefill ? null : base()); prefill?.onGone?.(); scheduledNow(result); },
+    onSaved: (result, here) => { if (here) finish(prefill ? null : base()); prefill?.onGone?.(); draftSaved(result); },
     ...prefill && { ...prefill, draft: (prefill.draft ?? `new:${prefill.to.join(',').toLowerCase()}`).slice(0, 500), label: prefill.title },
-    onCancel: () => finish(prefill ? null : base()),
+    onCancel: () => { finish(prefill ? null : base()); prefill?.onDiscard?.(); },
     onSent: (result) => {
       report(t('Sent'), result.warnings);
       prefill?.onGone?.();
@@ -1487,20 +1503,62 @@ function showNewMail(prefill = null) {
   const dialog = h('dialog', { class: 'dialog compose-dialog', 'aria-labelledby': titleId },
     h('div', { class: 'dialog-form' },
       h('header', { class: 'compose-head' }, h('h2', { id: titleId }, prefill?.title ?? t('Compose mail')),
-        h('button', { type: 'button', class: 'icon-button small', title: t('Close'), 'aria-label': t('Close'), onclick: () => dialog.close() }, icon('close'))),
+        h('button', { type: 'button', class: 'icon-button small', title: t('Close'), 'aria-label': t('Close'), onclick: () => close() }, icon('close'))),
       form.element));
+  const close = async () => { if (await form.leave() === 'gone') dialog.close(); };
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || dialog.querySelector('.popover:not([data-leaving])')) return; // an open menu closes first
+    e.preventDefault();
+    close();
+  });
+  dialog.addEventListener('cancel', (e) => { if (e.target === dialog) { e.preventDefault(); close(); } }); // closed by the system in another way
   dialog.addEventListener('close', async () => {
     leave(dialog);
     if (newMailDialog === dialog) newMailDialog = null;
     if (leaving) return;
     leaving = true;
-    await flushDrafts(); // closing keeps the draft
+    await flushDrafts(); // still being sent: kept until it is out
     if (state.open?.compose) go(base());
   });
   newMailDialog = dialog;
+  newMailForm = form;
   document.body.append(dialog);
   dialog.showModal();
   form.focus();
+}
+
+const draftAddress = ({ folder, uid }) => `#/folder/${encodeURIComponent(folder)}${uid ? `/m/${uid}` : ''}`;
+
+/** After Save draft: it is in the Drafts folder now, a click away. */
+function draftSaved(result) {
+  toast([t('Saved in Drafts'), ...result.warnings.map(serverText)].join('. '), { label: t('Open'), run: () => go(draftAddress(result)) });
+  loadFolders(); // Drafts may have just been made
+  refresh();
+}
+
+/** The [i] beside the Drafts heading: what keeps a draft from going out twice. The parts about Schedule send only where there is one. */
+function aboutDrafts() {
+  const rules = () => [
+    [t('Sent, changed or deleted somewhere else'), t('If a draft was already sent, changed or deleted in the webmail, in Outlook or on a phone, the app does not send it again and tells you why.')],
+    settings.canSchedule && [t('Scheduled mails'), t('The mail server keeps mails that wait for their time in this folder too. They do not open as drafts here. Change their time or cancel them under Scheduled.')],
+    settings.canSchedule && [t('Cancelled mails'), t('If you schedule a saved draft and then cancel it, the whole mail comes back to Drafts, with its files.')],
+  ].filter(Boolean);
+  const label = t('How drafts are kept from being sent twice');
+  return h('button', { type: 'button', class: 'icon-button small about-drafts', title: label, 'aria-label': label, 'aria-haspopup': 'dialog',
+    onclick: () => openDialog({ title: label, cancel: t('Close'), body: h('ul', { class: 'facts' }, rules().map(([what, text]) => h('li', {}, h('strong', {}, what), h('span', {}, text)))) }) }, icon('info'));
+}
+
+/** Goes on writing a draft from the Drafts folder, in the Compose mail window over the folder. */
+async function continueDraft({ folder, uid }, button) {
+  const here = location.hash;
+  const away = () => { if (location.hash === here) go(base()); }; // that draft is gone: sent, scheduled, or saved again as a new one
+  button.disabled = true;
+  try {
+    const { to, cc, bcc, subject, ...draft } = await api('GET', `drafts?${mailRef({ folder, uid })}`);
+    if (location.hash !== here) return;
+    showNewMail({ to: [to], cc: [cc], bcc: [bcc], subject, title: t('Draft'), draft: `saved:${mailRef({ folder, uid })}`, saved: { folder, uid, ...draft }, onGone: away,
+      onDiscard: async () => { if (await moveMail({ items: [{ folder, uid }] }, 'trash')) { away(); refresh(); } } });
+  } catch (error) { toast(error.message); } finally { button.disabled = false; }
 }
 
 const report = (text, warnings) => toast(warnings.length ? warnings.map(serverText).join(' ') : text);

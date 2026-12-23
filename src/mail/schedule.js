@@ -5,6 +5,7 @@ import { ZimbraError } from './zimbra.js';
 /** Stands for a folder in /api/mail…: the mails waiting to go out, `uid` being the draft's id. No real folder can have this name. */
 export const SCHEDULED_FOLDER = '//scheduled';
 const LIST_MS = 30_000; // how long the mail server's answer is reused while nothing changes
+const LEAVING_MS = 5 * 60_000; // as isLate in public/js/scheduled.js
 const LOOK_AGAIN_MS = 1000;
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -29,8 +30,9 @@ export class Schedule {
   /** [{ id, at, subject, to, conversationId }], soonest first. */
   async list({ fresh = false } = {}) {
     const now = Date.now();
-    // Once a mail is due the kept list is wrong: it has gone out, or it should have.
-    const usable = !fresh && this.#cache && now - this.#cache.at < LIST_MS && !this.#cache.items.some((m) => m.at <= now && m.at > this.#cache.at);
+    // Once a mail is due it leaves at any moment, so ask each time (also when the list was read just after Send now).
+    // One long past its time has failed and stays: that list may be kept.
+    const usable = !fresh && this.#cache && now - this.#cache.at < LIST_MS && !this.#cache.items.some((m) => m.at <= now && now - m.at < LEAVING_MS);
     let items = usable ? this.#cache.items : null;
     while (!items) {
       const asked = Date.now();
@@ -47,6 +49,19 @@ export class Schedule {
       const source = this.db.scheduled(this.accountId, m.id)?.source;
       return { ...m, conversationId: source ? this.db.findMessage(this.accountId, source)?.conversationId ?? null : null };
     });
+  }
+
+  /**
+   * Is this mail from the Drafts folder one that waits to go out? Zimbra keeps those there too, and one that is opened
+   * as a draft and sent would go out twice. When in doubt (a mail without a marker), yes.
+   */
+  async holds(source, subject) {
+    const plain = (text) => String(text ?? '').replace(/\s+/g, '').normalize();
+    const marker = markerOf(source);
+    for (const m of await this.zimbra.list()) {
+      if (plain(m.subject) === plain(subject) && markerOf(await this.zimbra.read(m.id)) === marker) return true;
+    }
+    return false;
   }
 
   /** After a lost answer: the id of the scheduled mail that fits, or null when the mail server shows none. */

@@ -7,6 +7,7 @@ import { mailFileNames, mailList } from '../src/mail/forward.js';
 import { normalizeMember, isTeamMember } from '../src/mail/groups.js';
 import { replyRecipients } from '../src/mail/recipients.js';
 import { TEXT_SIZES } from '../src/mail/text-sizes.js';
+import { TEXT_COLORS } from '../src/mail/text-colors.js';
 import { source } from '../public/js/util.js';
 import { SCHEDULED_FOLDER } from '../public/js/scheduled.js';
 import { ANSWERS, ARCHIVE, ARRIVALS, SELF, TEAM, THREADS, person } from './mails.js';
@@ -18,7 +19,7 @@ const config = { teamDomains: [TEAM], autoDoneDays: 14 };
 const mailbox = { address: SELF, account: { id: 1, since: 0 } };
 
 let conversations; let archive; let nextId; let nextConversation; let arrivals; let answers; let signedIn = true;
-let userFolders = []; let nextFolder = 1; let tags; let nextTag; let groups; let nextGroup; let signature = ''; let replies = []; let nextReply = 1; const drafts = new Map(); let scheduled = []; let nextScheduled = 1;
+let userFolders = []; let nextFolder = 1; let tags; let nextTag; let groups; let nextGroup; let signature = ''; let replies = []; let nextReply = 1; const drafts = new Map(); let scheduled = []; let nextScheduled = 1; let savedDrafts = [];
 const COLORS = ['gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'];
 // Sample tags, so the sidebar shows what tags look like. Keyed by thread subject.
 const SAMPLE_TAGS = [['Billing', 'blue', ['Update our invoice address', 'ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้']], ['Payroll', 'purple', ['Payroll export is missing two employees', 'Payslips show the old logo']]];
@@ -95,7 +96,7 @@ function answerFolders(method, path, body) {
   return saved;
 }
 const everything = () => [...conversations.flatMap((c) => c.messages.map((m) => ({ m, conversationId: c.id }))), ...archive.map((m) => ({ m, conversationId: null }))];
-const findMail = (params) => (params.get('folder') === SCHEDULED_FOLDER ? waitingMail(params.get('uid')) : everything().find(({ m }) => m.folder === params.get('folder') && m.uid === Number(params.get('uid'))));
+const findMail = (params) => (params.get('folder') === SCHEDULED_FOLDER ? waitingMail(params.get('uid')) : params.get('folder') === 'Drafts' ? savedDrafts.find((d) => d.m.uid === Number(params.get('uid'))) : everything().find(({ m }) => m.folder === params.get('folder') && m.uid === Number(params.get('uid'))));
 
 // ---- what the demo buttons do ----
 
@@ -135,9 +136,10 @@ export function skipDays(days) {
 class Refusal extends Error { constructor(status, message) { super(message); this.status = status; } }
 const gone = () => new Refusal(404, 'This conversation is no longer in the mailbox.');
 
-function recipients(text) {
+function recipients(text, incomplete = false) {
   return (text ?? '').split(/[,;]/).map((s) => s.trim()).filter(Boolean).map((entry) => {
     const [, name = '', address] = entry.match(/^(.*?)\s*<([^<>]+)>$/) ?? [null, '', entry];
+    if (incomplete && !/^[^\s@<>]+@[^\s@<>]+$/.test(address)) return { name: '', address: entry };
     if (!/^[^\s@<>]+@[^\s@<>]+$/.test(address)) throw new Refusal(400, `“${entry}” is not a valid email address.`);
     const known = everything().flatMap(({ m }) => [m.detail.from, ...m.recipients]).find((p) => p.address === address.toLowerCase());
     return { name: name || known?.name || '', address: address.toLowerCase() };
@@ -147,25 +149,49 @@ function recipients(text) {
 const asFile = (m) => `From: ${m.fromName} <${m.from}>\r\nTo: ${m.to.join(', ')}\r\nSubject: ${m.subject}\r\nDate: ${new Date(m.receivedAt).toUTCString()}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${m.detail.text}`;
 
 /** The mail that a filled-in form becomes, and the conversation it answers. */
-function written(form) {
-  const [to, cc, bcc] = ['to', 'cc', 'bcc'].map((f) => recipients(form.get(f)));
-  if (!to.length && !cc.length && !bcc.length) throw new Refusal(400, 'Add at least one recipient.');
-  const files = form.getAll('files').map((f) => ({ name: f.name, blob: f }));
+function written(form, incomplete = false) {
+  const [to, cc, bcc] = ['to', 'cc', 'bcc'].map((f) => recipients(form.get(f), incomplete));
+  if (!incomplete && !to.length && !cc.length && !bcc.length) throw new Refusal(400, 'Add at least one recipient.');
+  const saved = form.get('savedUid') ? draftAt(form.get('savedUid'), { gone: true }) : null;
+  const files = [...saved ? JSON.parse(form.get('kept')).map((i) => saved.m.detail.files[i]) : [], ...form.getAll('files').map((f) => ({ name: f.name, blob: f }))];
   const together = mailList(form.get('mails'));
   const names = mailFileNames(together.map((m) => m.subject));
   together.forEach((ref, i) => {
     const m = everything().find((x) => x.m.folder === ref.folder && x.m.uid === ref.uid)?.m;
     if (m) files.push({ name: names[i], blob: new Blob([asFile(m)], { type: 'message/rfc822' }) });
   });
-  const original = form.get('mode') === 'new' ? null : findMail(form);
+  const mode = saved?.mode ?? form.get('mode');
+  const original = saved ? saved.original : mode === 'new' ? null : findMail(form);
   let text = form.get('text');
-  if (original && form.get('mode') === 'forward') {
+  const quoted = original && form.get('quote') !== 'false';
+  if (saved) {
+    if (quoted) text += saved.quote;
+  } else if (original && mode === 'forward') {
     text += `\n\n---------- Forwarded message ----------\nFrom: ${original.m.fromName} <${original.m.from}>\nSubject: ${original.m.subject}\n\n${original.m.detail.text}`;
     files.push(...original.m.detail.files);
-  } else if (original) {
+  } else if (quoted) {
     text += `\n\n${original.m.fromName} wrote:\n${original.m.detail.text.split('\n').map((l) => `> ${l}`).join('\n')}`;
   }
-  return { original, mail: makeMail({ from: person('ann'), to, cc, bcc, subject: form.get('subject'), text, at: Date.now(), files }) };
+  return { original, mode, saved, quoted, quote: text.slice(form.get('text').length), mail: makeMail({ from: person('ann'), to, cc, bcc, subject: form.get('subject'), text, at: Date.now(), files }) };
+}
+
+/** Save draft: the page keeps it; in the app the mail server's Drafts folder does. */
+/** `gone`: it was sent or is scheduled; kept because the scheduled mail and Cancel still need it. */
+const draftAt = (uid, { gone = false } = {}) => {
+  const found = savedDrafts.find((d) => d.m.uid === Number(uid));
+  if (!found || (found.gone && !gone)) throw new Refusal(404, 'This draft is no longer in the Drafts folder: it was sent, changed or deleted somewhere else. Copy your text into a new mail to go on.');
+  return found;
+};
+function answerDrafts(method, params, form) {
+  if (method === 'GET') {
+    const { m, fields, quoted, quote } = draftAt(params.get('uid'));
+    return { ...fields, quoteHtml: quoted ? escape(quote).replace(/\n/g, '<br>') : null, files: m.detail.files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size })) };
+  }
+  const { mail, original, mode, saved, quoted, quote } = written(form, true);
+  savedDrafts = [...savedDrafts.filter((d) => d !== saved), { m: { ...mail, folder: 'Drafts' }, original, mode, quoted, quote, fields: Object.fromEntries(['to', 'cc', 'bcc', 'subject', 'html'].map((f) => [f, form.get(f)])) }];
+  drafts.delete(form.get('draftKey'));
+  changed();
+  return { folder: 'Drafts', uid: mail.uid, warnings: [] };
 }
 
 /** A mail of the Scheduled list, as the reading pane asks for it. */
@@ -175,8 +201,9 @@ function waitingMail(id) {
 }
 
 function send(form, scheduledFor = null) {
-  const { original, mail } = written(form);
-  let c = form.get('mode') === 'reply' && original?.conversationId ? db.conversation(1, original.conversationId) : null;
+  const { original, mode, saved, mail } = written(form);
+  if (saved) saved.gone = true;
+  let c = mode === 'reply' && original?.conversationId ? db.conversation(1, original.conversationId) : null;
   if (!c) conversations.push((c = { id: nextConversation++, manual: null, tags: [], messages: [] }));
   if (scheduledFor) mail.detail.scheduledFor = scheduledFor;
   c.messages.push(mail);
@@ -193,6 +220,8 @@ function answerScheduled(method, path, body) {
     const to = ['to', 'cc', 'bcc'].flatMap((f) => recipients(body.get(f)));
     if (!to.length) throw new Refusal(400, 'Add at least one recipient.');
     const m = { id: String(nextScheduled++), at: Number(body.get('at')), chosen: Number(body.get('at')), subject: body.get('subject'), to, form: body, conversationId: body.get('mode') === 'reply' ? findMail(body)?.conversationId ?? null : null };
+    const saved = body.get('savedUid') ? draftAt(body.get('savedUid')) : null;
+    if (saved) { saved.gone = true; m.conversationId = saved.mode === 'reply' ? saved.original?.conversationId ?? null : null; }
     scheduled.push(m);
     drafts.delete(body.get('draftKey'));
     plan(m);
@@ -205,6 +234,7 @@ function answerScheduled(method, path, body) {
   clearTimeout(m.timer);
   scheduled = scheduled.filter((x) => x !== m);
   changed();
+  if (m.form.get('savedUid')) return { key: null, kept: false, files: 0, saved: answerDrafts('POST', null, m.form) };
   const key = m.form.get('draftKey');
   if (drafts.has(key)) return { key, kept: false, files: 0 };
   drafts.set(key, { ...Object.fromEntries(['to', 'cc', 'bcc', 'subject', 'html'].map((f) => [f, m.form.get(f)])), quote: m.form.get('quoteState'), signature: m.form.get('signed') === 'true', mails: mailList(m.form.get('mails')) });
@@ -288,7 +318,7 @@ function answer(method, url, body) {
     if (method === 'POST') { signedIn = true; return { email: SELF }; }
     if (method === 'DELETE') { signedIn = false; return { ok: true }; }
     if (!signedIn) throw new Refusal(401, 'Sign in to continue.');
-    return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, canSchedule: true, lastSync: Date.now() };
+    return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now() };
   }
   if (path === 'conversations') {
     const limit = Number(params.get('limit')) || 100;
@@ -339,11 +369,17 @@ function answer(method, url, body) {
     };
   }
   if (path === 'search/local') return searchConversations(config, db, mailbox, params.get('q'), 200, Date.now(), { unread: params.get('unread') === 'true', attachments: params.get('attachments') === 'true', reverse: params.get('reverse') === 'true' });
-  if (path === 'folders') return { items: [] };
-  if (path === 'backup') return { conversations: 0, tags: 0, replies: 0, signature: false, unmatched: 0 }; // nothing is kept in the demo // the demo has no mail server folders
+  if (path === 'folders') return { items: [{ path: 'Drafts', name: 'Drafts', delimiter: '/', role: 'drafts' }] }; // the only mail server folder of the demo
+  if (path === 'folder') {
+    const items = savedDrafts.filter((d) => !d.gone).map(({ m }) => ({ folder: m.folder, uid: m.uid, mine: true, seen: true, hasAttachments: m.hasAttachments, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId: null }));
+    return { folder: 'Drafts', total: items.length, page: 0, pageSize: 50, items: items.sort((a, b) => b.receivedAt - a.receivedAt) };
+  }
+  if (path === 'drafts') return answerDrafts(method, params, body);
+  if (path === 'backup') return { conversations: 0, tags: 0, replies: 0, signature: false, unmatched: 0 }; // nothing is kept in the demo
   if (path === 'mail/move') {
     const gone = new Set(body.ids ?? []);
     conversations = conversations.filter((c) => !gone.has(c.id));
+    for (const ref of body.items ?? []) if (ref.folder === 'Drafts') savedDrafts = savedDrafts.filter((d) => d.m.uid !== ref.uid);
     changed();
     return { moved: [] };
   }

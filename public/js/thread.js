@@ -105,14 +105,15 @@ function attachmentCard(ref, a) {
 /**
  * The open conversation, or one mail from a folder or from search. update() keeps opened mails and any reply being written in place.
  * onAction(kind, data): 'delete', 'spam', 'notspam', 'restore', 'forever'. `role` is the folder's job when a single mail is shown;
- * 'scheduled': a mail waiting to go out, which can be read, moved to another time or cancelled, but not answered.
+ * 'scheduled': a mail waiting to go out, which can be read, moved to another time or cancelled, but not answered;
+ * 'drafts': a draft, to read, go on writing or delete.
  */
 export class ThreadView {
   #messages = new Map();
   #composer = null;
 
-  constructor({ settings, onMove, onBack, onSent, tagById, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, role = null }) {
-    Object.assign(this, { settings, onMove, onBack, onSent, onScheduled, onScheduledAction, tagById, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
+  constructor({ settings, onMove, onBack, onSent, tagById, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, onSaved, onContinue, role = null }) {
+    Object.assign(this, { settings, onMove, onBack, onSent, onScheduled, onScheduledAction, onSaved, onContinue, tagById, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
     this.title = h('h1', { tabindex: '-1' });
     this.chips = h('span', { class: 'thread-tags' });
     this.standing = h('p', { class: 'standing' });
@@ -137,7 +138,7 @@ export class ThreadView {
     const act = (kind) => () => this.onAction(kind, this.data);
     const where = this.role === 'trash' ? [{ label: t('Move to Inbox'), icon: 'inbox', run: act('restore') }, { label: t('Delete for good'), icon: 'trash', danger: true, run: act('forever') }]
       : this.role === 'junk' ? [{ label: t('Not spam'), icon: 'inbox', run: act('notspam') }, { label: t('Delete'), icon: 'trash', danger: true, run: act('delete') }]
-        : [{ label: t('Report spam'), icon: 'spam', run: act('spam') }, { label: t('Delete'), icon: 'trash', danger: true, run: act('delete') }];
+        : [this.role !== 'drafts' && { label: t('Report spam'), icon: 'spam', run: act('spam') }, { label: t('Delete'), icon: 'trash', danger: true, run: act('delete') }].filter(Boolean);
     if (this.role === 'scheduled') { openMenu(this.moreButton, t('More actions'), [{ label: t('Print'), icon: 'print', run: () => this.print() }]); return; }
     openMenu(this.moreButton, t('More actions'), [
       { label: t('Expand all'), icon: 'expand', run: () => this.expandAll(true) },
@@ -201,12 +202,14 @@ export class ThreadView {
     [...conversation.messages].reverse().forEach((m, at) => {
       const key = mailRef(m);
       keys.add(key);
-      if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at === 0 || (!m.seen && !m.mine), this.role === 'scheduled' ? null : (kind) => this.write(kind, m), this.onMailto));
+      if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at === 0 || (!m.seen && !m.mine), this.role === 'scheduled' || this.role === 'drafts' ? null : (kind) => this.write(kind, m), this.onMailto));
       const { element } = this.#messages.get(key);
       if (this.list.children[at] !== element) this.list.insertBefore(element, this.list.children[at] ?? null);
     });
     for (const [key, view] of this.#messages) if (!keys.has(key)) { view.element.remove(); this.#messages.delete(key); }
-    if (first && this.role !== 'scheduled') this.#offerAnswer();
+    if (this.role === 'drafts') {
+      if (first) this.moves.replaceChildren(h('button', { type: 'button', class: 'primary', onclick: (e) => this.onContinue(conversation.messages[0], e.currentTarget) }, icon('edit'), t('Continue writing')));
+    } else if (first && this.role !== 'scheduled') this.#offerAnswer();
   }
 
   /** The replies of this conversation that the mail server sends later. */
@@ -242,6 +245,9 @@ export class ThreadView {
       h('button', { type: 'button', onclick: () => this.#write('forward') }, icon('forward'), t('Forward'))));
   }
 
+  /** The reply or forward being written here, or null. */
+  get writing() { return this.#composer; }
+
   /** Starts a reply (kind 'reply' or 'all') or a forward, to `message` or to the latest client mail, unless one is being written. */
   write(kind, message = null) { if (this.data && !this.#composer) this.#write(kind, message); }
 
@@ -254,6 +260,7 @@ export class ThreadView {
         lastId: this.data.lastId, maxBytes: this.settings.maxAttachmentBytes, canFinish: !!this.data.status, canSchedule: this.settings.canSchedule,
         onCancel: () => { this.#offerAnswer(); this.answerArea.querySelector('button').focus(); },
         onScheduled: (result, here) => { if (here) this.#offerAnswer(); this.onScheduled({ ...result, conversationId: kind === 'forward' ? null : this.data.id }); },
+        onSaved: (result, here) => { if (here) this.#offerAnswer(); this.onSaved(result); },
         onSent: (result, finished) => { this.#offerAnswer(); this.onSent(result, finished); },
       });
       // The reply box opens at the top, above the newest mail; the pinned buttons step aside meanwhile.

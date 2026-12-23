@@ -41,6 +41,14 @@ async function tomorrow(button = 'Schedule send') {
   await page.getByLabel('Date and time').fill(local(nine));
   await page.locator('dialog[open]', { has: page.locator('#chosen-time') }).getByRole('button', { name: button }).click();
 }
+/** Discard, and Discard again when the app asks whether to save what was written. `within`: the form's window. */
+async function discard(within = page) {
+  await within.getByRole('button', { name: 'Discard' }).click();
+  const ask = page.locator('.ask-draft');
+  if (await ask.count()) await ask.getByRole('button', { name: 'Discard' }).click();
+  await ask.waitFor({ state: 'detached' });
+}
+
 const note = () => page.locator('.scheduled-note');
 const row = () => page.locator('nav').getByRole('link', { name: /^Scheduled/ });
 
@@ -146,7 +154,7 @@ test('Compose mail: scheduled, then Undo opens it again as it was', async () => 
   await page.locator('.compose-dialog[open]').getByText('We are closed on 1 January.').waitFor();
   assert.equal(await page.locator('.compose-dialog[open]').getByLabel('Subject').inputValue(), 'New year holidays');
   assert.equal(zimbra.drafts.size, 0);
-  await page.locator('.compose-dialog[open]').getByRole('button', { name: 'Discard' }).click();
+  await discard(page.locator('.compose-dialog[open]'));
 });
 
 test('a new mail that is waiting opens in the reading pane, survives a reload, and closes when it is cancelled', async () => {
@@ -174,7 +182,7 @@ test('a new mail that is waiting opens in the reading pane, survives a reload, a
   await note().getByRole('button', { name: 'Cancel sending' }).click();
   await dialog.getByText('We move in March.').waitFor();
   assert.equal(await page.locator('.thread').count(), 0, 'the mail is no longer shown as waiting');
-  await dialog.getByRole('button', { name: 'Discard' }).click();
+  await discard(dialog);
 });
 
 test('a mail that did not go out is shown as not sent, in red; Thai and the dark theme', async () => {

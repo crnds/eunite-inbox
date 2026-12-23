@@ -14,9 +14,11 @@ import { parseQuery, localOnly } from './mail/query.js';
 import { zip } from './mail/zip.js';
 import { frameDocument, framePolicy, listAttachments, quoteOriginal } from './mail/render.js';
 import { buildMail, transmit } from './mail/send.js';
+import { isSavedKey, openDraft } from './mail/saved-draft.js';
 import { MAX_MAILS, mailFileNames, mailList, withoutBcc } from './mail/forward.js';
 import { cleanMessage, cleanSignature, isEmptySignature, MAX_SIGNATURE_BYTES } from './mail/signature.js';
 import { TEXT_SIZES } from './mail/text-sizes.js';
+import { TEXT_COLORS } from './mail/text-colors.js';
 import { replyRecipients } from './mail/recipients.js';
 
 const APP_POLICY = [
@@ -220,6 +222,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     historyDays: config.historyDays,
     maxAttachmentBytes: config.maxAttachmentBytes,
     textSizes: TEXT_SIZES,
+    textColors: TEXT_COLORS,
     canSchedule: Boolean(config.zimbraUrl),
     lastSync: req.mailbox.lastSync,
     online: req.mailbox.online,
@@ -585,7 +588,8 @@ export async function createServer(config, { logger = true, remember = null, upd
   const field = (value, max) => String(value ?? '').slice(0, max);
   // The page's own text, cleaned when saved and cleaned again when sent.
   const cleanDraft = (data) => ({ to: field(data.to, 2000), cc: field(data.cc, 2000), bcc: field(data.bcc, 2000), subject: field(data.subject, 1000), quote: ['kept', 'edited', 'none'].includes(data.quote) ? data.quote : 'kept', signature: data.signature === true, html: cleanMessage(field(data.html, htmlLimit)),
-    ...mailList(data.mails).length && { mails: mailList(data.mails).slice(0, MAX_MAILS) } }); // the mails forwarded together: only which ones
+    ...mailList(data.mails).length && { mails: mailList(data.mails).slice(0, MAX_MAILS) }, // the mails forwarded together: only which ones
+    ...Array.isArray(data.kept) && { kept: data.kept.filter((i) => Number.isInteger(i) && i >= 0).slice(0, 1000) } }); // of a reopened draft: which of its files stay
   app.get('/api/draft', { schema: { querystring: draftKey } }, async (req) => ({ data: db.draft(req.mailbox.account.id, req.query.key) }));
   app.put('/api/draft', {
     bodyLimit: htmlLimit + 1024 * 1024,
@@ -666,8 +670,8 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   const mailLimit = config.maxAttachmentBytes + htmlLimit + 12 * 1024 * 1024;
 
-  /** Reads the writing form and builds the mail, to send now or to schedule. */
-  async function readMail(req) {
+  /** Reads the writing form and builds the mail, to send now, to schedule or (`incomplete`) to save as a draft. */
+  async function readMail(req, { incomplete = false } = {}) {
     const fields = {};
     const files = [];
     let size = 0;
@@ -702,22 +706,71 @@ export async function createServer(config, { logger = true, remember = null, upd
       files.push({ name: names[i], type: 'message/rfc822', content });
     }
     const accountId = mailbox.account.id;
+    // Finishing a draft from the Drafts folder: its files, its quoted original and the mail it answers are taken from there.
+    const from = fields.savedUid ? { folder: field(fields.savedFolder, 500), uid: Number(fields.savedUid) } : null;
+    let saved = null;
+    if (from) {
+      const parsed = await mailbox.savedDraft(from.folder, from.uid);
+      saved = openDraft(parsed);
+      let kept = [];
+      try { kept = [].concat(JSON.parse(fields.kept ?? '[]')); } catch { /* none */ }
+      const again = saved.files.filter((f) => kept.includes(f.index)).map((f) => ({ name: f.name, type: f.type, content: parsed.attachments[f.index].content }));
+      size += again.reduce((sum, f) => sum + f.content.length, 0);
+      if (size > config.maxAttachmentBytes) throw new HttpError(413, `Attachments can be up to ${config.maxAttachmentBytes / 1024 / 1024} MB in total.`);
+      files.unshift(...again);
+    }
     const original = mode === 'new' ? null : await mailbox.read(fields.folder, Number(fields.uid));
     // The signature is part of the message. 'true' only when the page could not load it: then the stored one goes below the message.
     const signature = fields.signature === 'true' ? db.signature(accountId) : '';
-    const built = await buildMail({ address: mailbox.address, senderName: db.senderName(accountId) }, { ...fields, html: fields.html ? cleanMessage(fields.html) : '', mode, files, signature }, original);
+    const built = await buildMail({ address: mailbox.address, senderName: db.senderName(accountId) }, { ...fields, html: fields.html ? cleanMessage(fields.html) : '', mode, files, signature, saved, incomplete }, original);
     const warnings = fields.signature === 'true' && !signature ? ['Your signature is not saved on this account, so none was added.'] : [];
-    return { fields, mode, original, built, warnings, files: uploaded };
+    const answers = mode === 'reply' ? original?.messageId ?? null : saved?.inReplyTo ?? null; // the mail this one replies to
+    return { fields, mode, original, answers, built, warnings, files: uploaded, from };
   }
+
+  /** The draft has become a mail (or a newer draft): takes it out of Drafts. That it stayed is worth a warning, never an error. */
+  async function dropDraft(req, from, warnings, text) {
+    if (!from) return;
+    try { await req.mailbox.dropDraft(from); } catch (error) {
+      req.log.error({ reason: error.message }, 'removing a draft failed');
+      warnings.push(text);
+    }
+  }
+
+  // ---- Save draft: a draft in the Drafts folder on the mail server, for this app, the webmail, Outlook and phones ----
+
+  app.get('/api/drafts', { schema: { querystring: mailQuery } }, async (req) => {
+    const { mailbox } = req;
+    const { folder, uid } = req.query;
+    const parsed = await mailbox.savedDraft(folder, uid);
+    if (await mailbox.schedule?.holds(await mailbox.source(folder, uid), parsed.subject)) throw new HttpError(409, 'This mail is scheduled. Open it under Scheduled to change its time or to cancel it.');
+    const { quote, inReplyTo, references, ...draft } = openDraft(parsed);
+    return { ...draft, quoteHtml: quote?.editable ?? null };
+  });
+
+  app.post('/api/drafts', { bodyLimit: mailLimit }, async (req) => {
+    const { mailbox } = req;
+    const { fields, built, warnings, from } = await readMail(req, { incomplete: true });
+    const saved = await mailbox.saveDraft(built.copy, built.messageId).catch((error) => {
+      req.log.error({ reason: error.message }, 'saving a draft failed');
+      throw error.statusCode ? error : new HttpError(502, 'The mail server did not accept the draft.');
+    }); // the new one first: if this fails, the one before is still there
+    await dropDraft(req, from, warnings, 'An older version of this draft is still in the Drafts folder. Delete it there.');
+    const key = field(fields.draftKey, 500);
+    if (key) db.deleteDraft(mailbox.account.id, key); // it is on the mail server now
+    mailbox.emit('change');
+    return { ...saved, warnings };
+  });
 
   app.post('/api/send', { bodyLimit: mailLimit }, async (req) => {
     const { mailbox } = req;
     const accountId = mailbox.account.id;
-    const { fields, mode, original, built, warnings } = await readMail(req);
+    const { fields, mode, original, answers, built, warnings, from } = await readMail(req);
     const rejected = await transmit(config, mailbox.credentials, built);
 
     // From here on the mail is out. Problems become warnings, never an error that invites sending twice.
     if (rejected.length) warnings.push(`The mail server refused these recipients: ${rejected.join(', ')}.`);
+    await dropDraft(req, from, warnings, 'Sent, but the draft is still in the Drafts folder. Delete it there, so nobody sends it again.');
     let saved = true;
     try {
       if (config.saveSent) await mailbox.saveSent(built.copy);
@@ -733,10 +786,11 @@ export async function createServer(config, { logger = true, remember = null, upd
     }
 
     const sent = db.findMessage(accountId, built.messageId);
-    const source = original?.messageId ? db.findMessage(accountId, original.messageId) : null;
+    const about = original?.messageId ?? answers;
+    const source = about ? db.findMessage(accountId, about) : null;
     const conversationId = sent?.conversationId ?? source?.conversationId ?? null;
     const markDone = fields.markDone === 'true';
-    if (conversationId && (markDone || (!saved && mode === 'reply'))) {
+    if (conversationId && (markDone || (!saved && answers))) {
       const through = sent?.id ?? Math.max(Number(fields.lastId) || 0, source?.id ?? 0);
       db.move(accountId, conversationId, markDone ? 'done' : 'responded', through, Date.now());
       mailbox.emit('change');
@@ -766,13 +820,14 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   app.post('/api/schedule', { bodyLimit: mailLimit }, async (req) => {
     const schedule = scheduleOf(req);
-    const { fields, mode, original, built, warnings, files } = await readMail(req);
+    const { fields, answers, built, warnings, files, from } = await readMail(req);
     const at = sendTime(fields.at); // after the upload, so a slow one cannot end in the past
-    const own = { source: mode === 'reply' ? original?.messageId ?? null : null, key: field(fields.draftKey, 500) || null,
+    const own = { source: answers, key: field(fields.draftKey, 500) || null,
       draft: cleanDraft({ ...fields, quote: fields.quoteState, signature: fields.signed === 'true' }), files };
     const id = await schedule.add(built, at, own);
     // From here on the mail is scheduled: warnings only, as for a sent mail.
     if (own.key) db.deleteDraft(req.mailbox.account.id, own.key); // kept with the scheduled mail now
+    await dropDraft(req, from, warnings, 'The draft is still in the Drafts folder. Delete it there, so nobody sends it again.');
     if (!schedule.zimbra.savesSent) warnings.push('Your mail account does not save sent mail, so this reply will not show as Responded. Turn on “Save a copy to Sent” in the webmail.');
     req.mailbox.emit('change');
     return { id, at, warnings };
@@ -789,9 +844,18 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   // The mail goes to Trash on the mail server; the agent's text comes back as a draft, unless another one is there already.
   app.delete('/api/scheduled/:id', { schema: { params: scheduledId } }, async (req) => {
-    const accountId = req.mailbox.account.id;
+    const { mailbox } = req;
+    const accountId = mailbox.account.id;
+    const schedule = scheduleOf(req);
+    // One that came out of Drafts goes back there, whole: read it before it is cancelled.
+    const whole = isSavedKey(db.scheduled(accountId, req.params.id)?.key) ? await mailbox.source(SCHEDULED_FOLDER, req.params.id) : null;
     let own;
-    try { own = await scheduleOf(req).cancel(req.params.id); } finally { req.mailbox.emit('change'); }
+    try { own = await schedule.cancel(req.params.id); } finally { mailbox.emit('change'); }
+    if (whole) {
+      const saved = await mailbox.saveDraft(whole, null).catch((error) => { req.log.error({ reason: error.message }, 'putting a cancelled mail back into Drafts failed'); return null; });
+      mailbox.emit('change');
+      return { key: null, kept: false, files: 0, saved };
+    }
     if (!own) return { key: null, kept: false, files: 0 };
     if (db.draft(accountId, own.key)) return { key: own.key, kept: false, files: own.files };
     db.saveDraft(accountId, own.key, own.draft, Date.now());

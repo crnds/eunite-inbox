@@ -261,7 +261,7 @@ test('a pasted picture goes out as it was pasted, however big; a message over th
   assert.ok(out.attachments[0].content.equals(picture), 'the same bytes: not shrunk, not compressed');
   assert.doesNotMatch(out.html, /width=/, 'shown at its real size');
 
-  const small = await startApp(mail, { port: 18091, allowed: ANN, MAX_ATTACHMENT_MB: '1' }); // message limit: 1.33 + 2 MB
+  const small = await startApp(mail, { port: 18104, allowed: ANN, MAX_ATTACHMENT_MB: '1' }); // message limit: 1.33 + 2 MB
   try {
     const agent = new Agent(small.url);
     await agent.signIn(ANN);

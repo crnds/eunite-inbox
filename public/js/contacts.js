@@ -58,7 +58,7 @@ export function suggestRecipients(input) {
       active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
       draw();
     } else if ((e.key === 'Enter' || e.key === 'Tab') && active >= 0) { e.preventDefault(); pick(items[active]); }
-    else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } // only the list, not the window around it
   });
   input.addEventListener('blur', () => { ++ticket; close(); });
 }
