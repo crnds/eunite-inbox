@@ -16,6 +16,7 @@ const write = (key, value) => { try { localStorage.setItem(key, value); } catch 
 
 // Appearance: applied by theme.js (also before the page paints). Each is kept on this computer only.
 const APPEARANCE = { theme: [THEME, ['light', 'dark', 'system'], 'light'], density: ['eunite-inbox-density', ['comfortable', 'compact'], 'compact'], text: ['eunite-inbox-text', ['xsmall', 'small', 'normal', 'large', 'larger'], 'small'],
+  highContrast: ['eunite-inbox-contrast', ['on', 'off'], 'off'], // on top of the light or the dark theme
   layout: ['eunite-inbox-layout', ['two', 'one'], 'two'],
   sidebar: ['eunite-inbox-sidebar', ['compact', 'tightest'], 'tightest'],
   showGroups: ['eunite-inbox-show-groups', ['on', 'off'], 'on'], // the sidebar sections
@@ -57,7 +58,7 @@ const choice = (value, label, hint) => h('label', { class: `theme-choice theme-$
 const select = (id, name, options) => h('select', { id, onchange: (e) => setAppearance(name, e.target.value) },
   options.map(([value, label]) => h('option', { value, selected: appearance(name) === value }, label)));
 
-const sectionBox = (name, label) => h('label', { class: 'check-line', for: name },
+const onOff = (name, label) => h('label', { class: 'check-line', for: name },
   h('input', { type: 'checkbox', id: name, checked: appearance(name) === 'on', onchange: (e) => setAppearance(name, e.target.checked ? 'on' : 'off') }), label);
 
 const restorePicker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: restore });
@@ -249,6 +250,8 @@ export async function openSettings(session = {}) {
           choice('light', t('Light'), t('White and pale blue surfaces')),
           choice('dark', t('Dark'), t('Deep navy, easier on the eyes at night')),
           choice('system', t('Same as {system}', { system: SYSTEM }), t('Light or dark, following the {system} setting', { system: SYSTEM })),
+          onOff('highContrast', t('High contrast')),
+          h('p', { class: 'hint' }, t('Stronger text, lines and colors, in the light and the dark theme. Mails keep their own colors.')),
           h('div', { class: 'appearance-row' },
             h('div', {}, h('label', { for: 'density' }, t('List density')), select('density', 'density', [['comfortable', t('Comfortable')], ['compact', t('Compact: more on screen')]])),
             h('div', {}, h('label', { for: 'text-size' }, t('Text size')), select('text-size', 'text', [['xsmall', t('Extra small')], ['small', t('Small')], ['normal', t('Normal')], ['large', t('Large')], ['larger', t('Larger')]]))),
@@ -257,7 +260,7 @@ export async function openSettings(session = {}) {
             h('div', {}, h('label', { for: 'list-layout' }, t('List layout')), select('list-layout', 'layout', [['two', t('Two lines')], ['one', t('One line')]]))),
           h('p', { class: 'hint' }, t('Saved on this computer only.'))),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Sidebar sections')),
-          sectionBox('showGroups', t('Groups')), sectionBox('showFolders', t('Folders')), sectionBox('showTags', t('Tags')),
+          onOff('showGroups', t('Groups')), onOff('showFolders', t('Folders')), onOff('showTags', t('Tags')),
           h('p', { class: 'hint' }, t('A section you hide keeps everything in it. Saved on this computer only.'))),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Groups')),
           !plain && h('label', { for: 'group-count' }, t('Number next to each group')),

@@ -6,6 +6,7 @@
   "SMTP_HOST": "mail.eunite.com",
   "SMTP_PORT": 465,
   "SMTP_SECURITY": "tls",
+  "ZIMBRA_URL": "https://mail.eunite.com",
   "LOGIN_NAME": "full",
   "ALLOWED_USERS": "*@eunite.com",
   "TEAM_DOMAINS": "eunite.com",

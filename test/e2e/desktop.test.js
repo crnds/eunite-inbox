@@ -459,7 +459,11 @@ test('Compose mail is always 90% of the window high, and the text gets the room 
   const long = await measure();
   check(long, 'long text');
   assert.ok(long.scrolls && Math.abs(long.text - empty.text) < 1, 'long text scrolls in its box');
-  await page.getByRole('button', { name: 'Add Cc or Bcc' }).click();
+  const copies = dialog.getByRole('button', { name: 'Cc / Bcc' });
+  const middle = async (locator) => { const box = await locator.boundingBox(); return box.y + box.height / 2; };
+  assert.ok(Math.abs(await middle(copies) - await middle(dialog.locator('input[name=to]'))) < 2, 'Cc / Bcc sits in the To row');
+  await copies.click();
+  assert.ok(await dialog.locator('input[name=cc]').evaluate((e) => e === document.activeElement), 'it opens the fields, ready to type in Cc');
   await page.locator('.compose-dialog input[type=file][multiple]').setInputFiles([{ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') }]);
   const full = await measure();
   check(full, 'Cc, Bcc and a file');
@@ -797,12 +801,25 @@ test('files attached to a new mail show the same type icons as the cards in a ma
   await page.locator('.compose-dialog input[type=file][multiple]').setInputFiles([
     { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') },
     { name: 'sheet.xlsx', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('x') },
-    { name: 'notes.bin', mimeType: 'application/octet-stream', buffer: Buffer.from('x') },
+    { name: `${'8da55b3b716627ab1c884fcf0e7d550c'.repeat(4)}.bin`, mimeType: 'application/octet-stream', buffer: Buffer.from('x') },
   ]);
   const icons = page.locator('.compose-dialog .files .file-icon');
   await icons.nth(2).waitFor();
   assert.deepEqual(await icons.evaluateAll((els) => els.map((e) => [...e.classList].find((c) => c.startsWith('file-kind-')))), ['file-kind-image', 'file-kind-sheet', 'file-kind-other']);
   for (const el of await icons.all()) assert.ok((await el.locator('.icon').boundingBox()).width > 10, 'the icon is drawn');
+  // Attach files and the chosen files sit between the Subject and the message.
+  const top = async (locator) => (await locator.boundingBox()).y;
+  const attach = page.locator('.compose-dialog').getByRole('button', { name: 'Attach files' });
+  const places = [await top(page.getByRole('combobox', { name: 'Subject' }).or(page.getByRole('textbox', { name: 'Subject' }))), await top(attach), await top(icons.first()), await top(page.getByRole('textbox', { name: 'Message' }))];
+  assert.deepEqual(places, places.toSorted((a, b) => a - b), 'Subject, Attach files, the files, the message');
+  assert.equal(await attach.locator('.icon-attach').count(), 1);
+  // Outlined rows of one size, however long a name is; Remove stays whole, at the right end.
+  const rows = await page.locator('.compose-dialog .files li').evaluateAll((els) => els.map((li) => {
+    const [row, remove] = [li, li.querySelector('.link')].map((e) => e.getBoundingClientRect());
+    return [getComputedStyle(li).borderTopWidth, Math.round(row.width), Math.round(row.height), Math.round(remove.height), Math.round(row.right - remove.right)].join();
+  }));
+  assert.equal(new Set(rows).size, 1, `the rows are alike: ${rows.join(' | ')}`);
+  assert.match(rows[0], /^1px,/);
   await page.getByRole('button', { name: 'Remove logo.svg' }).click();
   assert.equal(await icons.count(), 2);
   await page.getByRole('button', { name: 'Discard' }).click();
@@ -851,7 +868,7 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
   const large = await size();
   assert.ok(large[0] > normal[0] && large[1] > normal[1], `large text makes the buttons bigger too: ${large} vs ${normal}`);
   const look = () => page.evaluate(() => ({ ...document.documentElement.dataset }));
-  const rest = { showGroups: 'on', showFolders: 'on', showTags: 'on', support: 'on' }; // not touched here
+  const rest = { showGroups: 'on', showFolders: 'on', showTags: 'on', support: 'on', contrast: 'off' }; // not touched here
   assert.deepEqual(await look(), { ...rest, theme: 'dark', density: 'compact', layout: 'two', sidebar: 'compact', text: 'large' });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light'); // follows the system while the app is open
@@ -867,6 +884,33 @@ test('the dark theme is chosen in Settings and kept after a reload', async () =>
   await page.reload();
   await page.getByRole('heading', { name: 'All mail' }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+});
+
+test('High contrast is off until chosen in Settings, works in both themes, and is kept after a reload', async () => {
+  const look = () => page.evaluate(() => { const { contrast, theme } = document.documentElement.dataset; return { contrast, theme, text: getComputedStyle(document.body).color }; });
+  const before = await look();
+  assert.equal(before.contrast, 'off');
+  await openSettings('Appearance');
+  const box = page.getByRole('checkbox', { name: 'High contrast' });
+  assert.equal(await box.isChecked(), false);
+  await page.getByRole('radio', { name: /^Light/ }).check();
+  await box.check();
+  await settles(look, { contrast: 'on', theme: 'light', text: 'rgb(0, 0, 0)' }, 'it shows at once');
+  await page.getByRole('radio', { name: /^Dark/ }).check();
+  await settles(look, { contrast: 'on', theme: 'dark', text: 'rgb(255, 255, 255)' }, 'the dark theme has its own');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await settles(look, before, 'Cancel puts it back');
+
+  await openSettings('Appearance');
+  await box.check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.reload();
+  await page.getByRole('heading', { name: 'All mail' }).waitFor();
+  assert.equal((await look()).contrast, 'on');
+  await openSettings('Appearance');
+  await box.uncheck();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await settles(look, before, 'and off again');
 });
 
 test('the window shows the app from its own server on 127.0.0.1', async () => {

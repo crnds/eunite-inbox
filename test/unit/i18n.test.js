@@ -66,8 +66,9 @@ test('the server’s messages have Thai too', async () => {
   const messages = new Set();
   for (const file of files) {
     const source = read(file);
-    for (const m of source.matchAll(/(?:HttpError\(\d+, |NotFound\(|Refusal\(\d+, |SendError\(|new Error\(|warnings\.push\()'((?:[^'\\]|\\.)*)'/g)) messages.add(unquote(m[1]));
+    for (const m of source.matchAll(/(?:HttpError\(\d+, |NotFound\(|Refusal\(\d+, |SendError\(|ZimbraError\(|new Error\(|warnings\.push\()'((?:[^'\\]|\\.)*)'/g)) messages.add(unquote(m[1]));
   }
+  for (const m of read('src/mail/zimbra.js').matchAll(/^  '[\w.]+': '((?:[^'\\]|\\.)*)'/gm)) messages.add(unquote(m[1])); // REFUSED
   messages.add('Something went wrong on the server. Try again.');
   const translated = (message) => TH_SERVER[message] || TH_SERVER_PATTERNS.some(([pattern]) => pattern.test(message));
   const ignored = ['The mail server did not accept the copy']; // logged only
@@ -75,7 +76,7 @@ test('the server’s messages have Thai too', async () => {
   // Messages with a changing part, as the server writes them.
   for (const sample of ['Attachments can be up to 25 MB in total.', '“abc” is not a domain like @abc.com or an email address like john@abc.com.',
     '@eunite.com is your team’s own address, so it would match almost every conversation.', '“x@” is not a valid email address.',
-    'The mail server refused these recipients: a@b.com, c@d.com.', 'Not sent. The mail server said: 550 no']) assert.ok(translated(sample), sample);
+    'The mail server refused these recipients: a@b.com, c@d.com.', 'Not sent. The mail server said: 550 no', 'The mail server said: no']) assert.ok(translated(sample), sample);
 });
 
 test('t() picks the language, the plural form and fills the names', async () => {

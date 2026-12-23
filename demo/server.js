@@ -7,6 +7,7 @@ import { normalizeMember, isTeamMember } from '../src/mail/groups.js';
 import { replyRecipients } from '../src/mail/recipients.js';
 import { TEXT_SIZES } from '../src/mail/text-sizes.js';
 import { source } from '../public/js/util.js';
+import { SCHEDULED_FOLDER } from '../public/js/scheduled.js';
 import { ANSWERS, ARCHIVE, ARRIVALS, SELF, TEAM, THREADS, person } from './mails.js';
 
 const HOUR = 3_600_000;
@@ -16,7 +17,7 @@ const config = { teamDomains: [TEAM], autoDoneDays: 14 };
 const mailbox = { address: SELF, account: { id: 1, since: 0 } };
 
 let conversations; let archive; let nextId; let nextConversation; let arrivals; let answers; let signedIn = true;
-let userFolders = []; let nextFolder = 1; let tags; let nextTag; let groups; let nextGroup; let signature = ''; let replies = []; let nextReply = 1; const drafts = new Map();
+let userFolders = []; let nextFolder = 1; let tags; let nextTag; let groups; let nextGroup; let signature = ''; let replies = []; let nextReply = 1; const drafts = new Map(); let scheduled = []; let nextScheduled = 1;
 const COLORS = ['gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'];
 // Sample tags, so the sidebar shows what tags look like. Keyed by thread subject.
 const SAMPLE_TAGS = [['Billing', 'blue', ['Update our invoice address', 'ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้']], ['Payroll', 'purple', ['Payroll export is missing two employees', 'Payslips show the old logo']]];
@@ -93,7 +94,7 @@ function answerFolders(method, path, body) {
   return saved;
 }
 const everything = () => [...conversations.flatMap((c) => c.messages.map((m) => ({ m, conversationId: c.id }))), ...archive.map((m) => ({ m, conversationId: null }))];
-const findMail = (params) => everything().find(({ m }) => m.folder === params.get('folder') && m.uid === Number(params.get('uid')));
+const findMail = (params) => (params.get('folder') === SCHEDULED_FOLDER ? waitingMail(params.get('uid')) : everything().find(({ m }) => m.folder === params.get('folder') && m.uid === Number(params.get('uid'))));
 
 // ---- what the demo buttons do ----
 
@@ -142,7 +143,8 @@ function recipients(text) {
   });
 }
 
-function send(form) {
+/** The mail that a filled-in form becomes, and the conversation it answers. */
+function written(form) {
   const [to, cc, bcc] = ['to', 'cc', 'bcc'].map((f) => recipients(form.get(f)));
   if (!to.length && !cc.length && !bcc.length) throw new Refusal(400, 'Add at least one recipient.');
   const files = form.getAll('files').map((f) => ({ name: f.name, blob: f }));
@@ -154,13 +156,50 @@ function send(form) {
   } else if (original) {
     text += `\n\n${original.m.fromName} wrote:\n${original.m.detail.text.split('\n').map((l) => `> ${l}`).join('\n')}`;
   }
-  const mail = makeMail({ from: person('ann'), to, cc, bcc, subject: form.get('subject'), text, at: Date.now(), files });
+  return { original, mail: makeMail({ from: person('ann'), to, cc, bcc, subject: form.get('subject'), text, at: Date.now(), files }) };
+}
+
+/** A mail of the Scheduled list, as the reading pane asks for it. */
+function waitingMail(id) {
+  const m = scheduled.find((x) => x.id === id);
+  return m && { m: { ...written(m.form).mail, folder: SCHEDULED_FOLDER, uid: Number(id) } };
+}
+
+function send(form, scheduledFor = null) {
+  const { original, mail } = written(form);
   let c = form.get('mode') === 'reply' && original?.conversationId ? db.conversation(1, original.conversationId) : null;
   if (!c) conversations.push((c = { id: nextConversation++, manual: null, tags: [], messages: [] }));
+  if (scheduledFor) mail.detail.scheduledFor = scheduledFor;
   c.messages.push(mail);
   if (form.get('markDone') === 'true') c.manual = { state: 'done', through: mail.id, at: Date.now() };
   changed();
   return { conversationId: c.id, warnings: [] };
+}
+
+/** Schedule send: here the page itself sends it at its time; in the app the mail server does. */
+function answerScheduled(method, path, body) {
+  const plan = (m) => { clearTimeout(m.timer); m.timer = setTimeout(() => { scheduled = scheduled.filter((x) => x !== m); send(m.form, m.chosen); }, Math.min(m.at - Date.now(), 2 ** 31 - 1)); };
+  if (path === 'scheduled') return { available: true, items: scheduled.map(({ id, at, subject, to, conversationId }) => ({ id, at, subject, to, conversationId })).sort((a, b) => a.at - b.at) };
+  if (path === 'schedule') {
+    const to = ['to', 'cc', 'bcc'].flatMap((f) => recipients(body.get(f)));
+    if (!to.length) throw new Refusal(400, 'Add at least one recipient.');
+    const m = { id: String(nextScheduled++), at: Number(body.get('at')), chosen: Number(body.get('at')), subject: body.get('subject'), to, form: body, conversationId: body.get('mode') === 'reply' ? findMail(body)?.conversationId ?? null : null };
+    scheduled.push(m);
+    drafts.delete(body.get('draftKey'));
+    plan(m);
+    changed();
+    return { id: m.id, at: m.at, warnings: [] };
+  }
+  const m = scheduled.find((x) => x.id === path.split('/')[1]);
+  if (!m) throw new Refusal(404, 'This mail is no longer scheduled.');
+  if (method === 'POST') { m.at = body.now ? Date.now() : body.at; if (!body.now) m.chosen = m.at; plan(m); changed(); return { at: m.at }; }
+  clearTimeout(m.timer);
+  scheduled = scheduled.filter((x) => x !== m);
+  changed();
+  const key = m.form.get('draftKey');
+  if (drafts.has(key)) return { key, kept: false, files: 0 };
+  drafts.set(key, { ...Object.fromEntries(['to', 'cc', 'bcc', 'subject', 'html'].map((f) => [f, m.form.get(f)])), quote: m.form.get('quoteState'), signature: m.form.get('signed') === 'true' });
+  return { key, kept: true, files: m.form.getAll('files').length };
 }
 
 function answerTags(method, path, body) {
@@ -240,7 +279,7 @@ function answer(method, url, body) {
     if (method === 'POST') { signedIn = true; return { email: SELF }; }
     if (method === 'DELETE') { signedIn = false; return { ok: true }; }
     if (!signedIn) throw new Refusal(401, 'Sign in to continue.');
-    return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, lastSync: Date.now() };
+    return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, canSchedule: true, lastSync: Date.now() };
   }
   if (path === 'conversations') {
     const limit = Number(params.get('limit')) || 100;
@@ -285,7 +324,7 @@ function answer(method, url, body) {
     if (!m.seen) { m.seen = true; setTimeout(changed); }
     const plain = (list) => list.map((p) => p.address);
     return {
-      folder: m.folder, uid: m.uid, from, to, cc, bcc, subject: m.subject, date: m.receivedAt, hasBlockedImages: !!image,
+      folder: m.folder, uid: m.uid, from, to, cc, bcc, subject: m.subject, date: m.receivedAt, scheduledFor: m.detail.scheduledFor ?? null, hasBlockedImages: !!image,
       attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^(image\/(png|jpeg|gif|webp|bmp)|text\/plain)/.test(f.blob.type) })),
       reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain(to), cc: plain(cc) }, SELF),
     };
@@ -316,6 +355,7 @@ function answer(method, url, body) {
     return { items, limited: false, terms: q.terms };
   }
   if (path === 'send') return send(body);
+  if (path === 'schedule' || path === 'scheduled' || path.startsWith('scheduled/')) return answerScheduled(method, path, body);
   if (path === 'conversations/read') {
     for (const id of body.ids) for (const m of db.conversation(1, id)?.messages ?? []) if (!m.mine) m.seen = body.seen;
     changed();

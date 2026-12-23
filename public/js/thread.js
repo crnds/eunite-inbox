@@ -1,8 +1,9 @@
-import { h, api, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast } from './util.js';
+import { h, api, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast, exactDate } from './util.js';
 import { MOVES, FOLDER_ROLES } from './labels.js';
 import { answer } from './composer.js';
 import { icon, openDialog, openMenu } from './ui.js';
 import { tagChip } from './tags.js';
+import { scheduledNote, SCHEDULED_FOLDER } from './scheduled.js';
 import { snoozeMenu, wakeText } from './snooze.js';
 import { t } from './i18n.js';
 import { pdfViewer } from './pdf-viewer.js';
@@ -101,14 +102,15 @@ function attachmentCard(ref, a) {
 
 /**
  * The open conversation, or one mail from a folder or from search. update() keeps opened mails and any reply being written in place.
- * onAction(kind, data): 'delete', 'spam', 'notspam', 'restore', 'forever'. `role` is the folder's job when a single mail is shown.
+ * onAction(kind, data): 'delete', 'spam', 'notspam', 'restore', 'forever'. `role` is the folder's job when a single mail is shown;
+ * 'scheduled': a mail waiting to go out, which can be read, moved to another time or cancelled, but not answered.
  */
 export class ThreadView {
   #messages = new Map();
   #composer = null;
 
-  constructor({ settings, onMove, onBack, onSent, tagById, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role = null }) {
-    Object.assign(this, { settings, onMove, onBack, onSent, tagById, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
+  constructor({ settings, onMove, onBack, onSent, tagById, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, role = null }) {
+    Object.assign(this, { settings, onMove, onBack, onSent, onScheduled, onScheduledAction, tagById, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
     this.title = h('h1', { tabindex: '-1' });
     this.chips = h('span', { class: 'thread-tags' });
     this.standing = h('p', { class: 'standing' });
@@ -118,6 +120,7 @@ export class ThreadView {
     this.folderButton = h('button', { type: 'button', class: 'tag-button folder-button', 'aria-haspopup': 'dialog', title: t('Move to a folder'), onclick: () => this.onPickFolder(this.folderButton, this.data) });
     this.unreadButton = h('button', { type: 'button', class: 'tag-button', onclick: () => this.onUnread(this.data) });
     this.moreButton = h('button', { type: 'button', class: 'icon-button more-actions', title: t('More actions'), 'aria-label': t('More actions'), 'aria-haspopup': 'true', onclick: () => this.#more() }, icon('more'));
+    this.scheduled = h('div', { class: 'scheduled-notes', role: 'status', hidden: true }); // replies waiting to go out
     this.list = h('ol', { class: 'turns' });
     this.answerArea = h('div', { class: 'answer' }); // Reply, Reply all, Forward: pinned at the bottom of the pane
     this.composeArea = h('div', { class: 'answer compose-top', hidden: true }); // the reply box, above the newest mail
@@ -125,7 +128,7 @@ export class ThreadView {
       h('header', {}, h('button', { type: 'button', class: 'back', onclick: onBack }, icon('back'), t('Back to list')),
         h('div', { class: 'thread-title' }, this.title, this.chips), this.standing,
         h('div', { class: 'thread-actions' }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.unreadButton, this.moreButton)),
-      this.composeArea, this.list, this.answerArea);
+      this.scheduled, this.composeArea, this.list, this.answerArea);
   }
 
   #more() {
@@ -133,6 +136,7 @@ export class ThreadView {
     const where = this.role === 'trash' ? [{ label: t('Move to Inbox'), icon: 'inbox', run: act('restore') }, { label: t('Delete for good'), icon: 'trash', danger: true, run: act('forever') }]
       : this.role === 'junk' ? [{ label: t('Not spam'), icon: 'inbox', run: act('notspam') }, { label: t('Delete'), icon: 'trash', danger: true, run: act('delete') }]
         : [{ label: t('Report spam'), icon: 'spam', run: act('spam') }, { label: t('Delete'), icon: 'trash', danger: true, run: act('delete') }];
+    if (this.role === 'scheduled') { openMenu(this.moreButton, t('More actions'), [{ label: t('Print'), icon: 'print', run: () => this.print() }]); return; }
     openMenu(this.moreButton, t('More actions'), [
       { label: t('Expand all'), icon: 'expand', run: () => this.expandAll(true) },
       { label: t('Collapse all'), icon: 'collapse', run: () => this.expandAll(false) },
@@ -186,6 +190,8 @@ export class ThreadView {
       this.moves.replaceChildren(...(this.settings.support === false ? [] : MOVES[conversation.status]).map(([to, label], i) =>
         h('button', { type: 'button', value: to, class: i === 0 ? 'primary' : '', onclick: () => this.onMove(this.data, to) }, label)));
       if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
+    } else if (this.role === 'scheduled') {
+      this.standing.hidden = true; // the notice below says it all
     } else this.standing.textContent = this.role ? t('In {folder} on the mail server.', { folder: FOLDER_ROLES[this.role] ?? t('this folder') }) : t('From the mail server. This mail is not in a sorted conversation.');
 
     // Newest first. Open: the newest mail and any unread one from someone else; the rest collapsed, a click away.
@@ -193,12 +199,33 @@ export class ThreadView {
     [...conversation.messages].reverse().forEach((m, at) => {
       const key = mailRef(m);
       keys.add(key);
-      if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at === 0 || (!m.seen && !m.mine), (kind) => this.write(kind, m), this.onMailto));
+      if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at === 0 || (!m.seen && !m.mine), this.role === 'scheduled' ? null : (kind) => this.write(kind, m), this.onMailto));
       const { element } = this.#messages.get(key);
       if (this.list.children[at] !== element) this.list.insertBefore(element, this.list.children[at] ?? null);
     });
     for (const [key, view] of this.#messages) if (!keys.has(key)) { view.element.remove(); this.#messages.delete(key); }
-    if (first) this.#offerAnswer();
+    if (first && this.role !== 'scheduled') this.#offerAnswer();
+  }
+
+  /** The replies of this conversation that the mail server sends later. */
+  showScheduled(items) {
+    const focused = this.scheduled.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    const alone = this.role === 'scheduled';
+    const own = items.filter((m) => (alone ? m.id === String(this.data?.messages[0].uid) : this.data?.id && m.conversationId === this.data.id));
+    if (alone && own.length && own[0].conversationId !== this.answers) {
+      this.answers = own[0].conversationId; // the conversation this mail replies to; kept when the mail has gone out
+      this.moves.replaceChildren(...(this.answers ? [h('button', { type: 'button', onclick: () => { location.hash = `#/scheduled/${this.answers}`; } }, t('Open the conversation'))] : []));
+    }
+    this.scheduled.replaceChildren(...own.map((m) => scheduledNote(m, this.onScheduledAction, alone)));
+    this.scheduled.hidden = !own.length;
+    if (focused) this.scheduled.querySelector(`[data-focus="${focused}"]`)?.focus();
+  }
+
+  /** Opens the reply box again for a mail whose scheduled reply was cancelled; its draft is back under the same key. */
+  resumeReply(key) {
+    const message = this.data?.messages.find((m) => key === `reply:${mailRef(m)}`);
+    if (message) this.write('reply', message);
+    return !!message;
   }
 
   #offerAnswer() {
@@ -222,8 +249,9 @@ export class ThreadView {
     try {
       const mail = await api('GET', `mail?${mailRef(target)}`);
       this.#composer = answer(kind, mail, {
-        lastId: this.data.lastId, maxBytes: this.settings.maxAttachmentBytes, canFinish: !!this.data.status,
+        lastId: this.data.lastId, maxBytes: this.settings.maxAttachmentBytes, canFinish: !!this.data.status, canSchedule: this.settings.canSchedule,
         onCancel: () => { this.#offerAnswer(); this.answerArea.querySelector('button').focus(); },
+        onScheduled: (result, here) => { if (here) this.#offerAnswer(); this.onScheduled({ ...result, conversationId: kind === 'forward' ? null : this.data.id }); },
         onSent: (result, finished) => { this.#offerAnswer(); this.onSent(result, finished); },
       });
       // The reply box opens at the top, above the newest mail; the pinned buttons step aside meanwhile.
@@ -245,11 +273,12 @@ class MessageView {
     this.ready = Promise.resolve();
     const side = message.mine || message.label === 'reply' || message.label === 'internal' ? 'team' : 'client';
     const note = { internal: t('Not sent to the client'), auto: t('Automatic message') }[message.label];
+    const waiting = message.folder === SCHEDULED_FOLDER; // it has no sent time yet
     this.body = h('div', { class: 'turn-body' });
     this.toggle = h('button', { type: 'button', class: 'turn-head', 'aria-expanded': 'false', onclick: () => this.setOpen(this.body.hidden) },
       h('span', { class: 'who' }, message.mine ? t('You') : personName(message.from)),
       note && h('span', { class: 'note' }, note),
-      h('time', { datetime: new Date(message.receivedAt).toISOString() }, fullDate(message.receivedAt)));
+      waiting ? h('span', { class: 'note' }, t('Not sent yet')) : h('time', { datetime: new Date(message.receivedAt).toISOString() }, fullDate(message.receivedAt)));
     this.element = h('li', { class: `turn ${side}` }, this.toggle, this.body);
     this.setOpen(open);
   }
@@ -291,15 +320,17 @@ class MessageView {
       const images = mail.hasBlockedImages && h('p', { class: 'images' }, `${t('Remote images are hidden, because loading them tells the sender you opened this mail.')} `,
         h('button', { type: 'button', class: 'link', onclick: () => { source.showBody(frame, ref, true); images.remove(); } }, t('Show images')));
       const line = (label, list) => list.length > 0 && h('div', {}, h('dt', {}, label), h('dd', {}, list.map((p) => (p.name ? `${p.name} <${p.address}>` : p.address)).join(', ')));
+      const moment = (label, time, shown) => h('div', {}, h('dt', {}, label), h('dd', {}, h('time', { datetime: new Date(time).toISOString() }, shown(time))));
       const zipUrl = mail.attachments.length > 1 && source.zipUrl(ref);
       const files = mail.attachments.length > 0 && h('div', { class: 'attachment-block' },
         h('ul', { class: 'attachments' }, mail.attachments.map((a) => attachmentCard(ref, a))),
         zipUrl && h('a', { class: 'download-all', href: zipUrl, download: '' }, icon('download'), t('Download all ({n})', { n: mail.attachments.length })));
-      const actions = h('div', { class: 'turn-actions' },
+      const actions = this.onWrite && h('div', { class: 'turn-actions' },
         h('button', { type: 'button', class: 'tool', 'aria-label': t('Reply to this mail'), onclick: () => this.onWrite('reply') }, icon('reply'), t('Reply')),
         h('button', { type: 'button', class: 'tool', 'aria-label': t('Reply all to this mail'), onclick: () => this.onWrite('all') }, icon('reply-all'), t('Reply all')),
         h('button', { type: 'button', class: 'tool', 'aria-label': t('Forward this mail'), onclick: () => this.onWrite('forward') }, icon('forward'), t('Forward')));
-      this.body.replaceChildren(...[h('dl', { class: 'people' }, line(t('From'), [mail.from]), line(t('To'), mail.to), line(t('Cc'), mail.cc), line(t('Bcc'), mail.bcc)), images, h('div', { class: 'paper' }, frame), files, actions].filter(Boolean));
+      this.body.replaceChildren(...[h('dl', { class: `people${mail.scheduledFor ? ' timed' : ''}` }, line(t('From'), [mail.from]), line(t('To'), mail.to), line(t('Cc'), mail.cc), line(t('Bcc'), mail.bcc),
+        mail.scheduledFor && moment(t('Scheduled time'), mail.scheduledFor, fullDate), mail.scheduledFor && mail.date && moment(t('Actual sent time'), mail.date, exactDate)), images, h('div', { class: 'paper' }, frame), files, actions].filter(Boolean));
       await Promise.race([shown, new Promise((r) => setTimeout(r, 4000))]);
     } catch (error) {
       this.#loaded = false;

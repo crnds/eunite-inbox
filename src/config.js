@@ -44,6 +44,17 @@ export function loadConfig(env = process.env) {
     if (publicUrl) problems.push('PUBLIC_URL is not a valid address');
   }
 
+  // Zimbra's web address, for Schedule send (src/mail/zimbra.js). Empty: the mail server cannot hold mail, and the feature is hidden.
+  let zimbraUrl = text('ZIMBRA_URL', '');
+  if (zimbraUrl) {
+    try {
+      const url = new URL(zimbraUrl);
+      if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOOPBACK.has(url.hostname))) problems.push('ZIMBRA_URL must start with https://: passwords are sent to it');
+      if (url.pathname !== '/' || url.search || url.username) problems.push('ZIMBRA_URL must be a plain address without a path, e.g. https://mail.example.com');
+      zimbraUrl = url.origin;
+    } catch { problems.push('ZIMBRA_URL is not a valid address'); }
+  }
+
   const config = {
     origin,
     secureCookie: secure,
@@ -56,6 +67,7 @@ export function loadConfig(env = process.env) {
     teamDomains: list('TEAM_DOMAINS').map((s) => s.toLowerCase().replace(/^@/, '')),
     imap: server('IMAP', 993),
     smtp: server('SMTP', 465),
+    zimbraUrl,
     tlsName: text('MAIL_TLS_NAME', ''),
     loginName: text('LOGIN_NAME', 'full'),
     incomingFolders: list('INCOMING_FOLDERS', 'INBOX'),

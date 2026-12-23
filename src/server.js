@@ -8,6 +8,7 @@ import { openDatabase, DuplicateTag, DuplicateGroup, FolderRefused, FOLDER_DEPTH
 import { normalizeMember, isTeamMember } from './mail/groups.js';
 import { AttemptLimiter, Sessions } from './auth.js';
 import { Mailbox, NotFound } from './mail/sync.js';
+import { SCHEDULED_FOLDER } from './mail/schedule.js';
 import { ALL, VIEWS, listConversations, listTagged, listGrouped, listFiled, searchConversations, showConversation } from './mail/view.js';
 import { parseQuery, localOnly } from './mail/query.js';
 import { zip } from './mail/zip.js';
@@ -218,6 +219,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     historyDays: config.historyDays,
     maxAttachmentBytes: config.maxAttachmentBytes,
     textSizes: TEXT_SIZES,
+    canSchedule: Boolean(config.zimbraUrl),
     lastSync: req.mailbox.lastSync,
     online: req.mailbox.online,
   }));
@@ -451,10 +453,12 @@ export async function createServer(config, { logger = true, remember = null, upd
     const to = addresses(parsed.to);
     const cc = addresses(parsed.cc);
     const plain = (list) => list.map((p) => p.address);
+    const marker = parsed.headers.get('content-type')?.params?.boundary; // as markerOf() reads it
     return {
       folder, uid, from, to, cc, bcc: addresses(parsed.bcc),
       subject: parsed.subject ?? '',
       date: parsed.date?.getTime() ?? null,
+      scheduledFor: marker && folder !== SCHEDULED_FOLDER ? db.scheduledTime(req.mailbox.account.id, marker) : null, // the time the agent chose, once Schedule send has sent it
       attachments: listAttachments(parsed).map((a) => ({ ...a, preview: !!previewType(parsed.attachments[a.index]) })),
       hasBlockedImages: frameDocument(parsed).blocked,
       reply: replyRecipients({ mine: folder === req.mailbox.sentPath || from.address === self, from: from.address, replyTo: plain(addresses(parsed.replyTo)), to: plain(to), cc: plain(cc) }, self),
@@ -565,6 +569,8 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   const draftKey = { type: 'object', required: ['key'], properties: { key: { type: 'string', minLength: 1, maxLength: 500 } } };
   const field = (value, max) => String(value ?? '').slice(0, max);
+  // The page's own text, cleaned when saved and cleaned again when sent.
+  const cleanDraft = (data) => ({ to: field(data.to, 2000), cc: field(data.cc, 2000), bcc: field(data.bcc, 2000), subject: field(data.subject, 1000), quote: ['kept', 'edited', 'none'].includes(data.quote) ? data.quote : 'kept', signature: data.signature === true, html: cleanMessage(field(data.html, htmlLimit)) });
   app.get('/api/draft', { schema: { querystring: draftKey } }, async (req) => ({ data: db.draft(req.mailbox.account.id, req.query.key) }));
   app.put('/api/draft', {
     bodyLimit: htmlLimit + 1024 * 1024,
@@ -573,9 +579,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     const { data } = req.body;
     // Never cut: half a picture is worse than no draft.
     if (typeof data.html === 'string' && data.html.length > htmlLimit) throw new HttpError(413, 'The message is too big to send. Remove or shrink a picture.');
-    // The page's own text, cleaned when saved and cleaned again when sent.
-    const clean = { to: field(data.to, 2000), cc: field(data.cc, 2000), bcc: field(data.bcc, 2000), subject: field(data.subject, 1000), quote: ['kept', 'edited', 'none'].includes(data.quote) ? data.quote : 'kept', signature: data.signature === true, html: cleanMessage(field(data.html, htmlLimit)) };
-    db.saveDraft(req.mailbox.account.id, req.body.key, clean, Date.now());
+    db.saveDraft(req.mailbox.account.id, req.body.key, cleanDraft(data), Date.now());
     return { ok: true };
   });
   app.delete('/api/draft', { schema: { querystring: draftKey } }, async (req) => ({ ok: db.deleteDraft(req.mailbox.account.id, req.query.key) }));
@@ -645,7 +649,10 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   // ---- sending ----
 
-  app.post('/api/send', { bodyLimit: config.maxAttachmentBytes + htmlLimit + 12 * 1024 * 1024 }, async (req) => {
+  const mailLimit = config.maxAttachmentBytes + htmlLimit + 12 * 1024 * 1024;
+
+  /** Reads the writing form and builds the mail, to send now or to schedule. */
+  async function readMail(req) {
     const fields = {};
     const files = [];
     let size = 0;
@@ -668,11 +675,17 @@ export async function createServer(config, { logger = true, remember = null, upd
     // The signature is part of the message. 'true' only when the page could not load it: then the stored one goes below the message.
     const signature = fields.signature === 'true' ? db.signature(accountId) : '';
     const built = await buildMail({ address: mailbox.address, senderName: db.senderName(accountId) }, { ...fields, html: fields.html ? cleanMessage(fields.html) : '', mode, files, signature }, original);
+    const warnings = fields.signature === 'true' && !signature ? ['Your signature is not saved on this account, so none was added.'] : [];
+    return { fields, mode, original, built, warnings, files: files.length };
+  }
+
+  app.post('/api/send', { bodyLimit: mailLimit }, async (req) => {
+    const { mailbox } = req;
+    const accountId = mailbox.account.id;
+    const { fields, mode, original, built, warnings } = await readMail(req);
     const rejected = await transmit(config, mailbox.credentials, built);
 
     // From here on the mail is out. Problems become warnings, never an error that invites sending twice.
-    const warnings = [];
-    if (fields.signature === 'true' && !signature) warnings.push('Your signature is not saved on this account, so none was added.');
     if (rejected.length) warnings.push(`The mail server refused these recipients: ${rejected.join(', ')}.`);
     let saved = true;
     try {
@@ -698,6 +711,60 @@ export async function createServer(config, { logger = true, remember = null, upd
       mailbox.emit('change');
     }
     return { conversationId, warnings };
+  });
+
+  // ---- schedule send: the mail server keeps the mail and sends it itself (src/mail/zimbra.js) ----
+
+  const YEAR = 366 * 24 * 60 * 60 * 1000;
+  const scheduleOf = (req) => {
+    if (!req.mailbox.schedule) throw new HttpError(404, 'This mail server cannot schedule mail.');
+    return req.mailbox.schedule;
+  };
+  const sendTime = (value) => {
+    const at = Math.round(Number(value));
+    if (!(at > Date.now())) throw new HttpError(400, 'Choose a time in the future.');
+    if (at > Date.now() + YEAR) throw new HttpError(400, 'Choose a time within a year.');
+    return at;
+  };
+  const scheduledId = { type: 'object', properties: { id: { type: 'string', pattern: '^[\\w:-]{1,80}$' } } };
+
+  app.get('/api/scheduled', { schema: { querystring: { type: 'object', properties: { fresh: { type: 'boolean' } } } } }, async (req) => {
+    if (!req.mailbox.schedule) return { available: false, items: [] };
+    return { available: true, items: await req.mailbox.schedule.list({ fresh: req.query.fresh }) };
+  });
+
+  app.post('/api/schedule', { bodyLimit: mailLimit }, async (req) => {
+    const schedule = scheduleOf(req);
+    const { fields, mode, original, built, warnings, files } = await readMail(req);
+    const at = sendTime(fields.at); // after the upload, so a slow one cannot end in the past
+    const own = { source: mode === 'reply' ? original?.messageId ?? null : null, key: field(fields.draftKey, 500) || null,
+      draft: cleanDraft({ ...fields, quote: fields.quoteState, signature: fields.signed === 'true' }), files };
+    const id = await schedule.add(built, at, own);
+    // From here on the mail is scheduled: warnings only, as for a sent mail.
+    if (own.key) db.deleteDraft(req.mailbox.account.id, own.key); // kept with the scheduled mail now
+    if (!schedule.zimbra.savesSent) warnings.push('Your mail account does not save sent mail, so this reply will not show as Responded. Turn on “Save a copy to Sent” in the webmail.');
+    req.mailbox.emit('change');
+    return { id, at, warnings };
+  });
+
+  app.post('/api/scheduled/:id/time', {
+    schema: { params: scheduledId, body: { type: 'object', properties: { at: { type: 'integer' }, now: { type: 'boolean' } } } },
+  }, async (req) => {
+    const at = req.body.now ? Date.now() : sendTime(req.body.at);
+    try { await scheduleOf(req).move(req.params.id, at, { now: req.body.now }); } finally { req.mailbox.emit('change'); }
+    if (req.body.now) req.mailbox.syncSoon();
+    return { at };
+  });
+
+  // The mail goes to Trash on the mail server; the agent's text comes back as a draft, unless another one is there already.
+  app.delete('/api/scheduled/:id', { schema: { params: scheduledId } }, async (req) => {
+    const accountId = req.mailbox.account.id;
+    let own;
+    try { own = await scheduleOf(req).cancel(req.params.id); } finally { req.mailbox.emit('change'); }
+    if (!own) return { key: null, kept: false, files: 0 };
+    if (db.draft(accountId, own.key)) return { key: own.key, kept: false, files: own.files };
+    db.saveDraft(accountId, own.key, own.draft, Date.now());
+    return { key: own.key, kept: true, files: own.files };
   });
 
   // ---- live updates ----

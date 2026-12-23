@@ -11,6 +11,15 @@ test('unsafe settings are refused', () => {
   assert.throws(() => loadConfig({ ...ok, IMAP_HOST: 'mail.team.com', IMAP_SECURITY: 'none' }), /unencrypted/);
 });
 
+test('the Zimbra address for Schedule send is optional, and https except on this computer', () => {
+  assert.equal(loadConfig(ok).zimbraUrl, '');
+  assert.equal(loadConfig({ ...ok, ZIMBRA_URL: 'https://mail.team.com/' }).zimbraUrl, 'https://mail.team.com');
+  assert.equal(loadConfig({ ...ok, ZIMBRA_URL: 'http://127.0.0.1:8080' }).zimbraUrl, 'http://127.0.0.1:8080');
+  assert.throws(() => loadConfig({ ...ok, ZIMBRA_URL: 'http://mail.team.com' }), /ZIMBRA_URL must start with https/);
+  assert.throws(() => loadConfig({ ...ok, ZIMBRA_URL: 'https://mail.team.com/zimbra' }), /without a path/);
+  assert.throws(() => loadConfig({ ...ok, ZIMBRA_URL: 'mail' }), /ZIMBRA_URL is not a valid/);
+});
+
 test('allowlist matches whole addresses and whole domains only', () => {
   const c = loadConfig(ok);
   assert.ok(isAllowed(c, 'ann@team.com'));

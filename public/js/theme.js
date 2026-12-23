@@ -1,5 +1,5 @@
 // Runs before the page paints, so a dark theme never flashes light. Classic script on purpose.
-// Applies the agent's appearance choices (kept on this computer): theme (light, dark or the system's), list density, sidebar spacing, text size, language.
+// Applies the agent's appearance choices (kept on this computer): theme (light, dark or the system's), list density, sidebar spacing, text size, high contrast, language.
 (() => {
   const root = document.documentElement;
   const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -8,6 +8,7 @@
     const theme = read('eunite-inbox-theme');
     const text = read('eunite-inbox-text');
     root.dataset.theme = theme === 'dark' || (theme === 'system' && systemDark.matches) ? 'dark' : 'light';
+    root.dataset.contrast = read('eunite-inbox-contrast') === 'on' ? 'on' : 'off';
     root.dataset.density = read('eunite-inbox-density') === 'comfortable' ? 'comfortable' : 'compact';
     root.dataset.layout = read('eunite-inbox-layout') === 'one' ? 'one' : 'two';
     root.dataset.sidebar = read('eunite-inbox-sidebar') === 'compact' ? 'compact' : 'tightest';

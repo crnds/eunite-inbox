@@ -95,10 +95,10 @@ export class Agent {
     }
     throw new Error(`"${subject}" did not reach ${category}`);
   }
-  send(fields, files = []) {
+  send(fields, files = [], route = '/api/send') {
     const form = new FormData();
     for (const [k, v] of Object.entries(fields)) form.append(k, String(v));
     for (const f of files) form.append('files', new Blob([f.content], { type: f.type }), f.name);
-    return this.request('POST', '/api/send', form);
+    return this.request('POST', route, form);
   }
 }

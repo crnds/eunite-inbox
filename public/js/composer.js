@@ -5,6 +5,7 @@ import { suggestRecipients } from './contacts.js';
 import { repliesMenu } from './replies.js';
 import { t, serverText } from './i18n.js';
 import { icon } from './ui.js';
+import { scheduleMenu } from './snooze.js';
 import { fileKind, FILE_ICONS } from './file-kind.js';
 
 const SAVE_AFTER_MS = 600;
@@ -19,7 +20,7 @@ export async function flushDrafts() {
 
 /**
  * The writing form. The message is rich text; drafts are kept by the app, so they survive a restart.
- * @param {object} o {mode:'new'|'reply'|'forward', source, to, cc, bcc, subject, body, draft, lastId, maxBytes, canFinish, onSent, onCancel}
+ * @param {object} o {mode:'new'|'reply'|'forward', source, to, cc, bcc, subject, body, draft, lastId, maxBytes, canFinish, canSchedule, onSent, onScheduled, onCancel}
  */
 export function composer(o) {
   let files = [];
@@ -32,8 +33,10 @@ export function composer(o) {
   };
   const copies = h('div', { class: 'copies' }, withSuggestions(t('Cc'), 'cc', initial.cc), withSuggestions(t('Bcc'), 'bcc', initial.bcc));
   copies.hidden = !o.cc?.length && !o.bcc?.length;
-  const showCopies = h('button', { type: 'button', class: 'link', onclick: () => { copies.hidden = false; showCopies.hidden = true; copies.querySelector('input').focus(); } }, t('Add Cc or Bcc'));
+  const showCopies = h('button', { type: 'button', class: 'link show-copies', title: t('Add Cc or Bcc'), onclick: () => { copies.hidden = false; showCopies.hidden = true; copies.querySelector('input').focus(); } }, `${t('Cc')} / ${t('Bcc')}`);
   showCopies.hidden = !copies.hidden;
+  const toRow = withSuggestions(t('To'), 'to', initial.to);
+  toRow.append(showCopies); // at the right end, no row of its own
 
   const editor = signatureEditor('', { label: t('Message'), compose: true, onFiles: (dropped) => { files.push(...dropped); drawFiles(); } });
   if (o.body) editor.area.append(...o.body.split('\n').flatMap((line, i) => (i ? [h('br'), line] : [line]))); // not insertText: the box is not on screen yet
@@ -99,20 +102,24 @@ export function composer(o) {
 
   const repliesButton = h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.ownText }) }, t('Reply Templates'));
   const undoButton = h('button', { type: 'button', class: 'undo-send', hidden: true }, t('Undo'));
+  const sendButton = h('button', { type: 'submit', class: 'primary', title: `${MOD}+S` }, t('Send'));
+  const laterButton = o.canSchedule && h('button', { type: 'button', class: 'primary send-later', title: t('Schedule send'), 'aria-label': t('Schedule send'), 'aria-haspopup': 'true', onclick: () => scheduleMenu(laterButton, schedule) }, icon('chevron'));
   const buttons = h('div', { class: 'send-row' },
-    h('button', { type: 'submit', class: 'primary', title: `${MOD}+S` }, t('Send')), undoButton,
+    laterButton ? h('span', { class: 'send-split' }, sendButton, laterButton) : sendButton, undoButton,
     o.canFinish && h('button', { type: 'submit', value: 'done' }, t('Send and mark done')),
-    h('button', { type: 'button', onclick: () => picker.click() }, t('Attach files')),
     repliesButton,
     h('button', { type: 'button', class: 'link discard', onclick: () => { stopSaving(); api('DELETE', `draft?key=${encodeURIComponent(o.draft)}`).catch(() => {}); o.onCancel(); } }, t('Discard')));
 
+  // Above the text, with the files chosen right under the button.
+  const attachRow = h('div', { class: 'attach-row' },
+    h('button', { type: 'button', onclick: () => picker.click() }, icon('attach'), t('Attach files')));
+
   const form = h('form', { class: 'composer', novalidate: true, 'aria-label': { new: t('Compose mail'), reply: t('Reply'), forward: t('Forward') }[o.mode] },
-    withSuggestions(t('To'), 'to', initial.to), copies, showCopies,
+    toRow, copies,
     o.mode === 'reply' ? h('input', { type: 'hidden', name: 'subject', value: o.subject }) : withSuggestions(t('Subject'), 'subject', initial.subject),
+    attachRow, fileList, picker,
     editor.element, unsignedNote,
-    quoteLine,
-    h('p', { class: 'hint drop-hint' }, t('Drop files here to attach them. Paste a screenshot into the message to show it in the mail.')),
-    fileList, picker, problem, buttons);
+    quoteLine, problem, buttons);
 
   // ---- files dropped anywhere on the form ----
   const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
@@ -158,12 +165,8 @@ export function composer(o) {
     }
   }, () => {}).finally(() => { ready = true; if (dirty) saveDraft(); }).then(sign);
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (total() > o.maxBytes) { checkSize(); return; }
-    const controls = [...form.querySelectorAll('button')];
-    controls.forEach((b) => { b.disabled = true; });
-    await prepared; // the draft and the signature are in the text
+  /** What the server needs to build the mail, to send now or later. */
+  function mailData() {
     const data = new FormData();
     for (const name of ['to', 'cc', 'bcc', 'subject']) data.append(name, form.elements[name].value);
     data.append('text', editor.text());
@@ -172,20 +175,59 @@ export function composer(o) {
     data.append('mode', o.mode);
     if (o.source) { data.append('folder', o.source.folder); data.append('uid', o.source.uid); }
     if (o.lastId) data.append('lastId', o.lastId);
-    const finish = event.submitter?.value === 'done';
-    data.append('markDone', String(finish));
     data.append('signature', String(!unsignedNote.hidden));
-    for (const f of files) data.append('files', f, f.name);
+    return data;
+  }
+  const addFiles = (data) => { for (const f of files) data.append('files', f, f.name); }; // last: the server reads the fields first
+
+  /** Turns the form off while the mail is on its way; the answer turns it on again. */
+  function hold(button, label) {
+    const controls = [...form.querySelectorAll('button')];
+    const before = button && [...button.childNodes];
+    controls.forEach((b) => { b.disabled = true; });
     problem.textContent = '';
-    const label = event.submitter?.textContent;
-    if (event.submitter) event.submitter.textContent = t('Sending…');
-    if (timer) { clearTimeout(timer); saveDraft(); } // kept if the agent undoes the send after leaving this mail
-    stopSaving();
-    const restore = () => {
+    if (button) button.textContent = label;
+    return () => {
       closed = false;
       controls.forEach((b) => { b.disabled = false; });
-      if (event.submitter) event.submitter.textContent = label;
+      button?.replaceChildren(...before);
     };
+  }
+
+  /** Schedule send: the mail server keeps the mail and sends it at `at`. The draft goes with it, for Cancel. */
+  async function schedule(at) {
+    if (total() > o.maxBytes) { checkSize(); return; }
+    const restore = hold(sendButton, t('Scheduling…'));
+    await prepared;
+    const data = mailData();
+    data.append('at', at);
+    data.append('draftKey', o.draft);
+    data.append('quoteState', quote);
+    data.append('signed', String(signed));
+    addFiles(data);
+    if (timer) { clearTimeout(timer); await saveDraft(); } // kept if it fails after leaving this mail
+    stopSaving();
+    try {
+      const result = await api('POST', 'schedule', data);
+      o.onScheduled(result, form.isConnected);
+    } catch (error) {
+      restore();
+      problem.textContent = error.message;
+      if (!form.isConnected) toast(t('Not scheduled: {reason} Your draft is kept.', { reason: error.message }));
+    }
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (total() > o.maxBytes) { checkSize(); return; }
+    const restore = hold(event.submitter, t('Sending…'));
+    await prepared; // the draft and the signature are in the text
+    const data = mailData();
+    const finish = event.submitter?.value === 'done';
+    data.append('markDone', String(finish));
+    addFiles(data);
+    if (timer) { clearTimeout(timer); saveDraft(); } // kept if the agent undoes the send after leaving this mail
+    stopSaving();
     if (!(await waitToSend(sendDelay(), undoButton))) {
       restore();
       toast(form.isConnected ? t('Not sent. You can go on writing.') : t('Not sent. Your draft is kept: open the mail again to go on writing.'));

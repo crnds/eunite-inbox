@@ -297,7 +297,6 @@
     "Send and mark done": "ส่งและย้ายไปเสร็จแล้ว",
     "Attach files": "แนบไฟล์",
     "Discard": "ทิ้ง",
-    "Drop files here to attach them. Paste a screenshot into the message to show it in the mail.": "ลากไฟล์มาวางที่นี่เพื่อแนบ วางภาพหน้าจอในข้อความเพื่อแสดงในอีเมล",
     "Sending…": "กำลังส่ง…",
     "Sending in {n} s": "จะส่งในอีก {n} วินาที",
     "Not sent. You can go on writing.": "ยังไม่ได้ส่ง เขียนต่อได้เลย",
@@ -435,6 +434,8 @@
     "Large": "ใหญ่",
     "Larger": "ใหญ่มาก",
     "Saved on this computer only.": "บันทึกไว้บนเครื่องนี้เท่านั้น",
+    "High contrast": "คอนทราสต์สูง",
+    "Stronger text, lines and colors, in the light and the dark theme. Mails keep their own colors.": "ตัวอักษร เส้น และสีเข้มชัดขึ้น ใช้ได้ทั้งธีมสว่างและธีมมืด อีเมลยังคงสีเดิมของผู้ส่ง",
     "Number next to each group": "ตัวเลขข้างแต่ละกลุ่ม",
     "All conversations": "บทสนทนาทั้งหมด",
     "Waiting for a reply (New and Waiting for Respond)": "ที่รอคำตอบ (ใหม่และรอตอบกลับ)",
@@ -550,7 +551,31 @@
     "Check for update": "ตรวจหาอัปเดต",
     "Version": "เวอร์ชัน",
     "eUnite Inbox {version}": "eUnite Inbox {version}",
-    "New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.": "เวอร์ชันใหม่มาจากหน้าของ eUnite บน GitHub การอัปเดตจะเก็บอีเมล แท็ก ฉบับร่าง และการตั้งค่าของคุณไว้ครบ และคุณยังอยู่ในระบบ"
+    "New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.": "เวอร์ชันใหม่มาจากหน้าของ eUnite บน GitHub การอัปเดตจะเก็บอีเมล แท็ก ฉบับร่าง และการตั้งค่าของคุณไว้ครบ และคุณยังอยู่ในระบบ",
+    // Schedule send
+    "Schedule send": "ตั้งเวลาส่ง",
+    "Scheduled": "ตั้งเวลาส่งไว้",
+    "Nothing is scheduled. Choose the arrow next to Send to send a mail later.": "ไม่มีอีเมลที่ตั้งเวลาส่งไว้ เลือกลูกศรข้างปุ่มส่งเพื่อส่งอีเมลภายหลัง",
+    "Mails the mail server sends at the time you chose.": "อีเมลที่เซิร์ฟเวอร์อีเมลจะส่งตามเวลาที่คุณเลือก",
+    "The mail server sends it then, even when this app is closed and the computer is off.": "เซิร์ฟเวอร์อีเมลจะส่งให้ตามเวลานั้น แม้ปิดแอปและปิดคอมพิวเตอร์แล้ว",
+    "This morning": "เช้านี้",
+    "Scheduling…": "กำลังตั้งเวลาส่ง…",
+    "Not scheduled: {reason} Your draft is kept.": "ยังไม่ได้ตั้งเวลาส่ง: {reason} เก็บฉบับร่างไว้แล้ว",
+    "Scheduled for {time}": "ตั้งเวลาส่งไว้ {time}",
+    "Reply scheduled for {time}": "ตั้งเวลาส่งคำตอบไว้ {time}",
+    "Your reply is being sent…": "กำลังส่งคำตอบของคุณ…",
+    "Not sent. It was due {time}. Send it now or choose another time.": "ยังไม่ได้ส่ง ถึงกำหนดส่งเมื่อ {time} ส่งตอนนี้หรือเลือกเวลาอื่น",
+    "Not sent yet": "ยังไม่ได้ส่ง",
+    "Open the conversation": "เปิดบทสนทนา",
+    "Scheduled time": "เวลาที่ตั้งไว้",
+    "Actual sent time": "เวลาที่ส่งจริง",
+    "Change time": "เปลี่ยนเวลา",
+    "Send now": "ส่งตอนนี้",
+    "Cancel sending": "ยกเลิกการส่ง",
+    "Cancelled. Your text is back.": "ยกเลิกแล้ว ข้อความของคุณกลับมาแล้ว",
+    "Cancelled. Your text is back; attach the files again.": "ยกเลิกแล้ว ข้อความของคุณกลับมาแล้ว แนบไฟล์อีกครั้ง",
+    "Cancelled. You have another draft there already, so this mail is only in Trash.": "ยกเลิกแล้ว มีฉบับร่างอื่นอยู่แล้ว อีเมลนี้จึงอยู่ในถังขยะเท่านั้น",
+    "Cancelled. The mail is in Trash.": "ยกเลิกแล้ว อีเมลอยู่ในถังขยะ"
   };
   var TH_SERVER = {
     "There is already a folder with this name here.": "มีโฟลเดอร์ชื่อนี้อยู่ตรงนี้แล้ว",
@@ -595,6 +620,22 @@
     "Your signature is not saved on this account, so none was added.": "ยังไม่ได้บันทึกลายเซ็นในบัญชีนี้ จึงไม่ได้เพิ่มลายเซ็น",
     "Sent, but no copy was saved in the Sent folder.": "ส่งแล้ว แต่ไม่ได้บันทึกสำเนาไว้ในโฟลเดอร์ส่งแล้ว",
     "Not part of the demo.": "ไม่มีในตัวอย่างนี้",
+    // Schedule send (src/mail/zimbra.js, src/mail/schedule.js)
+    "This mail server cannot schedule mail.": "เซิร์ฟเวอร์อีเมลนี้ตั้งเวลาส่งไม่ได้",
+    "Choose a time within a year.": "เลือกเวลาภายในหนึ่งปี",
+    "Your mail account does not save sent mail, so this reply will not show as Responded. Turn on “Save a copy to Sent” in the webmail.": "บัญชีอีเมลของคุณไม่ได้เก็บสำเนาอีเมลที่ส่ง คำตอบนี้จึงจะไม่แสดงเป็นตอบแล้ว เปิด “บันทึกสำเนาไว้ในส่งแล้ว” ในเว็บเมล",
+    "The mail server did not answer. Try again in a minute.": "เซิร์ฟเวอร์อีเมลไม่ตอบ ลองอีกครั้งในอีกหนึ่งนาที",
+    "The mail server gave no clear answer.": "เซิร์ฟเวอร์อีเมลไม่ได้ตอบอย่างชัดเจน",
+    "The mail server did not answer, so the mail may be scheduled already. Look in Scheduled before you try again.": "เซิร์ฟเวอร์อีเมลไม่ตอบ อีเมลอาจตั้งเวลาส่งไว้แล้ว ดูในตั้งเวลาส่งไว้ก่อนลองอีกครั้ง",
+    "The mail server asks for a second sign-in step, so mail cannot be scheduled from this app.": "เซิร์ฟเวอร์อีเมลต้องยืนยันตัวตนขั้นที่สอง จึงตั้งเวลาส่งจากแอปนี้ไม่ได้",
+    "The mail is too big for the mail server to schedule. Remove an attachment, or send it now.": "อีเมลใหญ่เกินไปสำหรับการตั้งเวลาส่ง นำไฟล์แนบออก หรือส่งตอนนี้",
+    "The mail server ended the sign-in. Try again.": "เซิร์ฟเวอร์อีเมลสิ้นสุดการเข้าสู่ระบบแล้ว ลองอีกครั้ง",
+    "The mail server did not accept the mail for scheduling.": "เซิร์ฟเวอร์อีเมลไม่รับอีเมลนี้สำหรับตั้งเวลาส่ง",
+    "The mail server could not read the scheduled mail.": "เซิร์ฟเวอร์อีเมลอ่านอีเมลที่ตั้งเวลาไว้ไม่ได้",
+    "This mail is no longer scheduled.": "อีเมลนี้ไม่ได้ตั้งเวลาส่งไว้แล้ว",
+    "The mail server did not accept your password for Schedule send.": "เซิร์ฟเวอร์อีเมลไม่รับรหัสผ่านของคุณสำหรับการตั้งเวลาส่ง",
+    "Your mailbox is full, so the mail could not be scheduled.": "กล่องอีเมลของคุณเต็ม จึงตั้งเวลาส่งไม่ได้",
+    "The mail server refused a recipient. Check the addresses.": "เซิร์ฟเวอร์อีเมลไม่รับผู้รับบางคน ตรวจสอบที่อยู่อีเมล",
     // Update Version (desktop/updater.js)
     "The update server is not reachable. Try again later.": "ติดต่อเซิร์ฟเวอร์อัปเดตไม่ได้ ลองอีกครั้งภายหลัง",
     "This Mac does not let eUnite Inbox replace itself. Install the new version from the page that opened.": "Mac เครื่องนี้ไม่อนุญาตให้ eUnite Inbox แทนที่ตัวเอง ติดตั้งเวอร์ชันใหม่จากหน้าที่เปิดขึ้นมา",
@@ -609,6 +650,7 @@
     [/^(?<member>.+) is your team’s own address, so it would match almost every conversation\.$/, "{member} เป็นที่อยู่ของทีมคุณเอง จึงจะตรงกับเกือบทุกบทสนทนา"],
     [/^“(?<entry>.*)” is not a valid email address\.$/, "“{entry}” ไม่ใช่ที่อยู่อีเมลที่ถูกต้อง"],
     [/^The mail server refused these recipients: (?<list>.*)\.$/, "เซิร์ฟเวอร์อีเมลไม่รับผู้รับเหล่านี้: {list}"],
+    [/^The mail server said: (?<reason>.*)$/s, "เซิร์ฟเวอร์อีเมลแจ้งว่า: {reason}"],
     [/^Not sent\. The mail server said: (?<reason>.*)$/s, "ยังไม่ได้ส่ง เซิร์ฟเวอร์อีเมลแจ้งว่า: {reason}"]
   ];
 
@@ -700,6 +742,7 @@
     return d.toLocaleString(dateLocale(), { day: "numeric", month: "short", ...d.getFullYear() === (/* @__PURE__ */ new Date()).getFullYear() ? {} : { year: "numeric" }, hour: "2-digit", minute: "2-digit" });
   };
   var fullDate = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  var exactDate = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   var fileSize = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
   var personName = (p) => p?.name || p?.address || t("Unknown sender");
   var peopleNames = (list2) => list2.length > 2 ? t("{names} and {n} more", { names: list2.slice(0, 2).map(personName).join(", "), n: list2.length - 2 }) : list2.map(personName).join(", ");
@@ -1260,6 +1303,209 @@
   // src/mail/text-sizes.js
   var TEXT_SIZES = { sizes: [8, 10, 12, 14, 18, 24, 36], standard: 14 };
 
+  // public/js/ui.js
+  var icon = (name) => h("span", { class: `icon icon-${name}`, "aria-hidden": "true" });
+  function leave(element) {
+    element.inert = true;
+    element.setAttribute("aria-hidden", "true");
+    element.dataset.leaving = "";
+    for (const el of [element, ...element.querySelectorAll("[id]")]) el.removeAttribute("id");
+    const played = document.hidden ? null : Promise.allSettled(element.getAnimations().map((a) => a.finished));
+    Promise.race([played, new Promise((done) => setTimeout(done, 600))]).then(() => element.remove());
+  }
+  function place(box, anchor, alignTo = anchor, end = false) {
+    const r = anchor.getBoundingClientRect();
+    const { offsetWidth: w, offsetHeight: hgt } = box;
+    let top = r.bottom + 4;
+    if (top + hgt > innerHeight - 8) top = Math.max(8, r.top - hgt - 4);
+    const left = Math.max(8, Math.min(end ? r.right - w : alignTo.getBoundingClientRect().left, innerWidth - w - 8));
+    box.style.top = `${top}px`;
+    box.style.left = `${left}px`;
+    const x = Math.max(0, Math.min(r.left + r.width / 2 - left, w));
+    box.style.transformOrigin = `${x}px ${top < r.top ? hgt : 0}px`;
+  }
+  var leaving = /* @__PURE__ */ new WeakMap();
+  function openPopover(anchor, content, { label, className = "", alignTo, end } = {}) {
+    const box = h("div", { class: `popover ${className}`, popover: "auto", role: "dialog", "aria-label": label }, content);
+    (anchor.closest("dialog[open]") ?? document.body).append(box);
+    anchor.setAttribute("aria-expanded", "true");
+    const swallow = (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const press = () => {
+      anchor.addEventListener("click", swallow, { capture: true, once: true });
+      const over = new AbortController();
+      const release = () => {
+        over.abort();
+        setTimeout(() => anchor.removeEventListener("click", swallow, true), 100);
+      };
+      for (const end2 of ["pointerup", "pointercancel"]) window.addEventListener(end2, release, { capture: true, signal: over.signal });
+    };
+    anchor.addEventListener("pointerdown", press);
+    box.addEventListener("toggle", (event) => {
+      if (event.newState !== "closed") return;
+      anchor.removeEventListener("pointerdown", press);
+      anchor.setAttribute("aria-expanded", "false");
+      const lost = box.contains(document.activeElement) || document.activeElement === document.body;
+      leaving.set(anchor, box);
+      leave(box);
+      if (lost && anchor.isConnected) anchor.focus();
+    });
+    const last = leaving.get(anchor);
+    if (last?.isConnected) {
+      const { opacity, scale } = getComputedStyle(last);
+      box.style.setProperty("--from-opacity", opacity);
+      if (scale !== "none") box.style.setProperty("--from-scale", scale);
+      last.remove();
+    }
+    box.showPopover();
+    place(box, anchor, alignTo, end);
+    return { element: box, close: () => {
+      if (box.isConnected) box.hidePopover();
+    } };
+  }
+  function openMenu(anchor, label, items) {
+    let menu;
+    const buttons2 = items.map((item) => h("button", { type: "button", class: `menu-item${item.danger ? " danger" : ""}`, onclick: () => {
+      menu.close();
+      item.run();
+    } }, item.icon && icon(item.icon), item.label));
+    menu = openPopover(anchor, h("div", { class: "menu" }, buttons2), { label, className: "menu-popover" });
+    buttons2[0]?.focus();
+    return menu;
+  }
+  function openDialog({ title, body, submit, danger = false, cancel = t("Cancel"), onSubmit, onClose, wide = false, kind = "" }) {
+    const titleId = `dialog-${Math.random().toString(36).slice(2)}`;
+    const problem = h("p", { class: "problem", role: "alert" });
+    const button = submit && h("button", { type: "submit", class: danger ? "danger" : "primary" }, submit);
+    const form = h(
+      "form",
+      { class: "dialog-form", novalidate: true },
+      h("h2", { id: titleId }, title),
+      h("div", { class: "dialog-body" }, body),
+      problem,
+      h(
+        "div",
+        { class: "dialog-actions" },
+        h("button", { type: "button", class: submit ? "" : "primary", onclick: () => dialog.close() }, cancel),
+        button
+      )
+    );
+    const dialog = h("dialog", { class: ["dialog", wide && "wide", kind].filter(Boolean).join(" "), "aria-labelledby": titleId }, form);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!onSubmit) {
+        dialog.close();
+        return;
+      }
+      problem.textContent = "";
+      button.disabled = true;
+      try {
+        if (await onSubmit() !== false) dialog.close();
+      } catch (error) {
+        problem.textContent = error.message;
+      }
+      if (button.isConnected) button.disabled = false;
+    });
+    dialog.addEventListener("close", () => {
+      leave(dialog);
+      onClose?.();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    return { element: dialog, problem, close: () => dialog.close() };
+  }
+
+  // public/js/snooze.js
+  var at = (date, hour) => {
+    const d = new Date(date);
+    d.setHours(hour, 0, 0, 0);
+    return d;
+  };
+  var addDays = (date, days) => {
+    const d = new Date(date);
+    d.setDate(d.getDate() + days);
+    return d;
+  };
+  var wakeText = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  function snoozeChoices(now = /* @__PURE__ */ new Date()) {
+    const choices = [];
+    const later = new Date(now.getTime() + 3 * 36e5);
+    later.setMinutes(0, 0, 0);
+    if (later.getDate() === now.getDate() && later.getHours() <= 20) choices.push([t("Later today"), later]);
+    choices.push([t("Tomorrow"), at(addDays(now, 1), 9)]);
+    const monday = at(addDays(now, (8 - now.getDay()) % 7 || 7), 9);
+    if (monday.getTime() - now.getTime() > 2 * 864e5) choices.push([t("Next week"), monday]);
+    return choices;
+  }
+  function scheduleChoices(now = /* @__PURE__ */ new Date()) {
+    const morning = at(now, 9);
+    if (now.getHours() < 8) return [[t("This morning"), morning], ...snoozeChoices(now).filter(([, time]) => time > morning && time.getDate() !== now.getDate())];
+    return snoozeChoices(now);
+  }
+  function timeMenu(anchor, words3, choices, onPick) {
+    openMenu(anchor, words3.title, [
+      ...choices.map(([label, time]) => ({ label: `${label} · ${wakeText(time)}`, icon: words3.icon, run: () => onPick(time.getTime()) })),
+      { label: t("Choose a date and time…"), icon: "calendar", run: () => pickTime(words3, onPick) }
+    ]);
+  }
+  function snoozeMenu(anchor, onPick) {
+    timeMenu(anchor, { title: t("Snooze until"), submit: t("Snooze"), icon: "snooze", hint: t("It comes back to Waiting then, or sooner if the client writes.") }, snoozeChoices(), onPick);
+  }
+  function scheduleMenu(anchor, onPick, submit = t("Schedule send")) {
+    timeMenu(anchor, { title: t("Schedule send"), submit, icon: "schedule", hint: t("The mail server sends it then, even when this app is closed and the computer is off.") }, scheduleChoices(), onPick);
+  }
+  function pickTime({ title, submit, hint }, onPick) {
+    const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    const input = h("input", { id: "chosen-time", type: "datetime-local", min: local(/* @__PURE__ */ new Date()), value: local(at(addDays(/* @__PURE__ */ new Date(), 1), 9)) });
+    openDialog({
+      title,
+      submit,
+      body: [h("label", { for: "chosen-time" }, t("Date and time")), input, h("p", { class: "hint" }, hint)],
+      async onSubmit() {
+        const time = new Date(input.value).getTime();
+        if (!(time > Date.now())) throw new Error(t("Choose a time in the future."));
+        onPick(time);
+      }
+    });
+    input.focus();
+  }
+
+  // public/js/scheduled.js
+  var SCHEDULED_FOLDER = "//scheduled";
+  var LATE_MS = 5 * 6e4;
+  var isLate = (m, now = Date.now()) => now - m.at > LATE_MS;
+  var isDue = (m, now = Date.now()) => now >= m.at;
+  function buttons(m, act) {
+    const button = (kind, label, extra = {}) => h("button", { type: "button", class: "tool", "data-focus": `${kind}-${m.id}`, ...extra, onclick: (e) => act(kind, m, e.currentTarget) }, label);
+    return h("div", { class: "scheduled-actions" }, button("time", t("Change time"), { "aria-haspopup": "true" }), button("now", t("Send now")), button("cancel", t("Cancel sending")));
+  }
+  var lateText = (m) => t("Not sent. It was due {time}. Send it now or choose another time.", { time: wakeText(m.at) });
+  function scheduledRow(m, href, act) {
+    const late = isLate(m);
+    const text = h(
+      "span",
+      { class: "row-text" },
+      h("span", { class: "row-top" }, h("span", { class: "row-who" }, t("To {names}", { names: peopleNames(m.to) || t("(no recipient)") })), h("time", { class: "wake", datetime: new Date(m.at).toISOString() }, isDue(m) && !late ? t("Sending…") : wakeText(m.at))),
+      h("span", { class: "row-subject" }, subjectOf(m.subject)),
+      late && h("span", { class: "problem" }, lateText(m))
+    );
+    return h("li", { class: "scheduled-row" }, href ? h("a", { href, class: "row" }, text) : h("div", { class: "row" }, text), buttons(m, act));
+  }
+  function scheduledNote(m, act, alone = false) {
+    const time = wakeText(m.at);
+    const [due, waiting] = alone ? [t("Sending…"), t("Scheduled for {time}", { time })] : [t("Your reply is being sent…"), t("Reply scheduled for {time}", { time })];
+    const late = isLate(m);
+    return h(
+      "div",
+      { class: `scheduled-note${late ? " late" : ""}` },
+      icon("schedule"),
+      h("p", {}, late ? lateText(m) : isDue(m) ? due : waiting),
+      buttons(m, act)
+    );
+  }
+
   // demo/mails.js
   var SELF = "ann@team.example";
   var TEAM = "team.example";
@@ -1345,6 +1591,8 @@
   var replies = [];
   var nextReply = 1;
   var drafts = /* @__PURE__ */ new Map();
+  var scheduled = [];
+  var nextScheduled = 1;
   var COLORS = ["gray", "red", "orange", "green", "teal", "blue", "purple", "pink"];
   var SAMPLE_TAGS = [["Billing", "blue", ["Update our invoice address", "ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้"]], ["Payroll", "purple", ["Payroll export is missing two employees", "Payslips show the old logo"]]];
   var SAMPLE_GROUPS = [["@siamfoods.example", ["@siamfoods.example"]], ["Northwind", ["@northwind.example", "lena@fjordlogistik.example"]]];
@@ -1439,7 +1687,7 @@
     return saved;
   }
   var everything = () => [...conversations.flatMap((c) => c.messages.map((m) => ({ m, conversationId: c.id }))), ...archive.map((m) => ({ m, conversationId: null }))];
-  var findMail = (params) => everything().find(({ m }) => m.folder === params.get("folder") && m.uid === Number(params.get("uid")));
+  var findMail = (params) => params.get("folder") === SCHEDULED_FOLDER ? waitingMail(params.get("uid")) : everything().find(({ m }) => m.folder === params.get("folder") && m.uid === Number(params.get("uid")));
   function receiveNew() {
     const a = ARRIVALS[arrivals++ % ARRIVALS.length];
     conversations.push({ id: nextConversation++, manual: null, tags: [], messages: [makeMail({ from: person(a.from), to: [person("ann")], subject: a.subject, text: a.text, at: Date.now(), seen: false })] });
@@ -1481,7 +1729,7 @@
       return { name: name || known?.name || "", address: address.toLowerCase() };
     });
   }
-  function send(form) {
+  function written(form) {
     const [to, cc, bcc] = ["to", "cc", "bcc"].map((f) => recipients(form.get(f)));
     if (!to.length && !cc.length && !bcc.length) throw new Refusal(400, "Add at least one recipient.");
     const files = form.getAll("files").map((f) => ({ name: f.name, blob: f }));
@@ -1502,13 +1750,57 @@ ${original.m.detail.text}`;
 ${original.m.fromName} wrote:
 ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
-    const mail = makeMail({ from: person("ann"), to, cc, bcc, subject: form.get("subject"), text, at: Date.now(), files });
+    return { original, mail: makeMail({ from: person("ann"), to, cc, bcc, subject: form.get("subject"), text, at: Date.now(), files }) };
+  }
+  function waitingMail(id) {
+    const m = scheduled.find((x) => x.id === id);
+    return m && { m: { ...written(m.form).mail, folder: SCHEDULED_FOLDER, uid: Number(id) } };
+  }
+  function send(form, scheduledFor = null) {
+    const { original, mail } = written(form);
     let c = form.get("mode") === "reply" && original?.conversationId ? db.conversation(1, original.conversationId) : null;
     if (!c) conversations.push(c = { id: nextConversation++, manual: null, tags: [], messages: [] });
+    if (scheduledFor) mail.detail.scheduledFor = scheduledFor;
     c.messages.push(mail);
     if (form.get("markDone") === "true") c.manual = { state: "done", through: mail.id, at: Date.now() };
     changed();
     return { conversationId: c.id, warnings: [] };
+  }
+  function answerScheduled(method, path, body) {
+    const plan = (m2) => {
+      clearTimeout(m2.timer);
+      m2.timer = setTimeout(() => {
+        scheduled = scheduled.filter((x) => x !== m2);
+        send(m2.form, m2.chosen);
+      }, Math.min(m2.at - Date.now(), 2 ** 31 - 1));
+    };
+    if (path === "scheduled") return { available: true, items: scheduled.map(({ id, at: at2, subject, to, conversationId }) => ({ id, at: at2, subject, to, conversationId })).sort((a, b) => a.at - b.at) };
+    if (path === "schedule") {
+      const to = ["to", "cc", "bcc"].flatMap((f) => recipients(body.get(f)));
+      if (!to.length) throw new Refusal(400, "Add at least one recipient.");
+      const m2 = { id: String(nextScheduled++), at: Number(body.get("at")), chosen: Number(body.get("at")), subject: body.get("subject"), to, form: body, conversationId: body.get("mode") === "reply" ? findMail(body)?.conversationId ?? null : null };
+      scheduled.push(m2);
+      drafts.delete(body.get("draftKey"));
+      plan(m2);
+      changed();
+      return { id: m2.id, at: m2.at, warnings: [] };
+    }
+    const m = scheduled.find((x) => x.id === path.split("/")[1]);
+    if (!m) throw new Refusal(404, "This mail is no longer scheduled.");
+    if (method === "POST") {
+      m.at = body.now ? Date.now() : body.at;
+      if (!body.now) m.chosen = m.at;
+      plan(m);
+      changed();
+      return { at: m.at };
+    }
+    clearTimeout(m.timer);
+    scheduled = scheduled.filter((x) => x !== m);
+    changed();
+    const key = m.form.get("draftKey");
+    if (drafts.has(key)) return { key, kept: false, files: 0 };
+    drafts.set(key, { ...Object.fromEntries(["to", "cc", "bcc", "subject", "html"].map((f) => [f, m.form.get(f)])), quote: m.form.get("quoteState"), signature: m.form.get("signed") === "true" });
+    return { key, kept: true, files: m.form.getAll("files").length };
   }
   function answerTags(method, path, body) {
     const byName = (a, b) => a.name.localeCompare(b.name, void 0, { sensitivity: "base" });
@@ -1591,7 +1883,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         return { ok: true };
       }
       if (!signedIn) throw new Refusal(401, "Sign in to continue.");
-      return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, lastSync: Date.now() };
+      return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, canSchedule: true, lastSync: Date.now() };
     }
     if (path === "conversations") {
       const limit = Number(params.get("limit")) || 100;
@@ -1646,6 +1938,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         bcc,
         subject: m.subject,
         date: m.receivedAt,
+        scheduledFor: m.detail.scheduledFor ?? null,
         hasBlockedImages: !!image,
         attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^(image\/(png|jpeg|gif|webp|bmp)|text\/plain)/.test(f.blob.type) })),
         reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain(to), cc: plain(cc) }, SELF)
@@ -1684,6 +1977,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       return { items, limited: false, terms: q.terms };
     }
     if (path === "send") return send(body);
+    if (path === "schedule" || path === "scheduled" || path.startsWith("scheduled/")) return answerScheduled(method, path, body);
     if (path === "conversations/read") {
       for (const id2 of body.ids) for (const m of db.conversation(1, id2)?.messages ?? []) if (!m.mine) m.seen = body.seen;
       changed();
@@ -1799,6 +2093,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       snoozed: t("Put away until the time you chose, then back in Waiting for Respond.")
     };
   }
+  var SCHEDULED = words({ name: "Scheduled", short: "Scheduled", empty: "Nothing is scheduled. Choose the arrow next to Send to send a mail later." });
   var SNOOZED2 = words({ name: "Snoozed", short: "Snoozed", empty: "Nothing is snoozed. Snooze a conversation to put it away until later." });
   var FOLDER_ROLES = words({ inbox: "Inbox", sent: "Sent", drafts: "Drafts", junk: "Spam", trash: "Trash", archive: "Archive" });
   var MOVE_LABELS = {
@@ -1812,164 +2107,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var MOVED_LABELS = { done: "Marked done", waiting: "Moved to Waiting", other: "Moved to Other", snoozed: "Snoozed" };
   var MOVES = new Proxy(MOVE_LABELS, { get: (all, key) => all[key]?.map(([to, label]) => [to, t(label)]) });
   var MOVED = words(MOVED_LABELS);
-
-  // public/js/ui.js
-  var icon = (name) => h("span", { class: `icon icon-${name}`, "aria-hidden": "true" });
-  function leave(element) {
-    element.inert = true;
-    element.setAttribute("aria-hidden", "true");
-    element.dataset.leaving = "";
-    for (const el of [element, ...element.querySelectorAll("[id]")]) el.removeAttribute("id");
-    const played = document.hidden ? null : Promise.allSettled(element.getAnimations().map((a) => a.finished));
-    Promise.race([played, new Promise((done) => setTimeout(done, 600))]).then(() => element.remove());
-  }
-  function place(box, anchor, alignTo = anchor, end = false) {
-    const r = anchor.getBoundingClientRect();
-    const { offsetWidth: w, offsetHeight: hgt } = box;
-    let top = r.bottom + 4;
-    if (top + hgt > innerHeight - 8) top = Math.max(8, r.top - hgt - 4);
-    const left = Math.max(8, Math.min(end ? r.right - w : alignTo.getBoundingClientRect().left, innerWidth - w - 8));
-    box.style.top = `${top}px`;
-    box.style.left = `${left}px`;
-    const x = Math.max(0, Math.min(r.left + r.width / 2 - left, w));
-    box.style.transformOrigin = `${x}px ${top < r.top ? hgt : 0}px`;
-  }
-  var leaving = /* @__PURE__ */ new WeakMap();
-  function openPopover(anchor, content, { label, className = "", alignTo, end } = {}) {
-    const box = h("div", { class: `popover ${className}`, popover: "auto", role: "dialog", "aria-label": label }, content);
-    (anchor.closest("dialog[open]") ?? document.body).append(box);
-    anchor.setAttribute("aria-expanded", "true");
-    const swallow = (event) => {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    };
-    const press = () => {
-      anchor.addEventListener("click", swallow, { capture: true, once: true });
-      const over = new AbortController();
-      const release = () => {
-        over.abort();
-        setTimeout(() => anchor.removeEventListener("click", swallow, true), 100);
-      };
-      for (const end2 of ["pointerup", "pointercancel"]) window.addEventListener(end2, release, { capture: true, signal: over.signal });
-    };
-    anchor.addEventListener("pointerdown", press);
-    box.addEventListener("toggle", (event) => {
-      if (event.newState !== "closed") return;
-      anchor.removeEventListener("pointerdown", press);
-      anchor.setAttribute("aria-expanded", "false");
-      const lost = box.contains(document.activeElement) || document.activeElement === document.body;
-      leaving.set(anchor, box);
-      leave(box);
-      if (lost && anchor.isConnected) anchor.focus();
-    });
-    const last = leaving.get(anchor);
-    if (last?.isConnected) {
-      const { opacity, scale } = getComputedStyle(last);
-      box.style.setProperty("--from-opacity", opacity);
-      if (scale !== "none") box.style.setProperty("--from-scale", scale);
-      last.remove();
-    }
-    box.showPopover();
-    place(box, anchor, alignTo, end);
-    return { element: box, close: () => {
-      if (box.isConnected) box.hidePopover();
-    } };
-  }
-  function openMenu(anchor, label, items) {
-    let menu;
-    const buttons = items.map((item) => h("button", { type: "button", class: `menu-item${item.danger ? " danger" : ""}`, onclick: () => {
-      menu.close();
-      item.run();
-    } }, item.icon && icon(item.icon), item.label));
-    menu = openPopover(anchor, h("div", { class: "menu" }, buttons), { label, className: "menu-popover" });
-    buttons[0]?.focus();
-    return menu;
-  }
-  function openDialog({ title, body, submit, danger = false, cancel = t("Cancel"), onSubmit, onClose, wide = false, kind = "" }) {
-    const titleId = `dialog-${Math.random().toString(36).slice(2)}`;
-    const problem = h("p", { class: "problem", role: "alert" });
-    const button = submit && h("button", { type: "submit", class: danger ? "danger" : "primary" }, submit);
-    const form = h(
-      "form",
-      { class: "dialog-form", novalidate: true },
-      h("h2", { id: titleId }, title),
-      h("div", { class: "dialog-body" }, body),
-      problem,
-      h(
-        "div",
-        { class: "dialog-actions" },
-        h("button", { type: "button", class: submit ? "" : "primary", onclick: () => dialog.close() }, cancel),
-        button
-      )
-    );
-    const dialog = h("dialog", { class: ["dialog", wide && "wide", kind].filter(Boolean).join(" "), "aria-labelledby": titleId }, form);
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!onSubmit) {
-        dialog.close();
-        return;
-      }
-      problem.textContent = "";
-      button.disabled = true;
-      try {
-        if (await onSubmit() !== false) dialog.close();
-      } catch (error) {
-        problem.textContent = error.message;
-      }
-      if (button.isConnected) button.disabled = false;
-    });
-    dialog.addEventListener("close", () => {
-      leave(dialog);
-      onClose?.();
-    });
-    document.body.append(dialog);
-    dialog.showModal();
-    return { element: dialog, problem, close: () => dialog.close() };
-  }
-
-  // public/js/snooze.js
-  var at = (date, hour) => {
-    const d = new Date(date);
-    d.setHours(hour, 0, 0, 0);
-    return d;
-  };
-  var addDays = (date, days) => {
-    const d = new Date(date);
-    d.setDate(d.getDate() + days);
-    return d;
-  };
-  var wakeText = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  function snoozeChoices(now = /* @__PURE__ */ new Date()) {
-    const choices = [];
-    const later = new Date(now.getTime() + 3 * 36e5);
-    later.setMinutes(0, 0, 0);
-    if (later.getDate() === now.getDate() && later.getHours() <= 20) choices.push([t("Later today"), later]);
-    choices.push([t("Tomorrow"), at(addDays(now, 1), 9)]);
-    const monday = at(addDays(now, (8 - now.getDay()) % 7 || 7), 9);
-    if (monday.getTime() - now.getTime() > 2 * 864e5) choices.push([t("Next week"), monday]);
-    return choices;
-  }
-  function snoozeMenu(anchor, onPick) {
-    openMenu(anchor, t("Snooze until"), [
-      ...snoozeChoices().map(([label, time]) => ({ label: `${label} · ${wakeText(time)}`, icon: "snooze", run: () => onPick(time.getTime()) })),
-      { label: t("Choose a date and time…"), icon: "calendar", run: () => pickTime(onPick) }
-    ]);
-  }
-  function pickTime(onPick) {
-    const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-    const input = h("input", { id: "snooze-time", type: "datetime-local", min: local(/* @__PURE__ */ new Date()), value: local(at(addDays(/* @__PURE__ */ new Date(), 1), 9)) });
-    openDialog({
-      title: t("Snooze until"),
-      submit: t("Snooze"),
-      body: [h("label", { for: "snooze-time" }, t("Date and time")), input, h("p", { class: "hint" }, t("It comes back to Waiting then, or sooner if the client writes."))],
-      async onSubmit() {
-        const time = new Date(input.value).getTime();
-        if (!(time > Date.now())) throw new Error(t("Choose a time in the future."));
-        onPick(time);
-      }
-    });
-    input.focus();
-  }
 
   // public/js/replies.js
   var cache = null;
@@ -2671,6 +2808,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     theme: [THEME, ["light", "dark", "system"], "light"],
     density: ["eunite-inbox-density", ["comfortable", "compact"], "compact"],
     text: ["eunite-inbox-text", ["xsmall", "small", "normal", "large", "larger"], "small"],
+    highContrast: ["eunite-inbox-contrast", ["on", "off"], "off"],
+    // on top of the light or the dark theme
     layout: ["eunite-inbox-layout", ["two", "one"], "two"],
     sidebar: ["eunite-inbox-sidebar", ["compact", "tightest"], "tightest"],
     showGroups: ["eunite-inbox-show-groups", ["on", "off"], "on"],
@@ -2721,7 +2860,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     { id, onchange: (e) => setAppearance(name, e.target.value) },
     options2.map(([value, label]) => h("option", { value, selected: appearance(name) === value }, label))
   );
-  var sectionBox = (name, label) => h(
+  var onOff = (name, label) => h(
     "label",
     { class: "check-line", for: name },
     h("input", { type: "checkbox", id: name, checked: appearance(name) === "on", onchange: (e) => setAppearance(name, e.target.checked ? "on" : "off") }),
@@ -2972,6 +3111,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             choice("light", t("Light"), t("White and pale blue surfaces")),
             choice("dark", t("Dark"), t("Deep navy, easier on the eyes at night")),
             choice("system", t("Same as {system}", { system: SYSTEM }), t("Light or dark, following the {system} setting", { system: SYSTEM })),
+            onOff("highContrast", t("High contrast")),
+            h("p", { class: "hint" }, t("Stronger text, lines and colors, in the light and the dark theme. Mails keep their own colors.")),
             h(
               "div",
               { class: "appearance-row" },
@@ -2990,9 +3131,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             "fieldset",
             { class: "notify-settings" },
             h("legend", {}, t("Sidebar sections")),
-            sectionBox("showGroups", t("Groups")),
-            sectionBox("showFolders", t("Folders")),
-            sectionBox("showTags", t("Tags")),
+            onOff("showGroups", t("Groups")),
+            onOff("showFolders", t("Folders")),
+            onOff("showTags", t("Tags")),
             h("p", { class: "hint" }, t("A section you hide keeps everything in it. Saved on this computer only."))
           ),
           h(
@@ -3201,12 +3342,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     };
     const copies = h("div", { class: "copies" }, withSuggestions(t("Cc"), "cc", initial.cc), withSuggestions(t("Bcc"), "bcc", initial.bcc));
     copies.hidden = !o.cc?.length && !o.bcc?.length;
-    const showCopies = h("button", { type: "button", class: "link", onclick: () => {
+    const showCopies = h("button", { type: "button", class: "link show-copies", title: t("Add Cc or Bcc"), onclick: () => {
       copies.hidden = false;
       showCopies.hidden = true;
       copies.querySelector("input").focus();
-    } }, t("Add Cc or Bcc"));
+    } }, `${t("Cc")} / ${t("Bcc")}`);
     showCopies.hidden = !copies.hidden;
+    const toRow = withSuggestions(t("To"), "to", initial.to);
+    toRow.append(showCopies);
     const editor = signatureEditor("", { label: t("Message"), compose: true, onFiles: (dropped) => {
       files.push(...dropped);
       drawFiles();
@@ -3311,13 +3454,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     const repliesButton = h("button", { type: "button", "aria-haspopup": "true", onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.ownText }) }, t("Reply Templates"));
     const undoButton = h("button", { type: "button", class: "undo-send", hidden: true }, t("Undo"));
-    const buttons = h(
+    const sendButton = h("button", { type: "submit", class: "primary", title: `${MOD}+S` }, t("Send"));
+    const laterButton = o.canSchedule && h("button", { type: "button", class: "primary send-later", title: t("Schedule send"), "aria-label": t("Schedule send"), "aria-haspopup": "true", onclick: () => scheduleMenu(laterButton, schedule) }, icon("chevron"));
+    const buttons2 = h(
       "div",
       { class: "send-row" },
-      h("button", { type: "submit", class: "primary", title: `${MOD}+S` }, t("Send")),
+      laterButton ? h("span", { class: "send-split" }, sendButton, laterButton) : sendButton,
       undoButton,
       o.canFinish && h("button", { type: "submit", value: "done" }, t("Send and mark done")),
-      h("button", { type: "button", onclick: () => picker.click() }, t("Attach files")),
       repliesButton,
       h("button", { type: "button", class: "link discard", onclick: () => {
         stopSaving();
@@ -3326,21 +3470,25 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         o.onCancel();
       } }, t("Discard"))
     );
+    const attachRow = h(
+      "div",
+      { class: "attach-row" },
+      h("button", { type: "button", onclick: () => picker.click() }, icon("attach"), t("Attach files"))
+    );
     const form = h(
       "form",
       { class: "composer", novalidate: true, "aria-label": { new: t("Compose mail"), reply: t("Reply"), forward: t("Forward") }[o.mode] },
-      withSuggestions(t("To"), "to", initial.to),
+      toRow,
       copies,
-      showCopies,
       o.mode === "reply" ? h("input", { type: "hidden", name: "subject", value: o.subject }) : withSuggestions(t("Subject"), "subject", initial.subject),
+      attachRow,
+      fileList,
+      picker,
       editor.element,
       unsignedNote,
       quoteLine,
-      h("p", { class: "hint drop-hint" }, t("Drop files here to attach them. Paste a screenshot into the message to show it in the mail.")),
-      fileList,
-      picker,
       problem,
-      buttons
+      buttons2
     );
     const hasFiles = (e) => [...e.dataTransfer?.types ?? []].includes("Files");
     form.addEventListener("dragover", (e) => {
@@ -3414,17 +3562,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       ready = true;
       if (dirty) saveDraft();
     }).then(sign);
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (total() > o.maxBytes) {
-        checkSize();
-        return;
-      }
-      const controls = [...form.querySelectorAll("button")];
-      controls.forEach((b) => {
-        b.disabled = true;
-      });
-      await prepared;
+    function mailData() {
       const data = new FormData();
       for (const name of ["to", "cc", "bcc", "subject"]) data.append(name, form.elements[name].value);
       data.append("text", editor.text());
@@ -3436,25 +3574,72 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         data.append("uid", o.source.uid);
       }
       if (o.lastId) data.append("lastId", o.lastId);
+      data.append("signature", String(!unsignedNote.hidden));
+      return data;
+    }
+    const addFiles = (data) => {
+      for (const f of files) data.append("files", f, f.name);
+    };
+    function hold(button, label) {
+      const controls = [...form.querySelectorAll("button")];
+      const before = button && [...button.childNodes];
+      controls.forEach((b) => {
+        b.disabled = true;
+      });
+      problem.textContent = "";
+      if (button) button.textContent = label;
+      return () => {
+        closed = false;
+        controls.forEach((b) => {
+          b.disabled = false;
+        });
+        button?.replaceChildren(...before);
+      };
+    }
+    async function schedule(at2) {
+      if (total() > o.maxBytes) {
+        checkSize();
+        return;
+      }
+      const restore2 = hold(sendButton, t("Scheduling…"));
+      await prepared;
+      const data = mailData();
+      data.append("at", at2);
+      data.append("draftKey", o.draft);
+      data.append("quoteState", quote);
+      data.append("signed", String(signed));
+      addFiles(data);
+      if (timer2) {
+        clearTimeout(timer2);
+        await saveDraft();
+      }
+      stopSaving();
+      try {
+        const result = await api("POST", "schedule", data);
+        o.onScheduled(result, form.isConnected);
+      } catch (error) {
+        restore2();
+        problem.textContent = error.message;
+        if (!form.isConnected) toast(t("Not scheduled: {reason} Your draft is kept.", { reason: error.message }));
+      }
+    }
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (total() > o.maxBytes) {
+        checkSize();
+        return;
+      }
+      const restore2 = hold(event.submitter, t("Sending…"));
+      await prepared;
+      const data = mailData();
       const finish = event.submitter?.value === "done";
       data.append("markDone", String(finish));
-      data.append("signature", String(!unsignedNote.hidden));
-      for (const f of files) data.append("files", f, f.name);
-      problem.textContent = "";
-      const label = event.submitter?.textContent;
-      if (event.submitter) event.submitter.textContent = t("Sending…");
+      addFiles(data);
       if (timer2) {
         clearTimeout(timer2);
         saveDraft();
       }
       stopSaving();
-      const restore2 = () => {
-        closed = false;
-        controls.forEach((b) => {
-          b.disabled = false;
-        });
-        if (event.submitter) event.submitter.textContent = label;
-      };
       if (!await waitToSend(sendDelay(), undoButton)) {
         restore2();
         toast(form.isConnected ? t("Not sent. You can go on writing.") : t("Not sent. Your draft is kept: open the mail again to go on writing."));
@@ -4082,8 +4267,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var ThreadView = class {
     #messages = /* @__PURE__ */ new Map();
     #composer = null;
-    constructor({ settings: settings2, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role = null }) {
-      Object.assign(this, { settings: settings2, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
+    constructor({ settings: settings2, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, role = null }) {
+      Object.assign(this, { settings: settings2, onMove, onBack, onSent, onScheduled, onScheduledAction, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
       this.title = h("h1", { tabindex: "-1" });
       this.chips = h("span", { class: "thread-tags" });
       this.standing = h("p", { class: "standing" });
@@ -4093,6 +4278,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       this.folderButton = h("button", { type: "button", class: "tag-button folder-button", "aria-haspopup": "dialog", title: t("Move to a folder"), onclick: () => this.onPickFolder(this.folderButton, this.data) });
       this.unreadButton = h("button", { type: "button", class: "tag-button", onclick: () => this.onUnread(this.data) });
       this.moreButton = h("button", { type: "button", class: "icon-button more-actions", title: t("More actions"), "aria-label": t("More actions"), "aria-haspopup": "true", onclick: () => this.#more() }, icon("more"));
+      this.scheduled = h("div", { class: "scheduled-notes", role: "status", hidden: true });
       this.list = h("ol", { class: "turns" });
       this.answerArea = h("div", { class: "answer" });
       this.composeArea = h("div", { class: "answer compose-top", hidden: true });
@@ -4107,6 +4293,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           this.standing,
           h("div", { class: "thread-actions" }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.unreadButton, this.moreButton)
         ),
+        this.scheduled,
         this.composeArea,
         this.list,
         this.answerArea
@@ -4115,6 +4302,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     #more() {
       const act = (kind) => () => this.onAction(kind, this.data);
       const where = this.role === "trash" ? [{ label: t("Move to Inbox"), icon: "inbox", run: act("restore") }, { label: t("Delete for good"), icon: "trash", danger: true, run: act("forever") }] : this.role === "junk" ? [{ label: t("Not spam"), icon: "inbox", run: act("notspam") }, { label: t("Delete"), icon: "trash", danger: true, run: act("delete") }] : [{ label: t("Report spam"), icon: "spam", run: act("spam") }, { label: t("Delete"), icon: "trash", danger: true, run: act("delete") }];
+      if (this.role === "scheduled") {
+        openMenu(this.moreButton, t("More actions"), [{ label: t("Print"), icon: "print", run: () => this.print() }]);
+        return;
+      }
       openMenu(this.moreButton, t("More actions"), [
         { label: t("Expand all"), icon: "expand", run: () => this.expandAll(true) },
         { label: t("Collapse all"), icon: "collapse", run: () => this.expandAll(false) },
@@ -4163,12 +4354,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         const focused = this.moves.contains(document.activeElement) && document.activeElement.value;
         this.moves.replaceChildren(...(this.settings.support === false ? [] : MOVES[conversation.status]).map(([to, label], i) => h("button", { type: "button", value: to, class: i === 0 ? "primary" : "", onclick: () => this.onMove(this.data, to) }, label)));
         if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
+      } else if (this.role === "scheduled") {
+        this.standing.hidden = true;
       } else this.standing.textContent = this.role ? t("In {folder} on the mail server.", { folder: FOLDER_ROLES[this.role] ?? t("this folder") }) : t("From the mail server. This mail is not in a sorted conversation.");
       const keys = /* @__PURE__ */ new Set();
       [...conversation.messages].reverse().forEach((m, at2) => {
         const key = mailRef(m);
         keys.add(key);
-        if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at2 === 0 || !m.seen && !m.mine, (kind) => this.write(kind, m), this.onMailto));
+        if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at2 === 0 || !m.seen && !m.mine, this.role === "scheduled" ? null : (kind) => this.write(kind, m), this.onMailto));
         const { element } = this.#messages.get(key);
         if (this.list.children[at2] !== element) this.list.insertBefore(element, this.list.children[at2] ?? null);
       });
@@ -4176,7 +4369,28 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         view.element.remove();
         this.#messages.delete(key);
       }
-      if (first) this.#offerAnswer();
+      if (first && this.role !== "scheduled") this.#offerAnswer();
+    }
+    /** The replies of this conversation that the mail server sends later. */
+    showScheduled(items) {
+      const focused = this.scheduled.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+      const alone = this.role === "scheduled";
+      const own = items.filter((m) => alone ? m.id === String(this.data?.messages[0].uid) : this.data?.id && m.conversationId === this.data.id);
+      if (alone && own.length && own[0].conversationId !== this.answers) {
+        this.answers = own[0].conversationId;
+        this.moves.replaceChildren(...this.answers ? [h("button", { type: "button", onclick: () => {
+          location.hash = `#/scheduled/${this.answers}`;
+        } }, t("Open the conversation"))] : []);
+      }
+      this.scheduled.replaceChildren(...own.map((m) => scheduledNote(m, this.onScheduledAction, alone)));
+      this.scheduled.hidden = !own.length;
+      if (focused) this.scheduled.querySelector(`[data-focus="${focused}"]`)?.focus();
+    }
+    /** Opens the reply box again for a mail whose scheduled reply was cancelled; its draft is back under the same key. */
+    resumeReply(key) {
+      const message = this.data?.messages.find((m) => key === `reply:${mailRef(m)}`);
+      if (message) this.write("reply", message);
+      return !!message;
     }
     #offerAnswer() {
       this.#composer = null;
@@ -4205,9 +4419,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           lastId: this.data.lastId,
           maxBytes: this.settings.maxAttachmentBytes,
           canFinish: !!this.data.status,
+          canSchedule: this.settings.canSchedule,
           onCancel: () => {
             this.#offerAnswer();
             this.answerArea.querySelector("button").focus();
+          },
+          onScheduled: (result, here) => {
+            if (here) this.#offerAnswer();
+            this.onScheduled({ ...result, conversationId: kind === "forward" ? null : this.data.id });
           },
           onSent: (result, finished) => {
             this.#offerAnswer();
@@ -4233,13 +4452,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       this.ready = Promise.resolve();
       const side = message.mine || message.label === "reply" || message.label === "internal" ? "team" : "client";
       const note = { internal: t("Not sent to the client"), auto: t("Automatic message") }[message.label];
+      const waiting = message.folder === SCHEDULED_FOLDER;
       this.body = h("div", { class: "turn-body" });
       this.toggle = h(
         "button",
         { type: "button", class: "turn-head", "aria-expanded": "false", onclick: () => this.setOpen(this.body.hidden) },
         h("span", { class: "who" }, message.mine ? t("You") : personName(message.from)),
         note && h("span", { class: "note" }, note),
-        h("time", { datetime: new Date(message.receivedAt).toISOString() }, fullDate(message.receivedAt))
+        waiting ? h("span", { class: "note" }, t("Not sent yet")) : h("time", { datetime: new Date(message.receivedAt).toISOString() }, fullDate(message.receivedAt))
       );
       this.element = h("li", { class: `turn ${side}` }, this.toggle, this.body);
       this.setOpen(open);
@@ -4291,6 +4511,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           } }, t("Show images"))
         );
         const line = (label, list2) => list2.length > 0 && h("div", {}, h("dt", {}, label), h("dd", {}, list2.map((p) => p.name ? `${p.name} <${p.address}>` : p.address).join(", ")));
+        const moment = (label, time, shown2) => h("div", {}, h("dt", {}, label), h("dd", {}, h("time", { datetime: new Date(time).toISOString() }, shown2(time))));
         const zipUrl = mail.attachments.length > 1 && source.zipUrl(ref);
         const files = mail.attachments.length > 0 && h(
           "div",
@@ -4298,14 +4519,23 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h("ul", { class: "attachments" }, mail.attachments.map((a) => attachmentCard(ref, a))),
           zipUrl && h("a", { class: "download-all", href: zipUrl, download: "" }, icon("download"), t("Download all ({n})", { n: mail.attachments.length }))
         );
-        const actions = h(
+        const actions = this.onWrite && h(
           "div",
           { class: "turn-actions" },
           h("button", { type: "button", class: "tool", "aria-label": t("Reply to this mail"), onclick: () => this.onWrite("reply") }, icon("reply"), t("Reply")),
           h("button", { type: "button", class: "tool", "aria-label": t("Reply all to this mail"), onclick: () => this.onWrite("all") }, icon("reply-all"), t("Reply all")),
           h("button", { type: "button", class: "tool", "aria-label": t("Forward this mail"), onclick: () => this.onWrite("forward") }, icon("forward"), t("Forward"))
         );
-        this.body.replaceChildren(...[h("dl", { class: "people" }, line(t("From"), [mail.from]), line(t("To"), mail.to), line(t("Cc"), mail.cc), line(t("Bcc"), mail.bcc)), images, h("div", { class: "paper" }, frame), files, actions].filter(Boolean));
+        this.body.replaceChildren(...[h(
+          "dl",
+          { class: `people${mail.scheduledFor ? " timed" : ""}` },
+          line(t("From"), [mail.from]),
+          line(t("To"), mail.to),
+          line(t("Cc"), mail.cc),
+          line(t("Bcc"), mail.bcc),
+          mail.scheduledFor && moment(t("Scheduled time"), mail.scheduledFor, fullDate),
+          mail.scheduledFor && mail.date && moment(t("Actual sent time"), mail.date, exactDate)
+        ), images, h("div", { class: "paper" }, frame), files, actions].filter(Boolean));
         await Promise.race([shown, new Promise((r) => setTimeout(r, 4e3))]);
       } catch (error) {
         this.#loaded = false;
@@ -4809,6 +5039,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var tags2 = [];
   var groups2 = [];
   var userFolders2 = [];
+  var scheduled2 = { items: [], error: null };
   var thread = null;
   var request = 0;
   var lastSync = null;
@@ -4828,11 +5059,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (first === "group" && Number(rest[0])) return { category: "group", tag: null, group: Number(rest[0]), folder: null, query: "", open: openFrom(rest[1]) };
     if (first === "my-folder" && /^\d+$/.test(rest[0])) return { category: "filed", tag: null, group: null, folder: null, filed: Number(rest[0]), query: "", open: openFrom(rest[1]) };
     if (first === "folder" && rest[0]) return { category: "folder", tag: null, group: null, folder: rest[0], query: "", open: rest[1] === "m" ? { folder: rest[0], uid: Number(rest[2]) } : openFrom(rest[1]) };
+    if (first === "scheduled" && settings?.canSchedule) return { category: "scheduled", tag: null, group: null, folder: null, query: "", open: rest[0] === "m" ? { folder: SCHEDULED_FOLDER, uid: Number(rest[1]) } : openFrom(rest[0]) };
     const category = SUPPORT2 ? first in CATEGORIES2 || first === "all" || first === "snoozed" ? first : "new" : "all";
     return { category, tag: null, group: null, folder: null, query: "", open: openFrom(rest[0]) };
   }
   var base = () => state.category === "search" ? `#/search/${encodeURIComponent(state.query)}` : state.category === "tag" ? `#/tag/${state.tag}` : state.category === "group" ? `#/group/${state.group}` : state.category === "filed" ? `#/my-folder/${state.filed}` : state.category === "folder" ? `#/folder/${encodeURIComponent(state.folder)}` : `#/${state.category}`;
-  var viewOf = (key) => CATEGORIES2[key] ?? (key === "snoozed" ? SNOOZED2 : ALL_MAIL);
+  var viewOf = (key) => CATEGORIES2[key] ?? (key === "snoozed" ? SNOOZED2 : key === "scheduled" ? SCHEDULED : ALL_MAIL);
   var folderRole = () => folders.find((f) => f.path === state.folder)?.role ?? null;
   var folderName = (f) => FOLDER_ROLES[f.role] ?? f.path.split(f.delimiter || "/").join(" / ");
   var go = (address) => {
@@ -5030,6 +5262,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 ${rules.allMail}` : ALL_MAIL.name, onclick: closeDrawer }, icon("all"), h("span", { class: "nav-label" }, ALL_MAIL.name), SUPPORT2 ? "" : allCount) };
     if (SUPPORT2) links.snoozed = { count: h("span", { class: "count" }), element: h("a", { href: "#/snoozed", class: "nav-item small-item", title: `${SNOOZED2.name}
 ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "nav-label" }, SNOOZED2.name)) };
+    if (settings.canSchedule) links.scheduled = { count: h("span", { class: "count" }), element: null };
+    if (links.scheduled) links.scheduled.element = h("a", { href: "#/scheduled", class: "nav-item small-item", title: `${SCHEDULED.name}
+${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawer }, icon("schedule"), h("span", { class: "nav-label" }, SCHEDULED.name), links.scheduled.count);
     const search = h("input", { type: "search", name: "q", placeholder: t("Search all mail"), "aria-label": t("Search all mail"), minlength: "2", title: t("Words, names, addresses or a date (17 Dec, 17/12/2026, 1/12/2026 - 17/12/2026), or filters: from: to: subject: date:2026-12-01..2026-12-17 has:attachment is:unread tag: in:waiting") });
     const initial = (settings.name || settings.email).trim().charAt(0).toUpperCase();
     ui = {
@@ -5164,6 +5399,8 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     online = settings.online !== false;
     drawBanner();
     loadFolders();
+    scheduled2 = { items: [], error: null };
+    loadScheduled();
     await Promise.all([loadTags(), loadGroups(), loadUserFolders()]);
     navigate();
     checkArrivals();
@@ -5404,6 +5641,14 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
         drawList();
         return;
       }
+      if (category === "scheduled") {
+        await loadScheduled(!list.loaded);
+        if (!current()) return;
+        if (scheduled2.error) throw scheduled2.error;
+        list = { ...list, items: [], total: 0, loaded: true, loadingOlder: false };
+        drawList();
+        return;
+      }
       if (category === "folder") {
         const pages = Math.max(1, Math.ceil(limit / FOLDER_PAGE));
         const items = [];
@@ -5428,7 +5673,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       if (!current()) return;
       ui.rows.replaceChildren(h("li", { class: "empty" }, error.message, " ", h("button", { type: "button", class: "link", onclick: loadList }, t("Try again"))));
     } finally {
-      if (current() && (category === "search" || category === "folder") && !Object.keys(list.counts ?? {}).length) {
+      if (current() && (category === "search" || category === "folder" || category === "scheduled") && !Object.keys(list.counts ?? {}).length) {
         api("GET", `conversations?category=${HOME}&limit=1${SUPPORT2 ? "" : "&plain=true"}`).then((d) => {
           if (!ui) return;
           list.counts = d.counts;
@@ -5442,7 +5687,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     }
   }
   function drawCounts() {
-    for (const [key, { count }] of Object.entries(ui.links)) count.textContent = list.counts?.[key] || (key in CATEGORIES2 ? list.counts?.[key] ?? "" : "");
+    for (const [key, { count }] of Object.entries(ui.links)) if (key !== "scheduled") count.textContent = list.counts?.[key] || (key in CATEGORIES2 ? list.counts?.[key] ?? "" : "");
     if (SUPPORT2) for (const key of ["new", "waiting"]) ui.links[key].count.classList.toggle("alert", list.counts?.[key] > 0);
     else ui.links.all.count.textContent = list.counts?.unread || "";
     for (const tg of tags2) {
@@ -5493,10 +5738,12 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       return;
     }
     for (const id of [...selected]) if (!list.items.some((c) => c.id === id)) selected.delete(id);
-    const focused = ui.rows.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
+    const active = ui.rows.contains(document.activeElement) ? document.activeElement : null;
+    const focused = active?.getAttribute("href");
+    const focusedButton = active?.dataset.focus;
     const filtered = Object.values(state.filters).some(Boolean);
-    const empty = searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "filed" ? state.filed ? t("No conversation is in this folder yet. Open one and choose Folder, or drag it here.") : t("Every conversation is in a folder.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
-    const rows = list.items.map(inFolder ? folderRow : conversationRow);
+    const empty = category === "scheduled" ? SCHEDULED.empty : searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "filed" ? state.filed ? t("No conversation is in this folder yet. Open one and choose Folder, or drag it here.") : t("Every conversation is in a folder.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
+    const rows = category === "scheduled" ? scheduled2.items.map((m) => scheduledRow(m, /^\d+$/.test(m.id) && `${base()}/m/${m.id}`, scheduledAction)) : list.items.map(inFolder ? folderRow : conversationRow);
     if (searching) {
       if (list.server === null) rows.push(h("li", { class: "section-head", role: "status" }, t("Searching the mail text on the mail server…")));
       else if (list.server instanceof Error) rows.push(h("li", { class: "section-head problem" }, `${t("The mail server could not search the mail text.")} ${list.server.message}`));
@@ -5510,6 +5757,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     const scope = searching && scopeOf(state.query);
     ui.rows.replaceChildren(...scope ? [scopeRow(scope)] : [], ...nothing ? [h("li", { class: "empty" }, empty)] : rows);
     if (focused) [...ui.rows.querySelectorAll("a")].find((a) => a.getAttribute("href") === focused)?.focus();
+    if (focusedButton) ui.rows.querySelector(`[data-focus="${focusedButton}"]`)?.focus();
     const more = inFolder ? () => {
       state.limit = list.items.length + FOLDER_PAGE;
       loadList();
@@ -5563,6 +5811,82 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       h("span", { class: "row-subject" }, subjectOf(m.subject)),
       m.hasAttachments && h("span", { class: "row-meta" }, h("span", { class: "icon icon-attach", title: t("Has attachments"), "aria-label": t("with attachment"), role: "img" }))
     )));
+  }
+  async function loadScheduled(fresh = false) {
+    if (!settings?.canSchedule) return;
+    try {
+      scheduled2 = { items: (await api("GET", `scheduled${fresh ? "?fresh=true" : ""}`)).items, error: null };
+    } catch (error) {
+      scheduled2 = { ...scheduled2, error };
+    }
+    if (!ui) return;
+    const { count } = ui.links.scheduled;
+    count.textContent = scheduled2.items.length || "";
+    count.classList.toggle("alert", scheduled2.items.some((m) => isLate(m)));
+    thread?.showScheduled(scheduled2.items);
+    closeGone();
+  }
+  function closeGone() {
+    const { open } = state;
+    if (scheduled2.error || open?.folder !== SCHEDULED_FOLDER || scheduled2.items.some((m) => m.id === String(open.uid))) return;
+    if (thread?.answers) {
+      go(`${base()}/${thread.answers}`);
+      return;
+    }
+    history.replaceState(null, "", base());
+    state.open = null;
+    thread = null;
+    ui.shell.classList.remove("is-reading");
+    ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
+    drawSelection();
+  }
+  function scheduledNow({ id, at: at2, warnings, conversationId = null }) {
+    const undo = { label: t("Undo"), run: () => scheduledAction("cancel", { id, conversationId }) };
+    toast(warnings.length ? `${t("Scheduled for {time}", { time: wakeText(at2) })}. ${warnings.map(serverText).join(" ")}` : t("Scheduled for {time}", { time: wakeText(at2) }), undo);
+    refresh();
+  }
+  async function scheduledAction(kind, m, anchor) {
+    const path = `scheduled/${encodeURIComponent(m.id)}`;
+    const run = async (work) => {
+      try {
+        await work();
+      } catch (error) {
+        toast(error.message);
+      }
+      refresh();
+    };
+    if (kind === "time") {
+      scheduleMenu(anchor, (at2) => run(async () => {
+        await api("POST", `${path}/time`, { at: at2 });
+        toast(t("Scheduled for {time}", { time: wakeText(at2) }));
+      }), t("Change time"));
+    } else if (kind === "now") run(async () => {
+      await api("POST", `${path}/time`, { now: true });
+      toast(t("Sending…"));
+    });
+    else run(async () => {
+      const { key, kept, files } = await api("DELETE", path);
+      toast(kept ? files ? t("Cancelled. Your text is back; attach the files again.") : t("Cancelled. Your text is back.") : key ? t("Cancelled. You have another draft there already, so this mail is only in Trash.") : t("Cancelled. The mail is in Trash."));
+      if (kept) resumeDraft(key, m.conversationId);
+    });
+  }
+  var toResume = null;
+  function resumeDraft(key, conversationId) {
+    if (key === "new") {
+      go(`${base()}/new`);
+      return;
+    }
+    if (key.startsWith("new:")) {
+      showNewMail({ to: key.slice(4).split(",") });
+      return;
+    }
+    if (!conversationId) return;
+    if (thread?.data?.id === conversationId) {
+      thread.resumeReply(key);
+      return;
+    }
+    toResume = { key, conversationId };
+    go(`${base()}/${conversationId}`);
   }
   var FOLDERS_OPEN = "eunite-inbox-more-folders";
   async function loadFolders() {
@@ -6037,7 +6361,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   }
   function drawTools() {
     const filtered = Object.values(state.filters).some(Boolean);
-    const shown = state.category !== "folder" && list.loaded && (list.items.length > 0 || filtered || state.category === "search" && Array.isArray(list.server) && list.server.length > 0);
+    const shown = state.category !== "folder" && state.category !== "scheduled" && list.loaded && (list.items.length > 0 || filtered || state.category === "search" && Array.isArray(list.server) && list.server.length > 0);
     ui.tools.hidden = !shown;
     if (!shown) return;
     const n = selected.size;
@@ -6360,16 +6684,19 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       return;
     }
     closeNewMail();
-    const view = new ThreadView({ settings: { ...settings, support: SUPPORT2 }, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders2.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
+    const view = new ThreadView({ settings: { ...settings, support: SUPPORT2 }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders2.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? "scheduled" : folders.find((f) => f.path === open.folder)?.role ?? null });
     thread = view;
     ui.reading.replaceChildren(placeholder(t("Loading…")));
     try {
       const data = open.id ? await api("GET", `conversations/${open.id}`) : await loadSingle(open);
       if (thread !== view) return;
       view.update(data);
+      view.showScheduled(scheduled2.items);
       ui.reading.replaceChildren(view.element);
       ui.reading.scrollTop = 0;
       view.title.focus({ preventScroll: true });
+      if (toResume && toResume.conversationId === open.id) view.resumeReply(toResume.key);
+      toResume = null;
     } catch (error) {
       if (thread === view && ui) ui.reading.replaceChildren(h("div", { class: "placeholder" }, h("p", {}, error.message), h("button", { type: "button", onclick: () => go(base()) }, t("Back to list"))));
     }
@@ -6400,6 +6727,11 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
       draft: "new",
       maxBytes: settings.maxAttachmentBytes,
       canFinish: false,
+      canSchedule: settings.canSchedule,
+      onScheduled: (result, here) => {
+        if (here) finish(prefill ? null : base());
+        scheduledNow(result);
+      },
       ...prefill && { ...prefill, draft: `new:${prefill.to.join(",").toLowerCase()}`.slice(0, 500) },
       onCancel: () => finish(prefill ? null : base()),
       onSent: (result) => {
@@ -6494,6 +6826,7 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   async function refreshOnce() {
     if (!ui) return;
     const work = [loadTags(), loadGroups(), loadUserFolders()];
+    if (state.category !== "scheduled") work.push(loadScheduled());
     if (state.category !== "search" && list.loaded) work.push(loadList());
     if (state.category === "folder" || !foldersLoaded) work.push(loadFolders());
     await Promise.all(work);
@@ -6501,7 +6834,10 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
     if (!view?.data || !state.open?.id) return;
     try {
       const data = await api("GET", `conversations/${state.open.id}`);
-      if (thread === view) view.update(data);
+      if (thread === view) {
+        view.update(data);
+        view.showScheduled(scheduled2.items);
+      }
     } catch {
     }
   }
@@ -6517,6 +6853,10 @@ ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "n
   });
   setInterval(() => {
     if (!ui || !list.loaded) return;
+    if (scheduled2.items.some((m) => isDue(m))) {
+      refresh();
+      return;
+    }
     if (!SUPPORT2) return;
     if (list.counts?.snoozed) refresh();
     else if (unanswered(state.category)) drawList();

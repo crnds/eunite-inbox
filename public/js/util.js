@@ -56,6 +56,8 @@ export const sentShort = (time) => {
   return d.toLocaleString(dateLocale(), { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' });
 };
 export const fullDate = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+/** With the seconds: when a scheduled mail really went out. */
+export const exactDate = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 export const fileSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 export const personName = (p) => p?.name || p?.address || t('Unknown sender');
 export const peopleNames = (list) => (list.length > 2 ? t('{names} and {n} more', { names: list.slice(0, 2).map(personName).join(', '), n: list.length - 2 }) : list.map(personName).join(', '));

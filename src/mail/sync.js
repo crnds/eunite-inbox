@@ -7,6 +7,8 @@ import { simpleParser } from 'mailparser';
 import { detectAuto, parseHeaders } from './auto.js';
 import { linkedIds } from './threads.js';
 import { excerpt } from './excerpt.js';
+import { Zimbra } from './zimbra.js';
+import { Schedule, SCHEDULED_FOLDER } from './schedule.js';
 import { loginFor, tlsOptions } from '../config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -58,6 +60,7 @@ export class Mailbox extends EventEmitter {
   #modseq = new Map();   // folder -> highest MODSEQ seen (CONDSTORE servers)
   #flagsAt = new Map();  // folder -> when all flags were last read (other servers)
   #flagsDue = new Set(); // folders the server said had flag changes
+  #schedule = null;      // the mails waiting to go out, when the mail server can hold them
   #counted = new Map();  // folder -> the numbers last written to the log
   onServer = new Map();  // folder -> { exists, found }: the server's EXISTS and what its UID SEARCH ALL found, at the last round
 
@@ -71,6 +74,16 @@ export class Mailbox extends EventEmitter {
   }
 
   get credentials() { return { user: loginFor(this.config, this.address), pass: this.#password }; }
+  /** Schedule send, or null when no Zimbra address is set. */
+  get schedule() {
+    if (!this.config.zimbraUrl) return null;
+    this.#schedule ??= new Schedule({ zimbra: Zimbra.for(this.config, this.address, () => this.#password), db: this.db, accountId: this.account.id });
+    return this.#schedule;
+  }
+
+  /** Looks for mail the server is sending itself: it goes to Sent a moment after it was asked. */
+  syncSoon() { for (const ms of [2000, 6000, 15_000]) this.#later(ms, () => this.sync().then(() => this.emit('change')).catch((e) => this.#warn('sync', e))); }
+
   get online() { return !!this.#client?.usable; }
 
   static client(config, address, password, extra = {}) {
@@ -368,7 +381,9 @@ export class Mailbox extends EventEmitter {
     const key = `${folder}\n${uid}`;
     const hit = this.#parsed.get(key);
     if (hit) return hit.parsed;
-    const item = await this.#inFolder(folder, (client) => client.fetchOne(String(uid), { uid: true, source: true }, { uid: true }));
+    if (folder === SCHEDULED_FOLDER && !this.schedule) throw new NotFound('This mail is no longer in the mailbox.');
+    const item = folder === SCHEDULED_FOLDER ? { source: await this.schedule.zimbra.read(String(uid)) }
+      : await this.#inFolder(folder, (client) => client.fetchOne(String(uid), { uid: true, source: true }, { uid: true }));
     if (!item?.source) throw new NotFound('This mail is no longer in the mailbox.');
     const parsed = await simpleParser(item.source, { skipImageLinks: true, skipTextToHtml: true, skipTextLinks: true });
     parsed.attachments ??= [];

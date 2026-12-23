@@ -42,6 +42,7 @@ export function sortingRules(days = 14, history = 30) {
   };
 }
 
+export const SCHEDULED = words({ name: 'Scheduled', short: 'Scheduled', empty: 'Nothing is scheduled. Choose the arrow next to Send to send a mail later.' });
 export const SNOOZED = words({ name: 'Snoozed', short: 'Snoozed', empty: 'Nothing is snoozed. Snooze a conversation to put it away until later.' });
 
 /** Folders on the mail server that have a known job. */

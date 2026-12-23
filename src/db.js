@@ -98,6 +98,17 @@ CREATE TABLE IF NOT EXISTS drafts (
   account_id INTEGER NOT NULL REFERENCES accounts(id), key TEXT NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL,
   PRIMARY KEY (account_id, key)
 ) WITHOUT ROWID;
+-- Mails waiting on the mail server to go out (src/mail/schedule.js): the Message-ID they answer, and the agent's own text for Cancel.
+CREATE TABLE IF NOT EXISTS scheduled (
+  account_id INTEGER NOT NULL REFERENCES accounts(id), draft_id TEXT NOT NULL, source TEXT, key TEXT, draft TEXT, files INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, draft_id)
+) WITHOUT ROWID;
+-- The time chosen for each mail scheduled from this app, kept after it went out and shown on the sent mail.
+-- marker: the mail's outer MIME boundary (markerOf in src/mail/schedule.js).
+CREATE TABLE IF NOT EXISTS scheduled_times (
+  account_id INTEGER NOT NULL REFERENCES accounts(id), marker TEXT NOT NULL, draft_id TEXT NOT NULL, at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, marker)
+) WITHOUT ROWID;
 `;
 
 export const TAG_COLORS = ['gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'];
@@ -516,6 +527,30 @@ export function openDatabase(dataDir) {
         .run(accountId, key, JSON.stringify(data), at);
     },
     deleteDraft: (accountId, key) => q('DELETE FROM drafts WHERE account_id = ? AND key = ?').run(accountId, key).changes > 0,
+
+    // ---- scheduled mail ----
+
+    addScheduled(accountId, id, { source = null, key = null, draft = null, files = 0 }, at) {
+      q('INSERT OR REPLACE INTO scheduled (account_id, draft_id, source, key, draft, files, created_at) VALUES (?,?,?,?,?,?,?)').run(accountId, id, source, key, draft && JSON.stringify(draft), files, at);
+    },
+    scheduled(accountId, id) {
+      const row = q('SELECT source, key, draft, files FROM scheduled WHERE account_id = ? AND draft_id = ?').get(accountId, id);
+      return row ? { source: row.source, key: row.key, draft: row.draft && JSON.parse(row.draft), files: row.files } : null;
+    },
+    deleteScheduled: (accountId, id) => q('DELETE FROM scheduled WHERE account_id = ? AND draft_id = ?').run(accountId, id).changes > 0,
+    /** Forgets what the mail server no longer holds (sent, or deleted elsewhere). Rows newer than its list stay. */
+    pruneScheduled(accountId, ids, before) {
+      const kept = new Set(ids);
+      for (const { id } of q('SELECT draft_id AS id FROM scheduled WHERE account_id = ? AND created_at < ?').all(accountId, before)) {
+        if (!kept.has(id)) q('DELETE FROM scheduled WHERE account_id = ? AND draft_id = ?').run(accountId, id);
+      }
+    },
+
+    // The chosen time of a scheduled mail; unlike the rows above it stays when the mail has gone out.
+    keepScheduledTime: (accountId, marker, id, at) => { q('INSERT OR REPLACE INTO scheduled_times (account_id, marker, draft_id, at) VALUES (?,?,?,?)').run(accountId, marker, id, at); },
+    moveScheduledTime: (accountId, id, at) => { q('UPDATE scheduled_times SET at = ? WHERE account_id = ? AND draft_id = ? AND at <> ?').run(at, accountId, id, at); },
+    dropScheduledTime: (accountId, id) => { q('DELETE FROM scheduled_times WHERE account_id = ? AND draft_id = ?').run(accountId, id); },
+    scheduledTime: (accountId, marker) => q('SELECT at FROM scheduled_times WHERE account_id = ? AND marker = ?').get(accountId, marker)?.at ?? null,
 
     /** People this agent has written to or heard from whose name or address contains `text`, most used first. */
     contacts(accountId, text, self, limit = 8) {

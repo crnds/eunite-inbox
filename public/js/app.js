@@ -1,6 +1,7 @@
 import { h, api, toast, shortSpan, longSpan, heat, shortDate, sentDate, sentShort, peopleNames, personName, subjectOf, mailRef, marked, spinner } from './util.js';
-import { CATEGORIES, ALL_MAIL, SNOOZED, FOLDER_ROLES, MOVED, sortingRules } from './labels.js';
-import { snoozeMenu, wakeText } from './snooze.js';
+import { CATEGORIES, ALL_MAIL, SNOOZED, SCHEDULED, FOLDER_ROLES, MOVED, sortingRules } from './labels.js';
+import { snoozeMenu, scheduleMenu, wakeText } from './snooze.js';
+import { scheduledRow, isDue, isLate, SCHEDULED_FOLDER } from './scheduled.js';
 import { ThreadView } from './thread.js';
 import { composer, flushDrafts } from './composer.js';
 import { icon, leave, openMenu, openDialog } from './ui.js';
@@ -34,6 +35,7 @@ let list = { items: [], counts: {}, tagCounts: {}, groupCounts: {}, total: 0 };
 let tags = [];        // the agent's own tags, from /api/tags
 let groups = [];      // the agent's groups (a client's domains and addresses), from /api/groups
 let userFolders = []; // the agent's own folder tree, from /api/user-folders (`folders` above is the mail server's)
+let scheduled = { items: [], error: null }; // mails the mail server sends later, from /api/scheduled
 let thread = null;
 let request = 0;      // guards against answers arriving out of order
 let lastSync = null;  // when the mail server was last read, from the server
@@ -44,7 +46,7 @@ let knownWaiting = null;    // unread New and Waiting conversations already seen
 /** The client is waiting for us: their first mail (New), or they wrote again (Waiting). */
 const unanswered = (status) => status === 'new' || status === 'waiting';
 
-// ---- addresses: #/new, #/waiting/12, #/waiting/new (compose), #/all, #/tag/3, #/tag/3/12, #/group/2, #/group/2/12, #/my-folder/0 (not filed), #/my-folder/4/12, #/search/word, #/search/word/INBOX/5 ----
+// ---- addresses: #/scheduled, #/scheduled/12, #/new, #/waiting/12, #/waiting/new (compose), #/all, #/tag/3, #/tag/3/12, #/group/2, #/group/2/12, #/my-folder/0 (not filed), #/my-folder/4/12, #/search/word, #/search/word/INBOX/5 ----
 
 const openFrom = (part) => (part === 'new' ? { compose: true } : part ? { id: Number(part) } : null);
 function readAddress() {
@@ -58,12 +60,14 @@ function readAddress() {
   if (first === 'my-folder' && /^\d+$/.test(rest[0])) return { category: 'filed', tag: null, group: null, folder: null, filed: Number(rest[0]), query: '', open: openFrom(rest[1]) };
   // #/folder/<path>, #/folder/<path>/12 (a conversation), #/folder/<path>/m/5 (one mail by uid)
   if (first === 'folder' && rest[0]) return { category: 'folder', tag: null, group: null, folder: rest[0], query: '', open: rest[1] === 'm' ? { folder: rest[0], uid: Number(rest[2]) } : openFrom(rest[1]) };
+  // #/scheduled/m/257: the waiting mail itself; #/scheduled/12: a conversation
+  if (first === 'scheduled' && settings?.canSchedule) return { category: 'scheduled', tag: null, group: null, folder: null, query: '', open: rest[0] === 'm' ? { folder: SCHEDULED_FOLDER, uid: Number(rest[1]) } : openFrom(rest[0]) };
   const category = SUPPORT ? (first in CATEGORIES || first === 'all' || first === 'snoozed' ? first : 'new') : 'all';
   return { category, tag: null, group: null, folder: null, query: '', open: openFrom(rest[0]) };
 }
 const base = () => (state.category === 'search' ? `#/search/${encodeURIComponent(state.query)}` : state.category === 'tag' ? `#/tag/${state.tag}` : state.category === 'group' ? `#/group/${state.group}` : state.category === 'filed' ? `#/my-folder/${state.filed}`
   : state.category === 'folder' ? `#/folder/${encodeURIComponent(state.folder)}` : `#/${state.category}`);
-const viewOf = (key) => CATEGORIES[key] ?? (key === 'snoozed' ? SNOOZED : ALL_MAIL);
+const viewOf = (key) => CATEGORIES[key] ?? (key === 'snoozed' ? SNOOZED : key === 'scheduled' ? SCHEDULED : ALL_MAIL);
 const folderRole = () => folders.find((f) => f.path === state.folder)?.role ?? null;
 const folderName = (f) => FOLDER_ROLES[f.role] ?? f.path.split(f.delimiter || '/').join(' / ');
 const go = (address) => { if (location.hash === address) navigate(); else location.hash = address; };
@@ -229,6 +233,8 @@ async function start() {
   const allCount = h('span', { class: 'count' });
   links.all = { count: allCount, element: h('a', { href: '#/all', class: 'nav-item all-mail', title: SUPPORT ? `${ALL_MAIL.name}\n${rules.allMail}` : ALL_MAIL.name, onclick: closeDrawer }, icon('all'), h('span', { class: 'nav-label' }, ALL_MAIL.name), SUPPORT ? '' : allCount) };
   if (SUPPORT) links.snoozed = { count: h('span', { class: 'count' }), element: h('a', { href: '#/snoozed', class: 'nav-item small-item', title: `${SNOOZED.name}\n${rules.snoozed}`, onclick: closeDrawer }, icon('snooze'), h('span', { class: 'nav-label' }, SNOOZED.name)) };
+  if (settings.canSchedule) links.scheduled = { count: h('span', { class: 'count' }), element: null };
+  if (links.scheduled) links.scheduled.element = h('a', { href: '#/scheduled', class: 'nav-item small-item', title: `${SCHEDULED.name}\n${t('Mails the mail server sends at the time you chose.')}`, onclick: closeDrawer }, icon('schedule'), h('span', { class: 'nav-label' }, SCHEDULED.name), links.scheduled.count);
   const search = h('input', { type: 'search', name: 'q', placeholder: t('Search all mail'), 'aria-label': t('Search all mail'), minlength: '2', title: t('Words, names, addresses or a date (17 Dec, 17/12/2026, 1/12/2026 - 17/12/2026), or filters: from: to: subject: date:2026-12-01..2026-12-17 has:attachment is:unread tag: in:waiting') });
   const initial = (settings.name || settings.email).trim().charAt(0).toUpperCase();
   ui = {
@@ -304,6 +310,8 @@ async function start() {
   online = settings.online !== false;
   drawBanner();
   loadFolders();
+  scheduled = { items: [], error: null };
+  loadScheduled();
   await Promise.all([loadTags(), loadGroups(), loadUserFolders()]);
   navigate();
   checkArrivals();
@@ -503,6 +511,14 @@ async function loadList() {
       drawList();
       return;
     }
+    if (category === 'scheduled') {
+      await loadScheduled(!list.loaded); // opening the list asks the mail server itself
+      if (!current()) return;
+      if (scheduled.error) throw scheduled.error;
+      list = { ...list, items: [], total: 0, loaded: true, loadingOlder: false };
+      drawList();
+      return;
+    }
     if (category === 'folder') {
       const pages = Math.max(1, Math.ceil(limit / FOLDER_PAGE));
       const items = [];
@@ -527,14 +543,14 @@ async function loadList() {
     if (!current()) return;
     ui.rows.replaceChildren(h('li', { class: 'empty' }, error.message, ' ', h('button', { type: 'button', class: 'link', onclick: loadList }, t('Try again'))));
   } finally {
-    if (current() && (category === 'search' || category === 'folder') && !Object.keys(list.counts ?? {}).length) {
+    if (current() && (category === 'search' || category === 'folder' || category === 'scheduled') && !Object.keys(list.counts ?? {}).length) {
       api('GET', `conversations?category=${HOME}&limit=1${SUPPORT ? '' : '&plain=true'}`).then((d) => { if (!ui) return; list.counts = d.counts; list.tagCounts = d.tagCounts; list.folderCounts = d.folderCounts; list.groupCounts = d.groupCounts; drawCounts(); }, () => {});
     }
   }
 }
 
 function drawCounts() {
-  for (const [key, { count }] of Object.entries(ui.links)) count.textContent = list.counts?.[key] || (key in CATEGORIES ? list.counts?.[key] ?? '' : '');
+  for (const [key, { count }] of Object.entries(ui.links)) if (key !== 'scheduled') count.textContent = list.counts?.[key] || (key in CATEGORIES ? list.counts?.[key] ?? '' : '');
   // Clients waiting for us: the counts are white on a red circle, whenever there are any.
   if (SUPPORT) for (const key of ['new', 'waiting']) ui.links[key].count.classList.toggle('alert', list.counts?.[key] > 0);
   else ui.links.all.count.textContent = list.counts?.unread || ''; // a plain mail client: unread conversations
@@ -582,16 +598,18 @@ function drawList() {
   else ui.heading.textContent = category === 'tag' ? t('Tag') : category === 'group' ? t('Group') : inFolder ? (folder ? folderName(folder) : state.folder) : viewOf(category).name;
   if (!list.loaded) { ui.rows.replaceChildren(waitRow(searching)); ui.more.replaceChildren(); ui.tools.hidden = true; return; }
   for (const id of [...selected]) if (!list.items.some((c) => c.id === id)) selected.delete(id);
-  const focused = ui.rows.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
+  const active = ui.rows.contains(document.activeElement) ? document.activeElement : null;
+  const focused = active?.getAttribute('href');
+  const focusedButton = active?.dataset.focus;
   const filtered = Object.values(state.filters).some(Boolean);
-  const empty = searching ? t('No conversation matches. Try a different word, a name or an email address.')
+  const empty = category === 'scheduled' ? SCHEDULED.empty : searching ? t('No conversation matches. Try a different word, a name or an email address.')
     : inFolder ? t('This folder is empty.')
       : filtered ? t('No conversation here matches the filters.')
         : category === 'filed' ? (state.filed ? t('No conversation is in this folder yet. Open one and choose Folder, or drag it here.') : t('Every conversation is in a folder.'))
         : category === 'tag' ? t('No conversation has this tag. Open a conversation and choose Tags to add it.')
           : category === 'group' && groupFilterName(group ?? {}) ? t('No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.', { filter: groupFilterName(group) })
             : category === 'group' ? t('No conversation with these domains or addresses yet. Edit the group to add more.') : viewOf(category).empty;
-  const rows = list.items.map(inFolder ? folderRow : conversationRow);
+  const rows = category === 'scheduled' ? scheduled.items.map((m) => scheduledRow(m, /^\d+$/.test(m.id) && `${base()}/m/${m.id}`, scheduledAction)) : list.items.map(inFolder ? folderRow : conversationRow);
   if (searching) {
     if (list.server === null) rows.push(h('li', { class: 'section-head', role: 'status' }, t('Searching the mail text on the mail server…')));
     else if (list.server instanceof Error) rows.push(h('li', { class: 'section-head problem' }, `${t('The mail server could not search the mail text.')} ${list.server.message}`));
@@ -605,6 +623,7 @@ function drawList() {
   const scope = searching && scopeOf(state.query);
   ui.rows.replaceChildren(...(scope ? [scopeRow(scope)] : []), ...(nothing ? [h('li', { class: 'empty' }, empty)] : rows));
   if (focused) [...ui.rows.querySelectorAll('a')].find((a) => a.getAttribute('href') === focused)?.focus();
+  if (focusedButton) ui.rows.querySelector(`[data-focus="${focusedButton}"]`)?.focus();
   const more = inFolder ? () => { state.limit = list.items.length + FOLDER_PAGE; loadList(); } : () => { state.limit += PAGE; loadList(); };
   ui.more.replaceChildren(list.total > list.items.length
     ? h('button', { type: 'button', onclick: more }, t('Show more ({n} left)', { n: list.total - list.items.length })) : '',
@@ -644,6 +663,69 @@ function folderRow(m) {
     h('span', { class: 'row-top' }, h('span', { class: 'row-who' }, who), unread && h('span', { class: 'sr' }, t('Unread.')), h('time', {}, shortDate(m.receivedAt))),
     h('span', { class: 'row-subject' }, subjectOf(m.subject)),
     m.hasAttachments && h('span', { class: 'row-meta' }, h('span', { class: 'icon icon-attach', title: t('Has attachments'), 'aria-label': t('with attachment'), role: 'img' })))));
+}
+
+// ---- schedule send: mails the mail server sends later ----
+
+/** `fresh` asks the mail server itself, not the answer the app kept for half a minute. */
+async function loadScheduled(fresh = false) {
+  if (!settings?.canSchedule) return;
+  try { scheduled = { items: (await api('GET', `scheduled${fresh ? '?fresh=true' : ''}`)).items, error: null }; } catch (error) { scheduled = { ...scheduled, error }; }
+  if (!ui) return;
+  const { count } = ui.links.scheduled;
+  count.textContent = scheduled.items.length || '';
+  count.classList.toggle('alert', scheduled.items.some((m) => isLate(m))); // a mail that did not go out must be seen
+  thread?.showScheduled(scheduled.items);
+  closeGone();
+}
+
+/** The waiting mail that is being read has gone out or was cancelled: its conversation takes its place, or nothing. */
+function closeGone() {
+  const { open } = state;
+  if (scheduled.error || open?.folder !== SCHEDULED_FOLDER || scheduled.items.some((m) => m.id === String(open.uid))) return;
+  if (thread?.answers) { go(`${base()}/${thread.answers}`); return; }
+  // Not through go(): that would close a Compose mail window that Cancel has just opened.
+  history.replaceState(null, '', base());
+  state.open = null;
+  thread = null;
+  ui.shell.classList.remove('is-reading');
+  ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.')));
+  drawSelection();
+}
+
+function scheduledNow({ id, at, warnings, conversationId = null }) {
+  const undo = { label: t('Undo'), run: () => scheduledAction('cancel', { id, conversationId }) };
+  toast(warnings.length ? `${t('Scheduled for {time}', { time: wakeText(at) })}. ${warnings.map(serverText).join(' ')}` : t('Scheduled for {time}', { time: wakeText(at) }), undo);
+  refresh();
+}
+
+/** Change time, Send now and Cancel, from the Scheduled list and from the conversation. */
+async function scheduledAction(kind, m, anchor) {
+  const path = `scheduled/${encodeURIComponent(m.id)}`;
+  const run = async (work) => { try { await work(); } catch (error) { toast(error.message); } refresh(); };
+  if (kind === 'time') {
+    scheduleMenu(anchor, (at) => run(async () => {
+      await api('POST', `${path}/time`, { at });
+      toast(t('Scheduled for {time}', { time: wakeText(at) }));
+    }), t('Change time'));
+  } else if (kind === 'now') run(async () => { await api('POST', `${path}/time`, { now: true }); toast(t('Sending…')); });
+  else run(async () => {
+    const { key, kept, files } = await api('DELETE', path);
+    toast(kept ? files ? t('Cancelled. Your text is back; attach the files again.') : t('Cancelled. Your text is back.')
+      : key ? t('Cancelled. You have another draft there already, so this mail is only in Trash.') : t('Cancelled. The mail is in Trash.'));
+    if (kept) resumeDraft(key, m.conversationId);
+  });
+}
+
+let toResume = null; // the draft to open once its conversation is on the screen
+/** Opens what was written, where it was written. */
+function resumeDraft(key, conversationId) {
+  if (key === 'new') { go(`${base()}/new`); return; }
+  if (key.startsWith('new:')) { showNewMail({ to: key.slice(4).split(',') }); return; }
+  if (!conversationId) return; // a forward: its draft is there when the agent forwards that mail again
+  if (thread?.data?.id === conversationId) { thread.resumeReply(key); return; }
+  toResume = { key, conversationId };
+  go(`${base()}/${conversationId}`);
 }
 
 // ---- folders on the mail server, below the categories ----
@@ -1047,7 +1129,7 @@ function tick(event, c) {
 
 function drawTools() {
   const filtered = Object.values(state.filters).some(Boolean);
-  const shown = state.category !== 'folder' && list.loaded && (list.items.length > 0 || filtered || (state.category === 'search' && Array.isArray(list.server) && list.server.length > 0));
+  const shown = state.category !== 'folder' && state.category !== 'scheduled' && list.loaded && (list.items.length > 0 || filtered || (state.category === 'search' && Array.isArray(list.server) && list.server.length > 0));
   ui.tools.hidden = !shown;
   if (!shown) return;
   const n = selected.size;
@@ -1335,16 +1417,19 @@ async function showOpen() {
   if (!open) { closeNewMail(); ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); return; }
   if (open.compose) { ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); showNewMail(); return; }
   closeNewMail();
-  const view = new ThreadView({ settings: { ...settings, support: SUPPORT }, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : folders.find((f) => f.path === open.folder)?.role ?? null });
+  const view = new ThreadView({ settings: { ...settings, support: SUPPORT }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? 'scheduled' : folders.find((f) => f.path === open.folder)?.role ?? null });
   thread = view;
   ui.reading.replaceChildren(placeholder(t('Loading…')));
   try {
     const data = open.id ? await api('GET', `conversations/${open.id}`) : await loadSingle(open);
     if (thread !== view) return;
     view.update(data);
+    view.showScheduled(scheduled.items);
     ui.reading.replaceChildren(view.element);
     ui.reading.scrollTop = 0;
     view.title.focus({ preventScroll: true });
+    if (toResume && toResume.conversationId === open.id) view.resumeReply(toResume.key);
+    toResume = null;
   } catch (error) {
     if (thread === view && ui) ui.reading.replaceChildren(h('div', { class: 'placeholder' }, h('p', {}, error.message), h('button', { type: 'button', onclick: () => go(base()) }, t('Back to list'))));
   }
@@ -1370,7 +1455,8 @@ function showNewMail(prefill = null) {
   let leaving = false;
   const finish = (hash) => { leaving = true; newMailDialog = null; dialog.close(); if (hash) go(hash); };
   const form = composer({
-    mode: 'new', draft: 'new', maxBytes: settings.maxAttachmentBytes, canFinish: false,
+    mode: 'new', draft: 'new', maxBytes: settings.maxAttachmentBytes, canFinish: false, canSchedule: settings.canSchedule,
+    onScheduled: (result, here) => { if (here) finish(prefill ? null : base()); scheduledNow(result); },
     ...prefill && { ...prefill, draft: `new:${prefill.to.join(',').toLowerCase()}`.slice(0, 500) },
     onCancel: () => finish(prefill ? null : base()),
     onSent: (result) => {
@@ -1444,6 +1530,7 @@ function refresh() {
 async function refreshOnce() {
   if (!ui) return;
   const work = [loadTags(), loadGroups(), loadUserFolders()];
+  if (state.category !== 'scheduled') work.push(loadScheduled());
   if (state.category !== 'search' && list.loaded) work.push(loadList());
   if (state.category === 'folder' || !foldersLoaded) work.push(loadFolders());
   await Promise.all(work);
@@ -1451,7 +1538,7 @@ async function refreshOnce() {
   if (!view?.data || !state.open?.id) return;
   try {
     const data = await api('GET', `conversations/${state.open.id}`);
-    if (thread === view) view.update(data);
+    if (thread === view) { view.update(data); view.showScheduled(scheduled.items); }
   } catch { /* shown when the agent opens it again */ }
 }
 
@@ -1460,6 +1547,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerOp
 window.addEventListener('signed-out', () => { if (ui) signedOut(); });
 setInterval(() => {
   if (!ui || !list.loaded) return;
+  if (scheduled.items.some((m) => isDue(m))) { refresh(); return; } // sent by now, or late
   if (!SUPPORT) return;
   if (list.counts?.snoozed) refresh(); // a snooze may have ended
   else if (unanswered(state.category)) drawList(); // the waits grow
