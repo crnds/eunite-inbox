@@ -47,12 +47,13 @@ export async function buildMail({ address, senderName }, draft, original) {
     subject: (draft.subject ?? '').replace(/[\r\n]+/g, ' '),
     text: body + (signature.text ? `\n\n${signature.text}` : '') + quote.text,
     html: `${bodyHtml}${signature.html ? `<br><div class="signature">${signature.html}</div>` : ''}${quote.html}`,
-    attachments: [...draft.files.map((f) => ({ filename: f.name, content: f.content, contentType: f.type })), ...(written?.attachments ?? []), ...signature.attachments],
+    attachments: [...draft.files.map((f) => ({ filename: f.name, content: f.content, contentType: f.type, contentDisposition: 'attachment' })), ...(written?.attachments ?? []), ...signature.attachments],
     disableFileAccess: true,
     disableUrlAccess: true,
   };
   if (original && draft.mode === 'forward') {
-    mail.attachments.push(...original.attachments.map((a) => ({ filename: a.filename || 'attachment', content: a.content, contentType: a.contentType, cid: a.cid })));
+    mail.attachments.push(...original.attachments.map((a) => ({ filename: a.filename || 'attachment', content: a.content, contentType: a.contentType, cid: a.cid,
+      ...a.contentType === 'message/rfc822' && { contentDisposition: 'attachment' } }))); // a mail in the mail stays a file
   }
   if (original?.messageId && draft.mode === 'reply') {
     mail.inReplyTo = original.messageId;

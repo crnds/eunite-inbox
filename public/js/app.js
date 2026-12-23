@@ -1,9 +1,10 @@
 import { h, api, toast, shortSpan, longSpan, heat, shortDate, sentDate, sentShort, peopleNames, personName, subjectOf, mailRef, marked, spinner } from './util.js';
 import { CATEGORIES, ALL_MAIL, SNOOZED, SCHEDULED, FOLDER_ROLES, MOVED, sortingRules } from './labels.js';
-import { snoozeMenu, scheduleMenu, wakeText } from './snooze.js';
+import { snoozeMenu, pickSendTime, wakeText } from './snooze.js';
+import { listKey, isReversed, keepOrder, usual } from './order.js';
 import { scheduledRow, isDue, isLate, SCHEDULED_FOLDER } from './scheduled.js';
 import { ThreadView } from './thread.js';
-import { composer, flushDrafts } from './composer.js';
+import { composer, flushDrafts, forwarded } from './composer.js';
 import { icon, leave, openMenu, openDialog } from './ui.js';
 import { tagChip, tagDot, editTag, deleteTag, pickTags } from './tags.js';
 import { editGroup, deleteGroup } from './groups.js';
@@ -459,7 +460,7 @@ async function navigate() {
   const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || next.filed !== state.filed || !list.loaded;
   const openChanged = !sameOpen(next.open, state.open) || !ui.reading.hasChildNodes();
   if (next.category === 'search' && next.query !== state.query) rememberSearch(settings.email, next.query);
-  state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? NO_FILTERS : state.filters };
+  state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? { ...NO_FILTERS, reverse: isReversed(settings.email, listKey(next)) } : state.filters };
   ui.shell.classList.toggle('is-reading', !!state.open);
   ui.search.value = state.query;
   for (const [key, { element }] of Object.entries(ui.links)) {
@@ -601,7 +602,7 @@ function drawList() {
   const active = ui.rows.contains(document.activeElement) ? document.activeElement : null;
   const focused = active?.getAttribute('href');
   const focusedButton = active?.dataset.focus;
-  const filtered = Object.values(state.filters).some(Boolean);
+  const filtered = state.filters.unread || state.filters.attachments;
   const empty = category === 'scheduled' ? SCHEDULED.empty : searching ? t('No conversation matches. Try a different word, a name or an email address.')
     : inFolder ? t('This folder is empty.')
       : filtered ? t('No conversation here matches the filters.')
@@ -704,10 +705,10 @@ async function scheduledAction(kind, m, anchor) {
   const path = `scheduled/${encodeURIComponent(m.id)}`;
   const run = async (work) => { try { await work(); } catch (error) { toast(error.message); } refresh(); };
   if (kind === 'time') {
-    scheduleMenu(anchor, (at) => run(async () => {
+    pickSendTime((at) => run(async () => {
       await api('POST', `${path}/time`, { at });
       toast(t('Scheduled for {time}', { time: wakeText(at) }));
-    }), t('Change time'));
+    }), m.at);
   } else if (kind === 'now') run(async () => { await api('POST', `${path}/time`, { now: true }); toast(t('Sending…')); });
   else run(async () => {
     const { key, kept, files } = await api('DELETE', path);
@@ -721,6 +722,7 @@ let toResume = null; // the draft to open once its conversation is on the screen
 /** Opens what was written, where it was written. */
 function resumeDraft(key, conversationId) {
   if (key === 'new') { go(`${base()}/new`); return; }
+  if (key.startsWith('mails:')) { showNewMail({ to: [], draft: key }); return; } // the mails to forward are in the draft
   if (key.startsWith('new:')) { showNewMail({ to: key.slice(4).split(',') }); return; }
   if (!conversationId) return; // a forward: its draft is there when the agent forwards that mail again
   if (thread?.data?.id === conversationId) { thread.resumeReply(key); return; }
@@ -1128,7 +1130,7 @@ function tick(event, c) {
 }
 
 function drawTools() {
-  const filtered = Object.values(state.filters).some(Boolean);
+  const filtered = state.filters.unread || state.filters.attachments;
   const shown = state.category !== 'folder' && state.category !== 'scheduled' && list.loaded && (list.items.length > 0 || filtered || (state.category === 'search' && Array.isArray(list.server) && list.server.length > 0));
   ui.tools.hidden = !shown;
   if (!shown) return;
@@ -1143,6 +1145,7 @@ function drawTools() {
     SUPPORT && h('button', { type: 'button', class: 'tool', 'aria-haspopup': 'true', onclick: (e) => openMenu(e.currentTarget, t('Move to'), moveTargets.map(([to, label]) => ({ label, run: () => bulkMove(to) }))) }, t('Move to…')),
     h('button', { type: 'button', class: 'tool', 'aria-haspopup': 'dialog', onclick: (e) => bulkTags(e.currentTarget) }, t('Tags')),
     h('button', { type: 'button', class: 'tool tool-folder', 'aria-haspopup': 'dialog', onclick: (e) => chooseFolder(e.currentTarget, chosen()) }, t('Folder')),
+    h('button', { type: 'button', class: 'tool', 'aria-haspopup': 'dialog', title: t('Forward the selected conversations in one mail'), onclick: bulkForward }, t('Forward')),
     h('button', { type: 'button', class: 'tool tool-more', 'aria-haspopup': 'true', 'aria-label': t('More actions'), title: t('More actions'), onclick: (e) => openMenu(e.currentTarget, t('More actions'), [
       { label: t('Mark as read'), run: () => bulkRead(true) }, { label: t('Mark as unread'), run: () => bulkRead(false) },
       SUPPORT && { label: t('Snooze…'), icon: 'snooze', run: () => snoozeMenu(ui.tools.querySelector('.tool-more'), (until) => bulkMove('snoozed', until)) },
@@ -1156,9 +1159,10 @@ function drawTools() {
 /** Unread only, with attachments only, and the order. Applied by the server, so they cover the whole list. */
 function filterButtons() {
   const { filters } = state;
-  const oldestFirst = (SUPPORT && ['new', 'waiting', 'snoozed'].includes(state.category)) !== filters.reverse;
+  const shown = listKey(state);
+  const oldestFirst = (usual(shown) === 'oldest') !== filters.reverse;
   const toggle = (key, label, extra = {}) => h('button', { type: 'button', class: 'tool filter', 'aria-pressed': String(!!filters[key]), ...extra,
-    onclick: () => { state.filters = { ...filters, [key]: !filters[key] }; state.limit = PAGE; loadList(); } }, label);
+    onclick: () => { if (key === 'reverse') keepOrder(settings.email, shown, oldestFirst ? 'newest' : 'oldest'); state.filters = { ...filters, [key]: !filters[key] }; state.limit = PAGE; loadList(); } }, label);
   return [h('span', { class: 'filters', role: 'group', 'aria-label': t('Show and sort') },
     toggle('unread', t('Unread')), toggle('attachments', icon('attach'), { 'aria-label': t('With attachments'), title: t('With attachments') }),
     toggle('reverse', [icon(oldestFirst ? 'sort-up' : 'sort-down'), oldestFirst ? t('Oldest first') : t('Newest first')], { 'aria-label': oldestFirst ? t('Sort: oldest first. Click to turn around.') : t('Sort: newest first. Click to turn around.'), 'aria-pressed': null }))];
@@ -1225,6 +1229,20 @@ async function bulkMail(to) {
   selected.clear();
   if (await moveMail({ ids }, to) && state.open?.id && ids.includes(state.open.id)) go(base());
   refresh();
+}
+
+/** One new mail with every mail of the ticked conversations attached, each as it came (.eml). */
+async function bulkForward() {
+  const items = chosen();
+  if (!items.length) return;
+  const ids = items.map((c) => c.id);
+  let mails;
+  try { ({ items: mails } = await api('POST', 'conversations/mails', { ids })); } catch (error) { toast(error.message); return; }
+  showNewMail({
+    to: [], mails, title: t('Forward {n} mails', { n: mails.length }), draft: `mails:${[...ids].sort((a, b) => a - b).join(',')}`,
+    subject: `${forwarded(items[0].subject)}${items.length > 1 ? ` (+${items.length - 1} more)` : ''}`, // goes to clients, so English
+    onGone: () => { selected.clear(); syncPicks(); },
+  });
 }
 
 async function bulkRead(seen) {
@@ -1323,7 +1341,7 @@ installShortcuts({
   w: () => (thread?.data?.status ? toggleUnread({ ...thread.data, unread: false }) : false),
   r: () => (thread ? thread.write('reply') : false),
   a: () => (thread ? thread.write('all') : false),
-  f: () => (thread ? thread.write('forward') : false),
+  f: () => (selected.size ? bulkForward() : thread ? thread.write('forward') : false),
   c: () => newMail(),
   v: () => {
     const button = selected.size ? ui.tools.querySelector('.tool-folder') : thread?.data?.status ? thread.folderButton : null;
@@ -1449,25 +1467,26 @@ function closeNewMail() {
   newMailDialog = null;
   dialog.close();
 }
-/** `prefill` (from an address clicked in a mail) has its own draft and opens over what is being read. */
+/** `prefill` (from an address clicked in a mail, or mails to forward together, with a `title`) has its own draft and opens over what is being read. */
 function showNewMail(prefill = null) {
   if (newMailDialog) return; // already open: a refresh must not wipe what was typed
   let leaving = false;
   const finish = (hash) => { leaving = true; newMailDialog = null; dialog.close(); if (hash) go(hash); };
   const form = composer({
     mode: 'new', draft: 'new', maxBytes: settings.maxAttachmentBytes, canFinish: false, canSchedule: settings.canSchedule,
-    onScheduled: (result, here) => { if (here) finish(prefill ? null : base()); scheduledNow(result); },
-    ...prefill && { ...prefill, draft: `new:${prefill.to.join(',').toLowerCase()}`.slice(0, 500) },
+    onScheduled: (result, here) => { if (here) finish(prefill ? null : base()); prefill?.onGone?.(); scheduledNow(result); },
+    ...prefill && { ...prefill, draft: (prefill.draft ?? `new:${prefill.to.join(',').toLowerCase()}`).slice(0, 500), label: prefill.title },
     onCancel: () => finish(prefill ? null : base()),
     onSent: (result) => {
       report(t('Sent'), result.warnings);
+      prefill?.onGone?.();
       if (prefill) { finish(null); refresh(); } else finish(result.conversationId ? `#/responded/${result.conversationId}` : base());
     },
   });
   const titleId = 'compose-title';
   const dialog = h('dialog', { class: 'dialog compose-dialog', 'aria-labelledby': titleId },
     h('div', { class: 'dialog-form' },
-      h('header', { class: 'compose-head' }, h('h2', { id: titleId }, t('Compose mail')),
+      h('header', { class: 'compose-head' }, h('h2', { id: titleId }, prefill?.title ?? t('Compose mail')),
         h('button', { type: 'button', class: 'icon-button small', title: t('Close'), 'aria-label': t('Close'), onclick: () => dialog.close() }, icon('close'))),
       form.element));
   dialog.addEventListener('close', async () => {

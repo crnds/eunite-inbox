@@ -1,11 +1,11 @@
-import { h, api, fileSize, mailRef, toast, MOD } from './util.js';
+import { h, api, fileSize, mailRef, personName, shortDate, subjectOf, toast, MOD } from './util.js';
 import { sendDelay } from './settings.js';
 import { loadSignatureSurely, signatureEditor } from './signature.js';
 import { suggestRecipients } from './contacts.js';
 import { repliesMenu } from './replies.js';
 import { t, serverText } from './i18n.js';
-import { icon } from './ui.js';
-import { scheduleMenu } from './snooze.js';
+import { icon, openMenu } from './ui.js';
+import { pickSendTime } from './snooze.js';
 import { fileKind, FILE_ICONS } from './file-kind.js';
 
 const SAVE_AFTER_MS = 600;
@@ -21,9 +21,11 @@ export async function flushDrafts() {
 /**
  * The writing form. The message is rich text; drafts are kept by the app, so they survive a restart.
  * @param {object} o {mode:'new'|'reply'|'forward', source, to, cc, bcc, subject, body, draft, lastId, maxBytes, canFinish, canSchedule, onSent, onScheduled, onCancel}
+ *   mails: other mails that go along as files (.eml), [{folder, uid, subject, from, date, size}]; label: the form's name
  */
 export function composer(o) {
   let files = [];
+  let mails = o.mails ?? [];
   const initial = { to: (o.to ?? []).join(', '), cc: (o.cc ?? []).join(', '), bcc: (o.bcc ?? []).join(', '), subject: o.subject ?? '' };
   const withSuggestions = (label, name, value) => {
     const input = h('input', { name, type: 'text', value, autocomplete: 'off', spellcheck: 'false', id: `field-${name}-${o.draft.replace(/\W/g, '')}` });
@@ -60,15 +62,19 @@ export function composer(o) {
   const fileList = h('ul', { class: 'files' });
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { files.push(...picker.files); picker.value = ''; drawFiles(); } });
   const problem = h('p', { class: 'problem', role: 'alert' });
-  const total = () => files.reduce((sum, f) => sum + f.size, 0) + editor.pictureBytes(); // pictures in the text go out as attachments too
+  const total = () => [...files, ...mails].reduce((sum, f) => sum + f.size, 0) + editor.pictureBytes(); // pictures in the text go out as attachments too
   // The same icon and colour as the attachment cards in a mail, smaller.
   const fileChip = (f) => {
     const { kind, label } = fileKind(f.name, f.type);
     return h('span', { class: 'file-chip' }, h('span', { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind])),
       h('span', { class: 'file-chip-name' }, f.name), h('small', {}, [label, fileSize(f.size)].filter(Boolean).join(' · ')));
   };
+  const mailChip = (m) => h('span', { class: 'file-chip', title: subjectOf(m.subject) }, h('span', { class: 'file-icon file-kind-text' }, icon('new')),
+    h('span', { class: 'file-chip-name' }, subjectOf(m.subject)), h('small', {}, [personName(m.from), shortDate(m.date), fileSize(m.size)].join(' · ')));
   function drawFiles() {
-    fileList.replaceChildren(...files.map((f) => h('li', {}, fileChip(f),
+    fileList.replaceChildren(...mails.map((m) => h('li', {}, mailChip(m),
+      h('button', { type: 'button', class: 'link', 'aria-label': t('Remove {name}', { name: subjectOf(m.subject) }), onclick: () => { mails = mails.filter((x) => x !== m); drawFiles(); changed(); } }, t('Remove')))),
+    ...files.map((f) => h('li', {}, fileChip(f),
       h('button', { type: 'button', class: 'link', 'aria-label': t('Remove {name}', { name: f.name }), onclick: () => { files = files.filter((x) => x !== f); drawFiles(); } }, t('Remove')))));
     checkSize();
   }
@@ -102,11 +108,12 @@ export function composer(o) {
 
   const repliesButton = h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.ownText }) }, t('Reply Templates'));
   const undoButton = h('button', { type: 'button', class: 'undo-send', hidden: true }, t('Undo'));
-  const sendButton = h('button', { type: 'submit', class: 'primary', title: `${MOD}+S` }, t('Send'));
-  const laterButton = o.canSchedule && h('button', { type: 'button', class: 'primary send-later', title: t('Schedule send'), 'aria-label': t('Schedule send'), 'aria-haspopup': 'true', onclick: () => scheduleMenu(laterButton, schedule) }, icon('chevron'));
+  const sendButton = h('button', { type: 'submit', class: 'primary', title: `${MOD}+S` }, icon('send'), t('Send'));
+  const laterButton = o.canSchedule && h('button', { type: 'button', class: 'primary send-later', title: t('Schedule send'), 'aria-label': t('Schedule send'), 'aria-haspopup': 'true',
+    onclick: () => openMenu(laterButton, t('Schedule send'), [{ label: t('Schedule Mail'), icon: 'schedule', run: () => pickSendTime(schedule) }]) }, icon('chevron'));
   const buttons = h('div', { class: 'send-row' },
     laterButton ? h('span', { class: 'send-split' }, sendButton, laterButton) : sendButton, undoButton,
-    o.canFinish && h('button', { type: 'submit', value: 'done' }, t('Send and mark done')),
+    o.canFinish && h('button', { type: 'submit', value: 'done' }, icon('send'), t('Send and mark done')),
     repliesButton,
     h('button', { type: 'button', class: 'link discard', onclick: () => { stopSaving(); api('DELETE', `draft?key=${encodeURIComponent(o.draft)}`).catch(() => {}); o.onCancel(); } }, t('Discard')));
 
@@ -114,7 +121,7 @@ export function composer(o) {
   const attachRow = h('div', { class: 'attach-row' },
     h('button', { type: 'button', onclick: () => picker.click() }, icon('attach'), t('Attach files')));
 
-  const form = h('form', { class: 'composer', novalidate: true, 'aria-label': { new: t('Compose mail'), reply: t('Reply'), forward: t('Forward') }[o.mode] },
+  const form = h('form', { class: 'composer', novalidate: true, 'aria-label': o.label ?? { new: t('Compose mail'), reply: t('Reply'), forward: t('Forward') }[o.mode] },
     toRow, copies,
     o.mode === 'reply' ? h('input', { type: 'hidden', name: 'subject', value: o.subject }) : withSuggestions(t('Subject'), 'subject', initial.subject),
     attachRow, fileList, picker,
@@ -150,7 +157,7 @@ export function composer(o) {
     const html = editor.html();
     const now = values();
     const keep = html !== untouched || quote !== (o.mode === 'new' ? 'none' : 'kept') || now.to !== initial.to || now.cc !== initial.cc || now.bcc !== initial.bcc || (o.mode !== 'reply' && now.subject !== initial.subject);
-    return (keep ? api('PUT', 'draft', { key: o.draft, data: { ...now, html, quote, signature: signed } }) : api('DELETE', draftPath)).catch(() => {});
+    return (keep ? api('PUT', 'draft', { key: o.draft, data: { ...now, html, quote, signature: signed, mails } }) : api('DELETE', draftPath)).catch(() => {});
   }
   function stopSaving() { closed = true; clearTimeout(timer); unsaved.delete(saveDraft); }
   function changed() { dirty = true; if (ready) { clearTimeout(timer); timer = setTimeout(saveDraft, SAVE_AFTER_MS); unsaved.add(saveDraft); } }
@@ -160,6 +167,7 @@ export function composer(o) {
       for (const name of ['to', 'cc', 'bcc', 'subject']) if (data[name] !== undefined) form.elements[name].value = data[name];
       editor.setHtml(data.html ?? '');
       signed = data.signature === true; // a draft from before the signature was in the text gets it now
+      if (!o.mails && data.mails?.length) { mails = data.mails; drawFiles(); } // back from Cancel; otherwise what was ticked now counts
       if (data.cc || data.bcc) { copies.hidden = false; showCopies.hidden = true; }
       if (quoteLine && ['kept', 'edited', 'none'].includes(data.quote)) { quote = data.quote; drawQuote(); }
     }
@@ -174,6 +182,7 @@ export function composer(o) {
     data.append('quote', String(quote === 'kept'));
     data.append('mode', o.mode);
     if (o.source) { data.append('folder', o.source.folder); data.append('uid', o.source.uid); }
+    if (mails.length) data.append('mails', JSON.stringify(mails));
     if (o.lastId) data.append('lastId', o.lastId);
     data.append('signature', String(!unsignedNote.hidden));
     return data;
@@ -245,6 +254,7 @@ export function composer(o) {
     }
   });
   drawQuote();
+  drawFiles();
   return { element: form, focus: () => (form.elements.to.value ? editor.area : form.elements.to).focus() };
 }
 
@@ -272,11 +282,14 @@ function waitToSend(seconds, undoButton) {
   });
 }
 
+/** Mail to clients stays English, so Fwd: whatever the app's language. */
+export const forwarded = (subject) => (/^\s*(fwd?|ส่งต่อ)\s*:/i.test(subject) ? subject : `Fwd: ${subject}`);
+
 /** Builds a reply, reply-all or forward for one opened mail. */
 export function answer(kind, mail, rest) {
   const prefixed = (prefix, test) => (test.test(mail.subject) ? mail.subject : `${prefix}: ${mail.subject}`);
   const common = { ...rest, source: mail, draft: `${kind === 'forward' ? 'forward' : 'reply'}:${mailRef(mail)}` };
-  if (kind === 'forward') return composer({ ...common, mode: 'forward', subject: prefixed('Fwd', /^\s*(fwd?|ส่งต่อ)\s*:/i), canFinish: false });
+  if (kind === 'forward') return composer({ ...common, mode: 'forward', subject: forwarded(mail.subject), canFinish: false });
   const { to, cc } = kind === 'all' ? mail.reply.all : { to: mail.reply.to, cc: [] };
   return composer({ ...common, mode: 'reply', to, cc, subject: prefixed('Re', /^\s*(re|ตอบ)\s*:/i) });
 }

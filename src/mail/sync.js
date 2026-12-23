@@ -376,18 +376,34 @@ export class Mailbox extends EventEmitter {
 
   // ---- reading ----
 
+  /** The mail as it is on the mail server, byte for byte. */
+  async source(folder, uid) {
+    if (folder === SCHEDULED_FOLDER && !this.schedule) throw new NotFound('This mail is no longer in the mailbox.');
+    const item = folder === SCHEDULED_FOLDER ? { source: await this.schedule.zimbra.read(String(uid)) }
+      : await this.#inFolder(folder, (client) => client.fetchOne(String(uid), { uid: true, source: true }, { uid: true }));
+    if (!item?.source) throw new NotFound('This mail is no longer in the mailbox.');
+    return item.source;
+  }
+
+  /** The same mails with their size in bytes; one that is no longer on the mail server is left out. items: [{folder, uid, …}]. */
+  async withSizes(items) {
+    const sizes = new Map();
+    for (const folder of new Set(items.map((m) => m.folder))) {
+      const uids = items.filter((m) => m.folder === folder).map((m) => m.uid).join(',');
+      await this.#inFolder(folder, async (client) => { for await (const item of client.fetch(uids, { uid: true, size: true }, { uid: true })) sizes.set(`${folder}\n${item.uid}`, item.size); });
+    }
+    return items.map((m) => ({ ...m, size: sizes.get(`${m.folder}\n${m.uid}`) })).filter((m) => m.size !== undefined);
+  }
+
   /** Parses the full mail. Kept in memory briefly, because opening one mail needs it two or three times. */
   async read(folder, uid) {
     const key = `${folder}\n${uid}`;
     const hit = this.#parsed.get(key);
     if (hit) return hit.parsed;
-    if (folder === SCHEDULED_FOLDER && !this.schedule) throw new NotFound('This mail is no longer in the mailbox.');
-    const item = folder === SCHEDULED_FOLDER ? { source: await this.schedule.zimbra.read(String(uid)) }
-      : await this.#inFolder(folder, (client) => client.fetchOne(String(uid), { uid: true, source: true }, { uid: true }));
-    if (!item?.source) throw new NotFound('This mail is no longer in the mailbox.');
-    const parsed = await simpleParser(item.source, { skipImageLinks: true, skipTextToHtml: true, skipTextLinks: true });
+    const source = await this.source(folder, uid);
+    const parsed = await simpleParser(source, { skipImageLinks: true, skipTextToHtml: true, skipTextLinks: true });
     parsed.attachments ??= [];
-    const entry = { parsed, size: item.source.length };
+    const entry = { parsed, size: source.length };
     this.#parsed.set(key, entry);
     let total = [...this.#parsed.values()].reduce((sum, e) => sum + e.size, 0);
     for (const [k, e] of this.#parsed) {

@@ -87,17 +87,19 @@ async function preview(ref, a) {
     body: [body, h('a', { class: 'preview-download', href: source.attachmentUrl(ref, a.index), download: a.name }, t('Download ({size})', { size: fileSize(a.size) }))] });
 }
 
-/** One attachment: a square with its type's icon (or, for a picture that may be previewed, the picture itself), its name and size, and Preview. */
+/** One attachment: a square with its type's icon (or, for a picture that may be previewed, the picture itself), its name and size, and Download. */
 function attachmentCard(ref, a) {
   const { kind, label } = fileKind(a.name, a.type);
   const typeIcon = () => h('span', { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind]));
   const square = a.preview && a.type.startsWith('image/')
     ? h('span', { class: 'file-thumb' }, h('img', { src: source.previewUrl(ref, a.index), alt: '', loading: 'lazy', decoding: 'async', onerror: () => square.replaceWith(typeIcon()) }))
     : typeIcon();
-  return h('li', { class: 'attachment' },
-    h('a', { href: source.attachmentUrl(ref, a.index), download: a.name, title: t('Download {name}', { name: a.name }) },
-      square, h('span', { class: 'attachment-text' }, h('span', { class: 'attachment-name' }, a.name), h('small', {}, [label, fileSize(a.size)].filter(Boolean).join(' · ')))),
-    a.preview && h('button', { type: 'button', class: 'link preview-button', 'aria-label': t('Preview {name}', { name: a.name }), onclick: () => preview(ref, a) }, t('Preview')));
+  const what = [square, h('span', { class: 'attachment-text' }, h('span', { class: 'attachment-name' }, a.name), h('small', {}, [label, fileSize(a.size)].filter(Boolean).join(' · ')))];
+  const file = { href: source.attachmentUrl(ref, a.index), download: a.name, title: t('Download {name}', { name: a.name }), 'aria-label': t('Download {name}', { name: a.name }) };
+  // The card opens the preview and Download saves the file; without a preview the whole card is the download.
+  return h('li', { class: 'attachment' }, a.preview
+    ? [h('button', { type: 'button', class: 'attachment-main', title: t('Preview {name}', { name: a.name }), 'aria-label': t('Preview {name}', { name: a.name }), onclick: () => preview(ref, a) }, what), h('a', { ...file, class: 'attachment-get' }, t('Download'))]
+    : h('a', { ...file, class: 'attachment-main only' }, what, h('span', { class: 'attachment-get' }, t('Download'))));
 }
 
 /**

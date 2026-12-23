@@ -220,9 +220,9 @@ export const TH = {
   'Automated mail. No reply expected.': 'อีเมลอัตโนมัติ ไม่ต้องตอบ',
   'This file cannot be shown.': 'แสดงไฟล์นี้ไม่ได้',
   'Download ({size})': 'ดาวน์โหลด ({size})',
+  'Download': 'ดาวน์โหลด',
   'Download {name}': 'ดาวน์โหลด {name}',
   'Download all ({n})': 'ดาวน์โหลดทั้งหมด ({n})',
-  'Preview': 'ดูตัวอย่าง',
   'Preview {name}': 'ดูตัวอย่าง {name}',
   'Move to Inbox': 'ย้ายไปกล่องจดหมายเข้า',
   'Not spam': 'ไม่ใช่สแปม',
@@ -237,6 +237,9 @@ export const TH = {
   'Reply': 'ตอบกลับ',
   'Reply all': 'ตอบกลับทั้งหมด',
   'Forward': 'ส่งต่อ',
+  'Forward {n} mails': 'ส่งต่อ {n} ฉบับ',
+  'Forward the selected conversations in one mail': 'ส่งต่อบทสนทนาที่เลือกในอีเมลฉบับเดียว',
+  'Forward (the selected conversations, or the open mail)': 'ส่งต่อ (บทสนทนาที่เลือก หรืออีเมลที่เปิดอยู่)',
   'Reply to this mail': 'ตอบกลับอีเมลนี้',
   'Reply all to this mail': 'ตอบกลับทั้งหมดสำหรับอีเมลนี้',
   'Forward this mail': 'ส่งต่ออีเมลนี้',
@@ -536,12 +539,12 @@ export const TH = {
   'eUnite Inbox {version}': 'eUnite Inbox {version}',
   'New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.': 'เวอร์ชันใหม่มาจากหน้าของ eUnite บน GitHub การอัปเดตจะเก็บอีเมล แท็ก ฉบับร่าง และการตั้งค่าของคุณไว้ครบ และคุณยังอยู่ในระบบ',
   // Schedule send
+  'Schedule Mail': 'ตั้งเวลาส่งอีเมล',
   'Schedule send': 'ตั้งเวลาส่ง',
   'Scheduled': 'ตั้งเวลาส่งไว้',
   'Nothing is scheduled. Choose the arrow next to Send to send a mail later.': 'ไม่มีอีเมลที่ตั้งเวลาส่งไว้ เลือกลูกศรข้างปุ่มส่งเพื่อส่งอีเมลภายหลัง',
   'Mails the mail server sends at the time you chose.': 'อีเมลที่เซิร์ฟเวอร์อีเมลจะส่งตามเวลาที่คุณเลือก',
   'The mail server sends it then, even when this app is closed and the computer is off.': 'เซิร์ฟเวอร์อีเมลจะส่งให้ตามเวลานั้น แม้ปิดแอปและปิดคอมพิวเตอร์แล้ว',
-  'This morning': 'เช้านี้',
   'Scheduling…': 'กำลังตั้งเวลาส่ง…',
   'Not scheduled: {reason} Your draft is kept.': 'ยังไม่ได้ตั้งเวลาส่ง: {reason} เก็บฉบับร่างไว้แล้ว',
   'Scheduled for {time}': 'ตั้งเวลาส่งไว้ {time}',
@@ -632,6 +635,8 @@ export const TH_SERVER = {
 
 /** Server texts with a part that changes; the named groups fill the {names}. */
 export const TH_SERVER_PATTERNS = [
+  [/^Up to (?<max>\d+) mails can be forwarded together\. These conversations have (?<n>\d+)\.$/, 'ส่งต่อพร้อมกันได้ไม่เกิน {max} ฉบับ บทสนทนาเหล่านี้มี {n} ฉบับ'],
+  [/^“(?<subject>.*)” is no longer in the mailbox\. Remove it from this mail, then send again\.$/s, '“{subject}” ไม่อยู่ในกล่องจดหมายแล้ว นำออกจากอีเมลนี้ แล้วส่งอีกครั้ง'],
   [/^Attachments can be up to (?<n>[\d.]+) MB in total\.$/, 'ไฟล์แนบรวมกันได้ไม่เกิน {n} MB'],
   [/^“(?<text>.*)” is not a domain like @abc\.com or an email address like john@abc\.com\.$/, '“{text}” ไม่ใช่โดเมนแบบ @abc.com หรือที่อยู่อีเมลแบบ john@abc.com'],
   [/^(?<member>.+) is your team’s own address, so it would match almost every conversation\.$/, '{member} เป็นที่อยู่ของทีมคุณเอง จึงจะตรงกับเกือบทุกบทสนทนา'],

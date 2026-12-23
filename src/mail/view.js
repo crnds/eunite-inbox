@@ -141,8 +141,8 @@ const forPage = (items) => items.map(({ addresses, ...c }) => c);
 const newestFirst = (a, b) => b.lastAt - a.lastAt;
 
 /**
- * The list's own filters. New and Waiting are oldest first (longest wait on top), Snoozed by wake time, the rest newest first;
- * `reverse` turns the order around.
+ * The list's own filters. Newest first everywhere (New and Waiting by when the wait began), but Snoozed by wake time, the next one on top;
+ * `reverse` turns the order around. The page keeps the agent's choice for each list (public/js/order.js).
  * @param {{unread?:boolean, attachments?:boolean, reverse?:boolean}} filters
  */
 function shape(items, order, { unread, attachments, reverse } = {}) {
@@ -152,7 +152,7 @@ function shape(items, order, { unread, attachments, reverse } = {}) {
 
 export function listConversations(config, db, mailbox, category, limit, now = Date.now(), filters = {}) {
   const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config, db, mailbox, now);
-  const order = [NEW, WAITING, SNOOZED].includes(category) ? (a, b) => a.since - b.since : newestFirst;
+  const order = category === SNOOZED ? (a, b) => a.since - b.since : [NEW, WAITING].includes(category) ? (a, b) => b.since - a.since : newestFirst;
   const items = shape(all.filter((c) => category === ALL || c.status === category), order, filters);
   return { category, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
 }

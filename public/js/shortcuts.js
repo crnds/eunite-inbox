@@ -15,7 +15,7 @@ export const SHORTCUTS = [
   ['w', 'Mark unread, and return to the list'],
   ['r', 'Reply'],
   ['a', 'Reply all'],
-  ['f', 'Forward'],
+  ['f', 'Forward (the selected conversations, or the open mail)'],
   ['c', 'Compose mail'],
   ['v', 'Move to a folder (the selected conversations, or the open one)'],
   ['s', 'Search'],

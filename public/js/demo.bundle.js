@@ -3,6 +3,7 @@
   // public/js/i18n/en.js
   var EN = {
     "{n} mails": { one: "1 mail", other: "{n} mails" },
+    "Forward {n} mails": { one: "Forward 1 mail", other: "Forward {n} mails" },
     "{n} minutes": { one: "1 minute", other: "{n} minutes" },
     "{n} hours": { one: "1 hour", other: "{n} hours" },
     "{n} days": { one: "1 day", other: "{n} days" },
@@ -245,9 +246,9 @@
     "Automated mail. No reply expected.": "อีเมลอัตโนมัติ ไม่ต้องตอบ",
     "This file cannot be shown.": "แสดงไฟล์นี้ไม่ได้",
     "Download ({size})": "ดาวน์โหลด ({size})",
+    "Download": "ดาวน์โหลด",
     "Download {name}": "ดาวน์โหลด {name}",
     "Download all ({n})": "ดาวน์โหลดทั้งหมด ({n})",
-    "Preview": "ดูตัวอย่าง",
     "Preview {name}": "ดูตัวอย่าง {name}",
     "Move to Inbox": "ย้ายไปกล่องจดหมายเข้า",
     "Not spam": "ไม่ใช่สแปม",
@@ -262,6 +263,9 @@
     "Reply": "ตอบกลับ",
     "Reply all": "ตอบกลับทั้งหมด",
     "Forward": "ส่งต่อ",
+    "Forward {n} mails": "ส่งต่อ {n} ฉบับ",
+    "Forward the selected conversations in one mail": "ส่งต่อบทสนทนาที่เลือกในอีเมลฉบับเดียว",
+    "Forward (the selected conversations, or the open mail)": "ส่งต่อ (บทสนทนาที่เลือก หรืออีเมลที่เปิดอยู่)",
     "Reply to this mail": "ตอบกลับอีเมลนี้",
     "Reply all to this mail": "ตอบกลับทั้งหมดสำหรับอีเมลนี้",
     "Forward this mail": "ส่งต่ออีเมลนี้",
@@ -553,12 +557,12 @@
     "eUnite Inbox {version}": "eUnite Inbox {version}",
     "New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.": "เวอร์ชันใหม่มาจากหน้าของ eUnite บน GitHub การอัปเดตจะเก็บอีเมล แท็ก ฉบับร่าง และการตั้งค่าของคุณไว้ครบ และคุณยังอยู่ในระบบ",
     // Schedule send
+    "Schedule Mail": "ตั้งเวลาส่งอีเมล",
     "Schedule send": "ตั้งเวลาส่ง",
     "Scheduled": "ตั้งเวลาส่งไว้",
     "Nothing is scheduled. Choose the arrow next to Send to send a mail later.": "ไม่มีอีเมลที่ตั้งเวลาส่งไว้ เลือกลูกศรข้างปุ่มส่งเพื่อส่งอีเมลภายหลัง",
     "Mails the mail server sends at the time you chose.": "อีเมลที่เซิร์ฟเวอร์อีเมลจะส่งตามเวลาที่คุณเลือก",
     "The mail server sends it then, even when this app is closed and the computer is off.": "เซิร์ฟเวอร์อีเมลจะส่งให้ตามเวลานั้น แม้ปิดแอปและปิดคอมพิวเตอร์แล้ว",
-    "This morning": "เช้านี้",
     "Scheduling…": "กำลังตั้งเวลาส่ง…",
     "Not scheduled: {reason} Your draft is kept.": "ยังไม่ได้ตั้งเวลาส่ง: {reason} เก็บฉบับร่างไว้แล้ว",
     "Scheduled for {time}": "ตั้งเวลาส่งไว้ {time}",
@@ -645,6 +649,8 @@
     "You already have the newest version.": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว"
   };
   var TH_SERVER_PATTERNS = [
+    [/^Up to (?<max>\d+) mails can be forwarded together\. These conversations have (?<n>\d+)\.$/, "ส่งต่อพร้อมกันได้ไม่เกิน {max} ฉบับ บทสนทนาเหล่านี้มี {n} ฉบับ"],
+    [/^“(?<subject>.*)” is no longer in the mailbox\. Remove it from this mail, then send again\.$/s, "“{subject}” ไม่อยู่ในกล่องจดหมายแล้ว นำออกจากอีเมลนี้ แล้วส่งอีกครั้ง"],
     [/^Attachments can be up to (?<n>[\d.]+) MB in total\.$/, "ไฟล์แนบรวมกันได้ไม่เกิน {n} MB"],
     [/^“(?<text>.*)” is not a domain like @abc\.com or an email address like john@abc\.com\.$/, "“{text}” ไม่ใช่โดเมนแบบ @abc.com หรือที่อยู่อีเมลแบบ john@abc.com"],
     [/^(?<member>.+) is your team’s own address, so it would match almost every conversation\.$/, "{member} เป็นที่อยู่ของทีมคุณเอง จึงจะตรงกับเกือบทุกบทสนทนา"],
@@ -1178,7 +1184,7 @@
   }
   function listConversations(config2, db2, mailbox2, category, limit, now = Date.now(), filters = {}) {
     const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
-    const order = [NEW, WAITING, SNOOZED].includes(category) ? (a, b) => a.since - b.since : newestFirst;
+    const order = category === SNOOZED ? (a, b) => a.since - b.since : [NEW, WAITING].includes(category) ? (a, b) => b.since - a.since : newestFirst;
     const items = shape(all.filter((c) => category === ALL || c.status === category), order, filters);
     return { category, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
   }
@@ -1290,6 +1296,38 @@
       end = space > Math.max(start2, at2) ? space : end;
     }
     return `${start2 > 0 ? "…" : ""}${flat.slice(start2, end)}${end < flat.length ? "…" : ""}`;
+  }
+
+  // src/mail/forward.js
+  function mailFileNames(subjects) {
+    const used = /* @__PURE__ */ new Set();
+    return subjects.map((subject) => {
+      const base2 = [...(subject ?? "").replace(/[\\/:*?"<>|\x00-\x1f]/g, " ").replace(/\s+/g, " ").trim()].slice(0, 80).join("").replace(/[. ]+$/, "") || "mail";
+      let name = `${base2}.eml`;
+      for (let n = 2; used.has(name.toLowerCase()); n += 1) name = `${base2} (${n}).eml`;
+      used.add(name.toLowerCase());
+      return name;
+    });
+  }
+  function mailList(value) {
+    let list2 = value;
+    if (typeof value === "string") {
+      try {
+        list2 = JSON.parse(value);
+      } catch {
+        return [];
+      }
+    }
+    if (!Array.isArray(list2)) return [];
+    const text = (v, max) => String(v ?? "").slice(0, max);
+    return list2.filter((m) => m && typeof m.folder === "string" && Number.isInteger(m.uid) && m.uid > 0).map((m) => ({
+      folder: text(m.folder, 500),
+      uid: m.uid,
+      subject: text(m.subject, 1e3),
+      from: { name: text(m.from?.name, 300), address: text(m.from?.address, 300) },
+      date: Number(m.date) || 0,
+      size: Number(m.size) || 0
+    }));
   }
 
   // src/mail/recipients.js
@@ -1439,26 +1477,21 @@
     if (monday.getTime() - now.getTime() > 2 * 864e5) choices.push([t("Next week"), monday]);
     return choices;
   }
-  function scheduleChoices(now = /* @__PURE__ */ new Date()) {
-    const morning = at(now, 9);
-    if (now.getHours() < 8) return [[t("This morning"), morning], ...snoozeChoices(now).filter(([, time]) => time > morning && time.getDate() !== now.getDate())];
-    return snoozeChoices(now);
-  }
-  function timeMenu(anchor, words3, choices, onPick) {
+  var nextMorning = (now = /* @__PURE__ */ new Date()) => at(now, 9) > now ? at(now, 9) : at(addDays(now, 1), 9);
+  function snoozeMenu(anchor, onPick) {
+    const words3 = { title: t("Snooze until"), submit: t("Snooze"), hint: t("It comes back to Waiting then, or sooner if the client writes.") };
     openMenu(anchor, words3.title, [
-      ...choices.map(([label, time]) => ({ label: `${label} · ${wakeText(time)}`, icon: words3.icon, run: () => onPick(time.getTime()) })),
-      { label: t("Choose a date and time…"), icon: "calendar", run: () => pickTime(words3, onPick) }
+      ...snoozeChoices().map(([label, time]) => ({ label: `${label} · ${wakeText(time)}`, icon: "snooze", run: () => onPick(time.getTime()) })),
+      { label: t("Choose a date and time…"), icon: "calendar", run: () => pickTime(words3, at(addDays(/* @__PURE__ */ new Date(), 1), 9), onPick) }
     ]);
   }
-  function snoozeMenu(anchor, onPick) {
-    timeMenu(anchor, { title: t("Snooze until"), submit: t("Snooze"), icon: "snooze", hint: t("It comes back to Waiting then, or sooner if the client writes.") }, snoozeChoices(), onPick);
+  function pickSendTime(onPick, current = null) {
+    const title = current ? t("Change time") : t("Schedule send");
+    pickTime({ title, submit: title, hint: t("The mail server sends it then, even when this app is closed and the computer is off.") }, current > Date.now() ? new Date(current) : nextMorning(), onPick);
   }
-  function scheduleMenu(anchor, onPick, submit = t("Schedule send")) {
-    timeMenu(anchor, { title: t("Schedule send"), submit, icon: "schedule", hint: t("The mail server sends it then, even when this app is closed and the computer is off.") }, scheduleChoices(), onPick);
-  }
-  function pickTime({ title, submit, hint }, onPick) {
+  function pickTime({ title, submit, hint }, start2, onPick) {
     const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-    const input = h("input", { id: "chosen-time", type: "datetime-local", min: local(/* @__PURE__ */ new Date()), value: local(at(addDays(/* @__PURE__ */ new Date(), 1), 9)) });
+    const input = h("input", { id: "chosen-time", type: "datetime-local", min: local(/* @__PURE__ */ new Date()), value: local(start2) });
     openDialog({
       title,
       submit,
@@ -1479,7 +1512,7 @@
   var isDue = (m, now = Date.now()) => now >= m.at;
   function buttons(m, act) {
     const button = (kind, label, extra = {}) => h("button", { type: "button", class: "tool", "data-focus": `${kind}-${m.id}`, ...extra, onclick: (e) => act(kind, m, e.currentTarget) }, label);
-    return h("div", { class: "scheduled-actions" }, button("time", t("Change time"), { "aria-haspopup": "true" }), button("now", t("Send now")), button("cancel", t("Cancel sending")));
+    return h("div", { class: "scheduled-actions" }, button("time", t("Change time"), { "aria-haspopup": "dialog" }), button("now", [icon("send"), t("Send now")]), button("cancel", t("Cancel sending")));
   }
   var lateText = (m) => t("Not sent. It was due {time}. Send it now or choose another time.", { time: wakeText(m.at) });
   function scheduledRow(m, href, act) {
@@ -1729,10 +1762,23 @@
       return { name: name || known?.name || "", address: address.toLowerCase() };
     });
   }
+  var asFile = (m) => `From: ${m.fromName} <${m.from}>\r
+To: ${m.to.join(", ")}\r
+Subject: ${m.subject}\r
+Date: ${new Date(m.receivedAt).toUTCString()}\r
+Content-Type: text/plain; charset=utf-8\r
+\r
+${m.detail.text}`;
   function written(form) {
     const [to, cc, bcc] = ["to", "cc", "bcc"].map((f) => recipients(form.get(f)));
     if (!to.length && !cc.length && !bcc.length) throw new Refusal(400, "Add at least one recipient.");
     const files = form.getAll("files").map((f) => ({ name: f.name, blob: f }));
+    const together = mailList(form.get("mails"));
+    const names = mailFileNames(together.map((m) => m.subject));
+    together.forEach((ref, i) => {
+      const m = everything().find((x) => x.m.folder === ref.folder && x.m.uid === ref.uid)?.m;
+      if (m) files.push({ name: names[i], blob: new Blob([asFile(m)], { type: "message/rfc822" }) });
+    });
     const original = form.get("mode") === "new" ? null : findMail(form);
     let text = form.get("text");
     if (original && form.get("mode") === "forward") {
@@ -1799,7 +1845,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     changed();
     const key = m.form.get("draftKey");
     if (drafts.has(key)) return { key, kept: false, files: 0 };
-    drafts.set(key, { ...Object.fromEntries(["to", "cc", "bcc", "subject", "html"].map((f) => [f, m.form.get(f)])), quote: m.form.get("quoteState"), signature: m.form.get("signed") === "true" });
+    drafts.set(key, { ...Object.fromEntries(["to", "cc", "bcc", "subject", "html"].map((f) => [f, m.form.get(f)])), quote: m.form.get("quoteState"), signature: m.form.get("signed") === "true", mails: mailList(m.form.get("mails")) });
     return { key, kept: true, files: m.form.getAll("files").length };
   }
   function answerTags(method, path, body) {
@@ -1978,6 +2024,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     if (path === "send") return send(body);
     if (path === "schedule" || path === "scheduled" || path.startsWith("scheduled/")) return answerScheduled(method, path, body);
+    if (path === "conversations/mails") {
+      return { items: body.ids.flatMap((id2) => db.conversation(1, id2)?.messages ?? []).map((m) => ({ folder: m.folder, uid: m.uid, subject: m.subject, from: m.detail.from, date: m.receivedAt, size: new Blob([asFile(m)]).size })) };
+    }
     if (path === "conversations/read") {
       for (const id2 of body.ids) for (const m of db.conversation(1, id2)?.messages ?? []) if (!m.mine) m.seen = body.seen;
       changed();
@@ -2107,6 +2156,30 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var MOVED_LABELS = { done: "Marked done", waiting: "Moved to Waiting", other: "Moved to Other", snoozed: "Snoozed" };
   var MOVES = new Proxy(MOVE_LABELS, { get: (all, key) => all[key]?.map(([to, label]) => [to, t(label)]) });
   var MOVED = words(MOVED_LABELS);
+
+  // public/js/order.js
+  var keyFor = (account) => `eunite-inbox-order:${String(account ?? "").toLowerCase()}`;
+  var listKey = ({ category, tag, group, filed }) => category === "tag" ? `tag/${tag}` : category === "group" ? `group/${group}` : category === "filed" ? `filed/${filed}` : category;
+  var usual = (key) => key === "snoozed" ? "oldest" : "newest";
+  function load(account) {
+    try {
+      const kept = JSON.parse(localStorage.getItem(keyFor(account)) ?? "{}");
+      return kept && typeof kept === "object" && !Array.isArray(kept) ? kept : {};
+    } catch {
+      return {};
+    }
+  }
+  function orderOf(account, key) {
+    const kept = load(account)[key];
+    return kept === "oldest" || kept === "newest" ? kept : usual(key);
+  }
+  var isReversed = (account, key) => orderOf(account, key) !== usual(key);
+  function keepOrder(account, key, order) {
+    try {
+      localStorage.setItem(keyFor(account), JSON.stringify({ ...load(account), [key]: order }));
+    } catch {
+    }
+  }
 
   // public/js/replies.js
   var cache = null;
@@ -3333,6 +3406,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   function composer(o) {
     let files = [];
+    let mails = o.mails ?? [];
     const initial = { to: (o.to ?? []).join(", "), cc: (o.cc ?? []).join(", "), bcc: (o.bcc ?? []).join(", "), subject: o.subject ?? "" };
     const withSuggestions = (label, name, value) => {
       const input = h("input", { name, type: "text", value, autocomplete: "off", spellcheck: "false", id: `field-${name}-${o.draft.replace(/\W/g, "")}` });
@@ -3390,7 +3464,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       drawFiles();
     } });
     const problem = h("p", { class: "problem", role: "alert" });
-    const total = () => files.reduce((sum, f) => sum + f.size, 0) + editor.pictureBytes();
+    const total = () => [...files, ...mails].reduce((sum, f) => sum + f.size, 0) + editor.pictureBytes();
     const fileChip = (f) => {
       const { kind, label } = fileKind(f.name, f.type);
       return h(
@@ -3401,16 +3475,35 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         h("small", {}, [label, fileSize(f.size)].filter(Boolean).join(" · "))
       );
     };
+    const mailChip = (m) => h(
+      "span",
+      { class: "file-chip", title: subjectOf(m.subject) },
+      h("span", { class: "file-icon file-kind-text" }, icon("new")),
+      h("span", { class: "file-chip-name" }, subjectOf(m.subject)),
+      h("small", {}, [personName(m.from), shortDate(m.date), fileSize(m.size)].join(" · "))
+    );
     function drawFiles() {
-      fileList.replaceChildren(...files.map((f) => h(
-        "li",
-        {},
-        fileChip(f),
-        h("button", { type: "button", class: "link", "aria-label": t("Remove {name}", { name: f.name }), onclick: () => {
-          files = files.filter((x) => x !== f);
-          drawFiles();
-        } }, t("Remove"))
-      )));
+      fileList.replaceChildren(
+        ...mails.map((m) => h(
+          "li",
+          {},
+          mailChip(m),
+          h("button", { type: "button", class: "link", "aria-label": t("Remove {name}", { name: subjectOf(m.subject) }), onclick: () => {
+            mails = mails.filter((x) => x !== m);
+            drawFiles();
+            changed2();
+          } }, t("Remove"))
+        )),
+        ...files.map((f) => h(
+          "li",
+          {},
+          fileChip(f),
+          h("button", { type: "button", class: "link", "aria-label": t("Remove {name}", { name: f.name }), onclick: () => {
+            files = files.filter((x) => x !== f);
+            drawFiles();
+          } }, t("Remove"))
+        ))
+      );
       checkSize();
     }
     function checkSize() {
@@ -3454,14 +3547,21 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     const repliesButton = h("button", { type: "button", "aria-haspopup": "true", onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.ownText }) }, t("Reply Templates"));
     const undoButton = h("button", { type: "button", class: "undo-send", hidden: true }, t("Undo"));
-    const sendButton = h("button", { type: "submit", class: "primary", title: `${MOD}+S` }, t("Send"));
-    const laterButton = o.canSchedule && h("button", { type: "button", class: "primary send-later", title: t("Schedule send"), "aria-label": t("Schedule send"), "aria-haspopup": "true", onclick: () => scheduleMenu(laterButton, schedule) }, icon("chevron"));
+    const sendButton = h("button", { type: "submit", class: "primary", title: `${MOD}+S` }, icon("send"), t("Send"));
+    const laterButton = o.canSchedule && h("button", {
+      type: "button",
+      class: "primary send-later",
+      title: t("Schedule send"),
+      "aria-label": t("Schedule send"),
+      "aria-haspopup": "true",
+      onclick: () => openMenu(laterButton, t("Schedule send"), [{ label: t("Schedule Mail"), icon: "schedule", run: () => pickSendTime(schedule) }])
+    }, icon("chevron"));
     const buttons2 = h(
       "div",
       { class: "send-row" },
       laterButton ? h("span", { class: "send-split" }, sendButton, laterButton) : sendButton,
       undoButton,
-      o.canFinish && h("button", { type: "submit", value: "done" }, t("Send and mark done")),
+      o.canFinish && h("button", { type: "submit", value: "done" }, icon("send"), t("Send and mark done")),
       repliesButton,
       h("button", { type: "button", class: "link discard", onclick: () => {
         stopSaving();
@@ -3477,7 +3577,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     );
     const form = h(
       "form",
-      { class: "composer", novalidate: true, "aria-label": { new: t("Compose mail"), reply: t("Reply"), forward: t("Forward") }[o.mode] },
+      { class: "composer", novalidate: true, "aria-label": o.label ?? { new: t("Compose mail"), reply: t("Reply"), forward: t("Forward") }[o.mode] },
       toRow,
       copies,
       o.mode === "reply" ? h("input", { type: "hidden", name: "subject", value: o.subject }) : withSuggestions(t("Subject"), "subject", initial.subject),
@@ -3526,7 +3626,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const html = editor.html();
       const now = values();
       const keep = html !== untouched || quote !== (o.mode === "new" ? "none" : "kept") || now.to !== initial.to || now.cc !== initial.cc || now.bcc !== initial.bcc || o.mode !== "reply" && now.subject !== initial.subject;
-      return (keep ? api("PUT", "draft", { key: o.draft, data: { ...now, html, quote, signature: signed } }) : api("DELETE", draftPath)).catch(() => {
+      return (keep ? api("PUT", "draft", { key: o.draft, data: { ...now, html, quote, signature: signed, mails } }) : api("DELETE", draftPath)).catch(() => {
       });
     }
     function stopSaving() {
@@ -3548,6 +3648,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         for (const name of ["to", "cc", "bcc", "subject"]) if (data[name] !== void 0) form.elements[name].value = data[name];
         editor.setHtml(data.html ?? "");
         signed = data.signature === true;
+        if (!o.mails && data.mails?.length) {
+          mails = data.mails;
+          drawFiles();
+        }
         if (data.cc || data.bcc) {
           copies.hidden = false;
           showCopies.hidden = true;
@@ -3573,6 +3677,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         data.append("folder", o.source.folder);
         data.append("uid", o.source.uid);
       }
+      if (mails.length) data.append("mails", JSON.stringify(mails));
       if (o.lastId) data.append("lastId", o.lastId);
       data.append("signature", String(!unsignedNote.hidden));
       return data;
@@ -3658,6 +3763,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }
     });
     drawQuote();
+    drawFiles();
     return { element: form, focus: () => (form.elements.to.value ? editor.area : form.elements.to).focus() };
   }
   function waitToSend(seconds, undoButton) {
@@ -3690,10 +3796,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       tick2();
     });
   }
+  var forwarded = (subject) => /^\s*(fwd?|ส่งต่อ)\s*:/i.test(subject) ? subject : `Fwd: ${subject}`;
   function answer2(kind, mail, rest) {
     const prefixed = (prefix, test) => test.test(mail.subject) ? mail.subject : `${prefix}: ${mail.subject}`;
     const common = { ...rest, source: mail, draft: `${kind === "forward" ? "forward" : "reply"}:${mailRef(mail)}` };
-    if (kind === "forward") return composer({ ...common, mode: "forward", subject: prefixed("Fwd", /^\s*(fwd?|ส่งต่อ)\s*:/i), canFinish: false });
+    if (kind === "forward") return composer({ ...common, mode: "forward", subject: forwarded(mail.subject), canFinish: false });
     const { to, cc } = kind === "all" ? mail.reply.all : { to: mail.reply.to, cc: [] };
     return composer({ ...common, mode: "reply", to, cc, subject: prefixed("Re", /^\s*(re|ตอบ)\s*:/i) });
   }
@@ -3987,24 +4094,36 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     let scale = 1;
     let fitted = true;
     let closed = false;
-    const fit = () => Math.min(1, (pane.clientWidth - 32) / img.naturalWidth, (pane.clientHeight - 32) / img.naturalHeight);
+    const fit = () => Math.min(1, (pane.offsetWidth - 32) / img.naturalWidth, (pane.offsetHeight - 32) / img.naturalHeight);
     const levels = () => [.../* @__PURE__ */ new Set([...ZOOMS2, fit()])].sort((a, b) => a - b);
     function show() {
       img.style.width = `${Math.max(1, Math.round(img.naturalWidth * scale))}px`;
       img.style.height = `${Math.max(1, Math.round(img.naturalHeight * scale))}px`;
       const all = levels();
+      img.classList.toggle("zoomed", !fitted);
       frame.showZoom(scale, scale <= all[0] + 1e-3, scale >= all.at(-1) - 1e-3);
     }
-    function zoomTo(next) {
+    function zoomTo(next, at2 = null) {
       if (next === void 0 || !img.naturalWidth) return;
       const middle = [(pane.scrollLeft + pane.clientWidth / 2) / pane.scrollWidth, (pane.scrollTop + pane.clientHeight / 2) / pane.scrollHeight];
+      const before = img.getBoundingClientRect();
       scale = next;
       fitted = Math.abs(next - fit()) < 1e-3;
       show();
+      if (at2) {
+        const after = img.getBoundingClientRect();
+        pane.scrollLeft += after.left + (at2.clientX - before.left) / before.width * after.width - at2.clientX;
+        pane.scrollTop += after.top + (at2.clientY - before.top) / before.height * after.height - at2.clientY;
+        return;
+      }
       pane.scrollLeft = middle[0] * pane.scrollWidth - pane.clientWidth / 2;
       pane.scrollTop = middle[1] * pane.scrollHeight - pane.clientHeight / 2;
     }
-    img.addEventListener("dblclick", () => zoomTo(fitted && fit() < 1 ? 1 : fit()));
+    img.addEventListener("click", (e) => {
+      if (e.detail > 1) return;
+      if (fitted) zoomTo(fit() < 0.75 ? 1 : 2, e);
+      else zoomTo(fit());
+    });
     const watcher = new ResizeObserver(() => {
       if (fitted && img.naturalWidth) {
         scale = fit();
@@ -4252,17 +4371,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const { kind, label } = fileKind(a.name, a.type);
     const typeIcon = () => h("span", { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind]));
     const square = a.preview && a.type.startsWith("image/") ? h("span", { class: "file-thumb" }, h("img", { src: source.previewUrl(ref, a.index), alt: "", loading: "lazy", decoding: "async", onerror: () => square.replaceWith(typeIcon()) })) : typeIcon();
-    return h(
-      "li",
-      { class: "attachment" },
-      h(
-        "a",
-        { href: source.attachmentUrl(ref, a.index), download: a.name, title: t("Download {name}", { name: a.name }) },
-        square,
-        h("span", { class: "attachment-text" }, h("span", { class: "attachment-name" }, a.name), h("small", {}, [label, fileSize(a.size)].filter(Boolean).join(" · ")))
-      ),
-      a.preview && h("button", { type: "button", class: "link preview-button", "aria-label": t("Preview {name}", { name: a.name }), onclick: () => preview(ref, a) }, t("Preview"))
-    );
+    const what = [square, h("span", { class: "attachment-text" }, h("span", { class: "attachment-name" }, a.name), h("small", {}, [label, fileSize(a.size)].filter(Boolean).join(" · ")))];
+    const file = { href: source.attachmentUrl(ref, a.index), download: a.name, title: t("Download {name}", { name: a.name }), "aria-label": t("Download {name}", { name: a.name }) };
+    return h("li", { class: "attachment" }, a.preview ? [h("button", { type: "button", class: "attachment-main", title: t("Preview {name}", { name: a.name }), "aria-label": t("Preview {name}", { name: a.name }), onclick: () => preview(ref, a) }, what), h("a", { ...file, class: "attachment-get" }, t("Download"))] : h("a", { ...file, class: "attachment-main only" }, what, h("span", { class: "attachment-get" }, t("Download"))));
   }
   var ThreadView = class {
     #messages = /* @__PURE__ */ new Map();
@@ -4712,7 +4823,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     ["w", "Mark unread, and return to the list"],
     ["r", "Reply"],
     ["a", "Reply all"],
-    ["f", "Forward"],
+    ["f", "Forward (the selected conversations, or the open mail)"],
     ["c", "Compose mail"],
     ["v", "Move to a folder (the selected conversations, or the open one)"],
     ["s", "Search"],
@@ -4856,10 +4967,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 
   // public/js/recent-searches.js
   var KEEP = 5;
-  var keyFor = (account) => `eunite-inbox-recent-searches:${String(account ?? "").toLowerCase()}`;
-  function load(account) {
+  var keyFor2 = (account) => `eunite-inbox-recent-searches:${String(account ?? "").toLowerCase()}`;
+  function load2(account) {
     try {
-      const list2 = JSON.parse(localStorage.getItem(keyFor(account)) ?? "[]");
+      const list2 = JSON.parse(localStorage.getItem(keyFor2(account)) ?? "[]");
       return Array.isArray(list2) ? list2.filter((q) => typeof q === "string" && q.trim()).slice(0, KEEP) : [];
     } catch {
       return [];
@@ -4867,14 +4978,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   function save(account, list2) {
     try {
-      localStorage.setItem(keyFor(account), JSON.stringify(list2.slice(0, KEEP)));
+      localStorage.setItem(keyFor2(account), JSON.stringify(list2.slice(0, KEEP)));
     } catch {
     }
   }
   function rememberSearch(account, query) {
     const text = String(query ?? "").trim();
     if (text.length < 2) return;
-    save(account, [text, ...load(account).filter((q) => q.toLowerCase() !== text.toLowerCase())]);
+    save(account, [text, ...load2(account).filter((q) => q.toLowerCase() !== text.toLowerCase())]);
   }
   function recentSearches(input, account, search, people = async () => []) {
     const box = h("ul", { class: "suggest recent-searches", id: "recent-searches", role: "listbox", hidden: true, "aria-label": t("Search suggestions") });
@@ -4942,7 +5053,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     };
     function open() {
       const typed = input.value.trim().toLowerCase();
-      const recent = load(account).filter((q) => !typed || q.toLowerCase().includes(typed) && q.toLowerCase() !== typed).map((query) => ({ query }));
+      const recent = load2(account).filter((q) => !typed || q.toLowerCase().includes(typed) && q.toLowerCase() !== typed).map((query) => ({ query }));
       items = [...recent, ...found.map((person2) => ({ person: person2 }))];
       active = Math.min(active, items.length - 1);
       draw();
@@ -4964,7 +5075,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }, 150);
     }
     function remove(query) {
-      save(account, load(account).filter((q) => q !== query));
+      save(account, load2(account).filter((q) => q !== query));
       open();
     }
     function pick(item) {
@@ -5580,7 +5691,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || next.filed !== state.filed || !list.loaded;
     const openChanged = !sameOpen(next.open, state.open) || !ui.reading.hasChildNodes();
     if (next.category === "search" && next.query !== state.query) rememberSearch(settings.email, next.query);
-    state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? NO_FILTERS : state.filters };
+    state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? { ...NO_FILTERS, reverse: isReversed(settings.email, listKey(next)) } : state.filters };
     ui.shell.classList.toggle("is-reading", !!state.open);
     ui.search.value = state.query;
     for (const [key, { element }] of Object.entries(ui.links)) {
@@ -5741,7 +5852,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     const active = ui.rows.contains(document.activeElement) ? document.activeElement : null;
     const focused = active?.getAttribute("href");
     const focusedButton = active?.dataset.focus;
-    const filtered = Object.values(state.filters).some(Boolean);
+    const filtered = state.filters.unread || state.filters.attachments;
     const empty = category === "scheduled" ? SCHEDULED.empty : searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "filed" ? state.filed ? t("No conversation is in this folder yet. Open one and choose Folder, or drag it here.") : t("Every conversation is in a folder.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
     const rows = category === "scheduled" ? scheduled2.items.map((m) => scheduledRow(m, /^\d+$/.test(m.id) && `${base()}/m/${m.id}`, scheduledAction)) : list.items.map(inFolder ? folderRow : conversationRow);
     if (searching) {
@@ -5856,10 +5967,10 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       refresh();
     };
     if (kind === "time") {
-      scheduleMenu(anchor, (at2) => run(async () => {
+      pickSendTime((at2) => run(async () => {
         await api("POST", `${path}/time`, { at: at2 });
         toast(t("Scheduled for {time}", { time: wakeText(at2) }));
-      }), t("Change time"));
+      }), m.at);
     } else if (kind === "now") run(async () => {
       await api("POST", `${path}/time`, { now: true });
       toast(t("Sending…"));
@@ -5874,6 +5985,10 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
   function resumeDraft(key, conversationId) {
     if (key === "new") {
       go(`${base()}/new`);
+      return;
+    }
+    if (key.startsWith("mails:")) {
+      showNewMail({ to: [], draft: key });
       return;
     }
     if (key.startsWith("new:")) {
@@ -6360,7 +6475,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     syncPicks();
   }
   function drawTools() {
-    const filtered = Object.values(state.filters).some(Boolean);
+    const filtered = state.filters.unread || state.filters.attachments;
     const shown = state.category !== "folder" && state.category !== "scheduled" && list.loaded && (list.items.length > 0 || filtered || state.category === "search" && Array.isArray(list.server) && list.server.length > 0);
     ui.tools.hidden = !shown;
     if (!shown) return;
@@ -6384,6 +6499,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       SUPPORT2 && h("button", { type: "button", class: "tool", "aria-haspopup": "true", onclick: (e) => openMenu(e.currentTarget, t("Move to"), moveTargets.map(([to, label]) => ({ label, run: () => bulkMove(to) }))) }, t("Move to…")),
       h("button", { type: "button", class: "tool", "aria-haspopup": "dialog", onclick: (e) => bulkTags(e.currentTarget) }, t("Tags")),
       h("button", { type: "button", class: "tool tool-folder", "aria-haspopup": "dialog", onclick: (e) => chooseFolder(e.currentTarget, chosen()) }, t("Folder")),
+      h("button", { type: "button", class: "tool", "aria-haspopup": "dialog", title: t("Forward the selected conversations in one mail"), onclick: bulkForward }, t("Forward")),
       h("button", { type: "button", class: "tool tool-more", "aria-haspopup": "true", "aria-label": t("More actions"), title: t("More actions"), onclick: (e) => openMenu(e.currentTarget, t("More actions"), [
         { label: t("Mark as read"), run: () => bulkRead(true) },
         { label: t("Mark as unread"), run: () => bulkRead(false) },
@@ -6399,13 +6515,15 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
   }
   function filterButtons() {
     const { filters } = state;
-    const oldestFirst = (SUPPORT2 && ["new", "waiting", "snoozed"].includes(state.category)) !== filters.reverse;
+    const shown = listKey(state);
+    const oldestFirst = usual(shown) === "oldest" !== filters.reverse;
     const toggle = (key, label, extra = {}) => h("button", {
       type: "button",
       class: "tool filter",
       "aria-pressed": String(!!filters[key]),
       ...extra,
       onclick: () => {
+        if (key === "reverse") keepOrder(settings.email, shown, oldestFirst ? "newest" : "oldest");
         state.filters = { ...filters, [key]: !filters[key] };
         state.limit = PAGE;
         loadList();
@@ -6488,6 +6606,30 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     selected.clear();
     if (await moveMail({ ids }, to) && state.open?.id && ids.includes(state.open.id)) go(base());
     refresh();
+  }
+  async function bulkForward() {
+    const items = chosen();
+    if (!items.length) return;
+    const ids = items.map((c) => c.id);
+    let mails;
+    try {
+      ({ items: mails } = await api("POST", "conversations/mails", { ids }));
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    showNewMail({
+      to: [],
+      mails,
+      title: t("Forward {n} mails", { n: mails.length }),
+      draft: `mails:${[...ids].sort((a, b) => a - b).join(",")}`,
+      subject: `${forwarded(items[0].subject)}${items.length > 1 ? ` (+${items.length - 1} more)` : ""}`,
+      // goes to clients, so English
+      onGone: () => {
+        selected.clear();
+        syncPicks();
+      }
+    });
   }
   async function bulkRead(seen) {
     const ids = chosen().map((c) => c.id);
@@ -6588,7 +6730,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     w: () => thread?.data?.status ? toggleUnread({ ...thread.data, unread: false }) : false,
     r: () => thread ? thread.write("reply") : false,
     a: () => thread ? thread.write("all") : false,
-    f: () => thread ? thread.write("forward") : false,
+    f: () => selected.size ? bulkForward() : thread ? thread.write("forward") : false,
     c: () => newMail(),
     v: () => {
       const button = selected.size ? ui.tools.querySelector(".tool-folder") : thread?.data?.status ? thread.folderButton : null;
@@ -6730,12 +6872,14 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       canSchedule: settings.canSchedule,
       onScheduled: (result, here) => {
         if (here) finish(prefill ? null : base());
+        prefill?.onGone?.();
         scheduledNow(result);
       },
-      ...prefill && { ...prefill, draft: `new:${prefill.to.join(",").toLowerCase()}`.slice(0, 500) },
+      ...prefill && { ...prefill, draft: (prefill.draft ?? `new:${prefill.to.join(",").toLowerCase()}`).slice(0, 500), label: prefill.title },
       onCancel: () => finish(prefill ? null : base()),
       onSent: (result) => {
         report(t("Sent"), result.warnings);
+        prefill?.onGone?.();
         if (prefill) {
           finish(null);
           refresh();
@@ -6752,7 +6896,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
         h(
           "header",
           { class: "compose-head" },
-          h("h2", { id: titleId }, t("Compose mail")),
+          h("h2", { id: titleId }, prefill?.title ?? t("Compose mail")),
           h("button", { type: "button", class: "icon-button small", title: t("Close"), "aria-label": t("Close"), onclick: () => dialog.close() }, icon("close"))
         ),
         form.element

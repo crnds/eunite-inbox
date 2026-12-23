@@ -121,6 +121,21 @@ test('cancel gives the text back and never sends; a newer draft is not overwritt
   await cancelAll();
 });
 
+test('mails forwarded together can be scheduled; cancel brings back which mails they were', async () => {
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Pack one', text: 'first text' });
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Pack two', text: 'second text' });
+  const ids = [(await ann.until('new', 'Pack one')).id, (await ann.until('new', 'Pack two')).id];
+  const { items } = (await ann.request('POST', '/api/conversations/mails', { ids })).body;
+  const mails = JSON.stringify(items);
+  const { body: { id } } = await schedule({ subject: 'Packed', draftKey: 'mails:1,2', mails });
+  assert.deepEqual((await ann.request('DELETE', `/api/scheduled/${id}`)).body, { key: 'mails:1,2', kept: true, files: 0 }, 'no files to attach again');
+  assert.deepEqual((await ann.get('/api/draft?key=mails:1,2')).body.data.mails, items);
+  await schedule({ subject: 'Packed', draftKey: 'mails:1,2', mails, at: Date.now() + 1500 });
+  const [got] = await arrives(KIM, 'Packed');
+  assert.deepEqual(got.attachments.map((a) => a.filename), ['Pack one.eml', 'Pack two.eml']);
+  assert.match(got.attachments[1].content.toString(), /second text/);
+});
+
 test('a lost answer does not schedule twice, and says so when nobody can tell', async () => {
   zimbra.faults.push('lost');
   const sent = await schedule({ subject: 'Once only' });

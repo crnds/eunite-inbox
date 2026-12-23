@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import { isDeepStrictEqual } from 'node:util';
 import { _electron } from 'playwright-core';
 import { startMailServer, deliver, PASSWORD } from '../tools/greenmail.js';
@@ -531,6 +532,32 @@ test('filters and sorting above the list; search marks what it found', async () 
   await page.getByRole('heading', { name: 'New', exact: true }).waitFor();
 });
 
+test('each list keeps the order chosen in it, after another tab and after a reload', async () => {
+  const open = async (hash, name) => { await page.evaluate((to) => { location.hash = to; }, hash); await page.getByRole('heading', { name, exact: true }).waitFor(); };
+  const sort = page.locator('.filters').getByRole('button', { name: /^Sort:/ });
+  const subjects = () => page.locator('.rows .row-subject').allTextContents();
+  await open('#/all', 'All mail');
+  await sort.getByText('Newest first').waitFor();
+  const newest = await subjects();
+  assert.ok(newest.length > 1);
+  await sort.click();
+  await sort.getByText('Oldest first').waitFor();
+  assert.deepEqual(await subjects(), newest.toReversed());
+
+  await open('#/waiting', 'Waiting for Respond');
+  await open('#/new', 'New');
+  assert.equal(await page.getByText('Oldest first').count(), 0, 'the other lists stay newest first');
+  await open('#/all', 'All mail');
+  await sort.getByText('Oldest first').waitFor();
+  await page.reload();
+  await sort.getByText('Oldest first').waitFor();
+  assert.deepEqual(await subjects(), newest.toReversed(), 'the rows too, not only the button');
+  await sort.click();
+  await sort.getByText('Newest first').waitFor();
+  await page.reload();
+  await sort.getByText('Newest first').waitFor();
+});
+
 test('the mail server\'s folders are listed small under the categories; delete goes to Trash', async () => {
   await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Throw away', text: 'x', attachments: [{ filename: 'a.txt', content: 'first file' }, { filename: 'b.txt', content: 'second' }] });
   await page.getByRole('button', { name: 'Fetch new mail' }).click();
@@ -551,6 +578,148 @@ test('the mail server\'s folders are listed small under the categories; delete g
   await page.getByRole('heading', { name: 'Inbox' }).waitFor();
   assert.equal(await page.getByRole('link', { name: /Throw away/ }).count(), 0);
   await page.evaluate(() => { location.hash = '#/all'; });
+});
+
+/** A plain grey PNG of this size. */
+function greyPng(width, height) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const ends = [Buffer.alloc(4), Buffer.alloc(4)];
+    ends[0].writeUInt32BE(data.length);
+    ends[1].writeUInt32BE(crc32(body));
+    return Buffer.concat([ends[0], body, ends[1]]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0); head.writeUInt32BE(height, 4); head[8] = 8; // 8 bits, greyscale
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(Buffer.alloc((width + 1) * height, Buffer.concat([Buffer.alloc(1), Buffer.alloc(width, 0x99)])))), chunk('IEND', Buffer.alloc(0))]);
+}
+
+test('one click on a previewed picture zooms in where it was clicked, the next one back out', async () => {
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Two pictures', text: 'x', attachments: [{ filename: 'big.png', content: greyPng(3000, 2000) }, { filename: 'small.png', content: greyPng(200, 100) }] });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.evaluate(() => { location.hash = '#/new'; });
+  await page.getByRole('link', { name: /Two pictures/ }).click();
+  const img = page.locator('.viewer-image');
+  const zoom = () => page.locator('.viewer-zoom').textContent();
+  const cursor = () => img.evaluate((e) => getComputedStyle(e).cursor);
+
+  await page.getByRole('button', { name: 'Preview big.png' }).click();
+  await page.getByText('3000 × 2000 pixels').waitFor();
+  await page.waitForTimeout(400); // the dialog has opened
+  const fitted = await zoom();
+  assert.notEqual(fitted, '100%');
+  assert.equal(await cursor(), 'zoom-in');
+  const before = await img.boundingBox();
+  const point = { x: before.width * 0.75, y: before.height * 0.7 };
+  await img.click({ position: point });
+  assert.equal(await zoom(), '100%', 'one click is enough');
+  assert.equal(await cursor(), 'zoom-out');
+  const after = await img.boundingBox();
+  const under = [(before.x + point.x - after.x) / after.width, (before.y + point.y - after.y) / after.height];
+  assert.ok(Math.abs(under[0] - 0.75) < 0.01 && Math.abs(under[1] - 0.7) < 0.01, `the same spot stays under the pointer: ${under}`);
+  await page.waitForTimeout(600); // not a double-click
+  await page.mouse.click(before.x + point.x, before.y + point.y);
+  assert.equal(await zoom(), fitted);
+  await page.waitForTimeout(600);
+  await img.dblclick({ position: point });
+  assert.equal(await zoom(), '100%', 'a double-click, by habit, zooms in too');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('button', { name: 'Preview small.png' }).click();
+  await page.getByText('200 × 100 pixels').waitFor();
+  await page.waitForTimeout(400);
+  assert.equal(await zoom(), '100%');
+  await img.click();
+  assert.equal(await zoom(), '200%', 'a small picture grows past its real size');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
+});
+
+test('an attachment card opens the preview, Download saves the file; a file without a preview only downloads', async () => {
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Mixed files', text: 'x', attachments: [{ filename: 'photo.png', content: greyPng(300, 200) }, { filename: 'sheet.xlsx', content: 'not really' }, { filename: `${'เอกสารประกอบการพิจารณา '.repeat(5)}.pdf`, content: '%PDF-1.4 x' }] });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.evaluate(() => { location.hash = '#/new'; });
+  await page.getByRole('link', { name: /Mixed files/ }).click({ timeout: 8000 });
+  const [photo, sheet] = [page.locator('.attachment', { hasText: 'photo.png' }), page.locator('.attachment', { hasText: 'sheet.xlsx' })];
+  const line = (locator) => locator.evaluate((e) => getComputedStyle(e).textDecorationLine);
+  // Downloads are only counted: a real one would open the system's save dialog.
+  await page.evaluate(() => { globalThis.got = []; document.addEventListener('click', (e) => { const a = e.target.closest?.('.attachment a[download]'); if (a) { e.preventDefault(); globalThis.got.push(a.download); } }, true); });
+  const got = () => page.evaluate(() => globalThis.got);
+
+  await settles(() => photo.locator('.file-thumb img').evaluate((img) => img.decode().then(() => img.naturalWidth, () => 0)), 300, 'the thumbnail is drawn');
+  await photo.locator('.file-thumb').click();
+  await page.locator('dialog[open]').getByText('300 × 200 pixels').waitFor();
+  assert.match(await page.locator('.preview-download').getAttribute('href'), /\/api\/mail\/attachment\?/, 'the preview has its own download');
+  assert.deepEqual(await got(), [], 'the card previews, it does not download');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
+  await page.locator('dialog[open]').waitFor({ state: 'detached' });
+  await photo.getByRole('link', { name: 'Download photo.png' }).click();
+  assert.deepEqual(await got(), ['photo.png']);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+
+  await page.mouse.move(600, 20);
+  assert.equal(await sheet.getByRole('button').count(), 0, 'nothing to preview');
+  assert.equal(await line(sheet.locator('.attachment-get')), 'none');
+  await sheet.locator('.file-icon').hover();
+  assert.equal(await line(sheet.locator('.attachment-get')), 'underline', 'the pointer anywhere on the card underlines Download');
+  await page.waitForTimeout(300);
+  const picture = (name) => page.locator('.attachments').screenshot({ path: path.join(import.meta.dirname, `../../test-results/attachments-${name}.png`) });
+  await picture('light');
+  await sheet.locator('.attachment-name').click();
+  assert.deepEqual(await got(), ['photo.png', 'sheet.xlsx']);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  const heights = await page.locator('.attachment').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  assert.equal(new Set(heights).size, 1, 'cards of one size');
+
+  // By keyboard: the card, then Download.
+  await photo.getByRole('button').focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Download photo.png');
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await got(), ['photo.png', 'sheet.xlsx', 'photo.png']);
+  await photo.getByRole('button').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('dialog[open]').getByText('300 × 200 pixels').waitFor();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
+  await page.locator('dialog[open]').waitFor({ state: 'detached' });
+
+  const size = page.viewportSize();
+  const theme = await page.evaluate(() => document.documentElement.dataset.theme);
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.waitForTimeout(300);
+  await picture('dark');
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.waitForTimeout(300);
+  await picture('narrow');
+  assert.ok(await page.locator('.attachment').evaluateAll((els) => els.every((e) => e.scrollWidth <= e.clientWidth + 1 && e.querySelector('.attachment-get').getBoundingClientRect().right <= e.getBoundingClientRect().right)), 'a long name is cut, never Download');
+  await page.evaluate((to) => { document.documentElement.dataset.theme = to; }, theme);
+  await page.setViewportSize(size ?? { width: 1280, height: 800 });
+});
+
+test('ticked conversations are forwarded together, each mail as a file, in one new mail', async () => {
+  for (const [n, subject] of [[1, 'Together one'], [2, 'Together two'], [3, 'Together three']]) await deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject, text: `text ${n}` });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.evaluate(() => { location.hash = '#/new'; });
+  for (const name of ['one', 'two', 'three']) await page.getByRole('checkbox', { name: `Select Together ${name}` }).check();
+  await page.locator('.list-tools').screenshot({ path: path.join(import.meta.dirname, '../../test-results/forward-tools.png') });
+  await page.locator('.list-tools').getByRole('button', { name: 'Forward' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Forward 3 mails' });
+  await dialog.waitFor();
+  const files = dialog.locator('.files li');
+  assert.equal(await files.count(), 3);
+  assert.match(await dialog.getByLabel('Subject').inputValue(), /^Fwd: Together (one|two|three) \(\+2 more\)$/);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(import.meta.dirname, '../../test-results/forward-many.png') });
+  await dialog.getByRole('button', { name: 'Remove Together two' }).click();
+  assert.equal(await files.count(), 2);
+  await dialog.getByLabel('To', { exact: true }).fill(KIM);
+  await dialog.getByLabel('Subject').fill('Both together');
+  await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.rows .pick:checked').count(), 0, 'the ticks are gone once it is sent');
+  await page.evaluate(() => { location.hash = '#/all'; });
+  await page.getByRole('link', { name: /Both together/ }).click();
+  await settles(async () => (await page.locator('.attachment-name').allTextContents()).sort(), ['Together one.eml', 'Together three.eml'], 'the two mails went along');
+  await page.evaluate(() => { location.hash = '#/new'; });
 });
 
 test('the sidebar and the list are resized by dragging their borders, and keep their width', async () => {
@@ -710,6 +879,49 @@ test('the signature is in the text of a reply, also when it loads late; deleted 
   await page.waitForTimeout(900);
   assert.equal(await page.evaluate(() => fetch('/api/draft?key=new').then((r) => r.json()).then((r) => r.data)), null);
   await page.evaluate(() => { location.hash = '#/all'; });
+});
+
+test('in a medium window the drawer opens with every row where its icon was, and the menu button closes it', async () => {
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.waitForTimeout(350);
+  const rows = () => page.locator('.sidebar .nav-item').evaluateAll((all) => Object.fromEntries(all.map((e) => {
+    const [row, icon] = [e, e.querySelector('.icon')].map((x) => x.getBoundingClientRect());
+    return [e.querySelector('.nav-label').textContent, [row.top + row.height / 2, icon.left + icon.width / 2]];
+  })));
+  const menu = page.locator('.topbar > .icon-button').first();
+  const icons = await rows();
+  await page.screenshot({ path: path.join(import.meta.dirname, '../../test-results/drawer-closed.png') });
+  await menu.click();
+  await page.waitForTimeout(600); // the slide
+  assert.equal(await page.locator('.shell.nav-open').count(), 1);
+  const open = await rows();
+  await page.screenshot({ path: path.join(import.meta.dirname, '../../test-results/drawer.png') });
+  const moved = Object.entries(icons).map(([name, [y, x]]) => [name, Math.round(open[name][0] - y), Math.round(open[name][1] - x)]).filter(([name, y, x]) => Math.abs(y) > 1 || (Math.abs(x) > 1 && name !== 'Unfiled')); // folders sit further in: room for the tree's arrows
+  await menu.click(); // the same place again
+  await page.locator('.shell.slim').waitFor();
+  if (size) await page.setViewportSize(size);
+  assert.deepEqual(moved, []);
+});
+
+test('Compose mail starts at the edge of the list at every width, whether the sidebar is open or collapsed', async () => {
+  const size = page.viewportSize();
+  const off = async () => (await page.locator('.topbar .compose').boundingBox()).x - (await page.locator('.queue').boundingBox()).x;
+  const measured = {};
+  await page.mouse.move(600, 400);
+  for (const width of [900, 1000, 1179, 1180, 1400]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(350); // the button's own transition
+    measured[width] = Math.round(await off());
+    await page.screenshot({ path: path.join(import.meta.dirname, `../../test-results/topbar-${width}.png`), clip: { x: 0, y: 0, width, height: 160 } });
+  }
+  await page.locator('.topbar > .icon-button').first().click(); // collapsed
+  await page.waitForTimeout(350);
+  measured.collapsed = Math.round(await off());
+  assert.equal(await page.locator('.shell.slim').count(), 1);
+  await page.locator('.topbar > .icon-button').first().click();
+  if (size) await page.setViewportSize(size);
+  assert.ok(Object.values(measured).every((x) => Math.abs(x) <= 2), JSON.stringify(measured));
 });
 
 test('Compose mail is a circle with an icon, and opens into a pill with its label on hover', async () => {

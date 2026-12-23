@@ -1,6 +1,7 @@
 // English texts that change with a count (vars.n). Every other English text is its own key: see ../i18n.js.
 export const EN = {
   '{n} mails': { one: '1 mail', other: '{n} mails' },
+  'Forward {n} mails': { one: 'Forward 1 mail', other: 'Forward {n} mails' },
   '{n} minutes': { one: '1 minute', other: '{n} minutes' },
   '{n} hours': { one: '1 hour', other: '{n} hours' },
   '{n} days': { one: '1 day', other: '{n} days' },

@@ -14,7 +14,7 @@ export const isDue = (m, now = Date.now()) => now >= m.at;
 /** act(kind, mail, anchor): 'time', 'now' or 'cancel'. */
 function buttons(m, act) {
   const button = (kind, label, extra = {}) => h('button', { type: 'button', class: 'tool', 'data-focus': `${kind}-${m.id}`, ...extra, onclick: (e) => act(kind, m, e.currentTarget) }, label);
-  return h('div', { class: 'scheduled-actions' }, button('time', t('Change time'), { 'aria-haspopup': 'true' }), button('now', t('Send now')), button('cancel', t('Cancel sending')));
+  return h('div', { class: 'scheduled-actions' }, button('time', t('Change time'), { 'aria-haspopup': 'dialog' }), button('now', [icon('send'), t('Send now')]), button('cancel', t('Cancel sending')));
 }
 
 const lateText = (m) => t('Not sent. It was due {time}. Send it now or choose another time.', { time: wakeText(m.at) });

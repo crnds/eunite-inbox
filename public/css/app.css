@@ -497,11 +497,13 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .images { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin-bottom: 1rem; padding: .5rem .75rem; border-radius: var(--radius-item); background: var(--surface-alt); color: var(--text-2); font-size: .8125rem; }
 .images .link { font-size: .8125rem; }
 .attachments { display: grid; gap: .5rem; margin-top: 1rem; }
-/* One card per attachment, all the same size: a square (type icon or the picture), name and size, then Preview. */
+/* One card per attachment, all the same size: a square (type icon or the picture), name and size, then Download. */
 .attachment { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: min(100%, 26rem); height: 3.5rem; border: 1px solid var(--border); border-radius: var(--radius-item); background: var(--surface); }
 .attachment:hover { box-shadow: var(--shadow-hover); }
-.attachment > a { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: center; gap: .75rem; height: 100%; padding: 0 .5rem; border-radius: var(--radius-item); color: var(--text); text-decoration: none; }
-.attachment > a:focus-visible { outline-offset: -2px; }
+.attachment-main { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: center; justify-content: stretch; gap: .75rem; width: 100%; height: 100%; min-height: 0; padding: 0 .5rem; border: 0; border-radius: var(--radius-item); background: none; color: var(--text); font-weight: 400; text-align: start; text-decoration: none; }
+.attachment-main:hover { background: none; }
+.attachment-main.only { grid-column: 1 / -1; grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
+:is(.attachment-main, .attachment-get):focus-visible { outline-offset: -2px; }
 .attachment-text { display: grid; min-width: 0; line-height: 1.3; }
 .attachment-name { overflow: hidden; color: var(--primary-text); font-size: .875rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .attachment small { overflow: hidden; color: var(--text-3); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
@@ -515,7 +517,10 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .file-kind-archive { --kind: var(--kind-archive); --kind-bg: var(--kind-archive-bg); } .file-kind-image { --kind: var(--kind-image); --kind-bg: var(--kind-image-bg); }
 .file-kind-text { --kind: var(--kind-text); --kind-bg: var(--kind-text-bg); } .file-kind-calendar { --kind: var(--kind-calendar); --kind-bg: var(--kind-calendar-bg); }
 .file-kind-audio, .file-kind-video { --kind: var(--kind-media); --kind-bg: var(--kind-media-bg); } .file-kind-other { --kind: var(--kind-other); --kind-bg: var(--kind-other-bg); }
-.preview-button { margin: 0 .75rem 0 .25rem; font-size: .8125rem; }
+.attachment-get { display: grid; align-items: center; height: 100%; padding: 0 .75rem; border-radius: var(--radius-item); color: var(--primary-text); font-size: .8125rem; font-weight: 500; text-decoration: none; text-underline-offset: 3px; }
+.attachment-main.only .attachment-get { padding-right: .25rem; }
+:is(a.attachment-get, .attachment-main.only):hover, .attachment-main.only:hover .attachment-get, button.attachment-main:hover .attachment-name { text-decoration: underline; text-underline-offset: 3px; }
+.attachment-main.only:hover { text-decoration: none; }
 .attachment-block { display: grid; gap: .625rem; }
 .download-all { justify-self: start; display: inline-flex; align-items: center; gap: .375rem; font-size: .8125rem; font-weight: 500; text-decoration: none; }
 .download-all .icon { width: 1rem; height: 1rem; }
@@ -538,6 +543,7 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .pdf-canvas { display: block; }
 .image-pane { align-content: safe center; }
 .viewer-image { display: block; max-width: none; background: #fff; box-shadow: 0 0 0 1px var(--border); cursor: zoom-in; }
+.viewer-image.zoomed { cursor: zoom-out; }
 .viewer-status { padding: 2rem 1rem; color: var(--text-2); text-align: center; }
 .quote-line .link { font-size: .8125rem; }
 .undo-send { border-color: var(--primary); color: var(--primary-text); }
@@ -550,6 +556,11 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .answer.offer::before { content: ""; position: absolute; inset: auto 0 100%; height: 1.25rem; background: linear-gradient(transparent, color-mix(in srgb, var(--reading-bg) var(--bar-material), transparent)); pointer-events: none; }
 .thread:has(.answer.offer) { padding-bottom: 0; }
 .answer-row, .send-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* Narrower than other buttons: with the paper planes, all of them and Discard still fit one line beside the list. */
+.send-row button:not(.link, .send-later) { padding-inline: .75rem; }
+.send-row .icon-send, .scheduled-actions .icon-send { width: 1rem; height: 1rem; }
+.send-row button, .scheduled-actions .tool { gap: .375rem; }
+.scheduled-note .tool { padding-inline: .5rem; }
 .send-split { display: inline-flex; }
 .send-split > :first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
 .send-split > .send-later { margin-inline-start: 1px; padding-inline: .4375rem; border-start-start-radius: 0; border-end-start-radius: 0; }
@@ -616,6 +627,7 @@ div.row:hover { background: none; }
 /* Files chosen for a mail: outlined rows of one width, so several stack evenly. A long name is cut, never Remove. */
 .files { display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; font-size: .875rem; }
 .files:empty { display: none; }
+.files { max-height: 14.5rem; overflow-y: auto; } /* about six; many forwarded mails scroll here, so the text keeps its room */
 .files li { display: flex; gap: .75rem; align-items: center; justify-content: space-between; padding: .3125rem .75rem .3125rem .3125rem; border: 1px solid var(--border); border-radius: var(--radius-item); }
 .files li .link { flex: none; }
 .file-chip { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
@@ -807,10 +819,18 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 @media (max-width: 1179px) {
   .shell { --nav-w: 5rem; --list-w: var(--list-chosen, 21.25rem); }
   .resizer-nav { display: none; }
-  .topbar .brand { width: auto; }
+  .topbar .brand { visibility: hidden; } /* as when collapsed; it keeps its narrow place, so Compose mail stays at the list's edge */
   .nav-open .sidebar { position: fixed; z-index: 999; inset: 0 auto 0 0; width: 17.5rem; padding-top: 1rem; background: var(--surface); box-shadow: var(--shadow-md); }
   .scrim { display: block; position: fixed; inset: 0; z-index: 998; background: var(--scrim); opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s; }
   .nav-open:not(.nav-closing) .scrim { opacity: 1; visibility: visible; }
+}
+/* The drawer opens over the icons with every row where its icon was, so a click aimed at one lands on it. The menu button stays in
+   its place above it and closes it. A border, not padding, leaves room for the top bar: rows scrolled up must not run under the button. */
+@media (min-width: 900px) and (max-width: 1179px) {
+  .shell { position: relative; }
+  .nav-open .sidebar { position: absolute; grid-area: 1 / 1 / -1 / -1; border-top: 3rem solid var(--surface); padding: .25rem .75rem 1rem 1rem; }
+  .nav-open .tags-head { min-height: calc(var(--sb-head) + .5rem); } /* as tall as its line and space among the icons */
+  .nav-open .topbar > .icon-button { position: relative; z-index: 1000; }
 }
 
 /* Phone and small tablet: one pane at a time; the sidebar is a drawer. */
@@ -878,7 +898,7 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 /* Print: the open conversation only, every mail opened. */
 @media print {
   body.printing .topbar, body.printing .sidebar, body.printing .queue, body.printing .resizer, body.printing .answer, body.printing .thread-actions,
-  body.printing .turn-actions, body.printing .back, body.printing .connection, body.printing #toast, body.printing .images, body.printing .preview-button { display: none !important; }
+  body.printing .turn-actions, body.printing .back, body.printing .connection, body.printing #toast, body.printing .images, body.printing .attachment-get { display: none !important; }
   body.printing, body.printing #app, body.printing .shell { display: block; height: auto; background: #fff; }
   body.printing .reading { display: block; margin: 0; border: 0; overflow: visible; background: #fff; }
   body.printing .thread { max-width: none; padding: 0; }
@@ -910,7 +930,7 @@ button.link:active:not(:disabled) { opacity: .6; }
 
 @media (prefers-reduced-motion: no-preference) {
   button, .nav-item, .compose, .row, .attachment, input, textarea, .theme-choice, .button-link { transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .2s ease, translate .2s ease, scale .1s ease-out; }
-  :is(button:not(.link, .menu-item, .settings-tab, .turn-head, .more-folders, .folder-choice, .folder-toggle), .compose, .button-link):active:not(:disabled) { scale: .97; }
+  :is(button:not(.link, .menu-item, .settings-tab, .turn-head, .more-folders, .folder-choice, .folder-toggle, .attachment-main), .compose, .button-link):active:not(:disabled) { scale: .97; }
   .icon-button:active:not(:disabled) { scale: .92; }
 
   .popover { scale: .94; transition: opacity .13s ease, scale .13s ease-in, display .13s allow-discrete, overlay .13s allow-discrete; }

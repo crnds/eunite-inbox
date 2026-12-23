@@ -397,6 +397,44 @@ test('attachments: pictures, text and PDFs can be previewed, other files only do
   assert.equal(all.body.subarray(0, 2).toString(), 'PK');
 });
 
+test('several conversations are forwarded in one mail, every mail in them as it came, without Bcc', async () => {
+  const thai = 'สวัสดีค่ะ 8-bit';
+  await deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject: 'Forward one', text: thai, messageId: '<fwd1@client.test>', attachments: [{ filename: 'data.bin', content: Buffer.from([0, 1, 2, 255]) }] }, { hoursAgo: 3 });
+  await deliver(mail, ANN, 'Sent', { from: ANN, to: KIM, subject: 'Re: Forward one', text: 'Answer', inReplyTo: '<fwd1@client.test>', messageId: '<fwd1-r@team.test>', headers: { Bcc: 'boss@hidden.test' } }, { hoursAgo: 2, flags: ['\\Seen'] });
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Forward two', text: 'second', messageId: '<fwd2@client.test>' }, { hoursAgo: 1 });
+  const [two, one] = [await ann.until('new', 'Forward two'), await ann.until('responded', 'Forward one')];
+  const { items } = (await ann.request('POST', '/api/conversations/mails', { ids: [one.id, two.id] })).body;
+  assert.deepEqual(items.map((m) => m.subject), ['Forward one', 'Re: Forward one', 'Forward two']);
+  assert.ok(items.every((m) => m.size > 0) && items[0].from.name === 'Kim Lee');
+  assert.equal((await bob.request('POST', '/api/conversations/mails', { ids: [one.id, two.id] })).status, 404, 'never another account’s mail');
+
+  const gone = await ann.send({ mode: 'new', to: BOB, subject: 'Fwd', html: '<p>See these</p>', mails: JSON.stringify([...items, { ...items[0], uid: 99999, subject: 'Lost' }]) });
+  assert.equal(gone.status, 409, 'nothing is sent with a mail missing');
+  assert.match(gone.body.error, /^“Lost” is no longer/);
+  assert.equal((await ann.send({ mode: 'new', to: BOB, subject: 'Fwd', html: '<p>See these</p>', mails: JSON.stringify(items) }, [{ name: 'own.txt', type: 'text/plain', content: 'mine' }])).status, 200);
+
+  const got = await bob.until('new', 'Fwd');
+  assert.equal(got.hasAttachments, true);
+  const m = (await bob.get(`/api/conversations/${got.id}`)).body.messages.at(-1);
+  const ref = `folder=${m.folder}&uid=${m.uid}`;
+  const { attachments } = (await bob.get(`/api/mail?${ref}`)).body;
+  assert.deepEqual(attachments.map((a) => a.name), ['own.txt', 'Forward one.eml', 'Re Forward one.eml', 'Forward two.eml']);
+  const file = async (index) => (await bob.get(`/api/mail/attachment?${ref}&index=${index}`)).body;
+  const first = await simpleParser(await file(1));
+  assert.equal(first.text.trim(), thai);
+  assert.equal(first.messageId, '<fwd1@client.test>');
+  assert.deepEqual([...first.attachments[0].content], [0, 1, 2, 255]);
+  const answer = (await file(2)).toString();
+  assert.match(answer, /Answer/);
+  assert.doesNotMatch(answer, /hidden\.test/, 'the Bcc of the copy in Sent stays with the agent');
+
+  // Forwarded on by the usual Forward, the mails in it stay files.
+  assert.equal((await bob.send({ mode: 'forward', to: ANN, subject: 'On again', html: '<p>x</p>', folder: m.folder, uid: m.uid })).status, 200);
+  const on = await ann.until('new', 'On again');
+  const last = (await ann.get(`/api/conversations/${on.id}`)).body.messages.at(-1);
+  assert.equal((await ann.get(`/api/mail?folder=${last.folder}&uid=${last.uid}`)).body.attachments.length, 4);
+});
+
 test('the quoted original can be seen, edited into the message, or left out', async () => {
   const c = await ann.find('new', 'Files');
   const m = (await ann.get(`/api/conversations/${c.id}`)).body.messages[0];

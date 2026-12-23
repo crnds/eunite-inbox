@@ -3,6 +3,7 @@
 import { listConversations, listTagged, listGrouped, listFiled, searchConversations, showConversation } from '../src/mail/view.js';
 import { parseQuery, localOnly } from '../src/mail/query.js';
 import { excerpt } from '../src/mail/excerpt.js';
+import { mailFileNames, mailList } from '../src/mail/forward.js';
 import { normalizeMember, isTeamMember } from '../src/mail/groups.js';
 import { replyRecipients } from '../src/mail/recipients.js';
 import { TEXT_SIZES } from '../src/mail/text-sizes.js';
@@ -143,11 +144,19 @@ function recipients(text) {
   });
 }
 
+const asFile = (m) => `From: ${m.fromName} <${m.from}>\r\nTo: ${m.to.join(', ')}\r\nSubject: ${m.subject}\r\nDate: ${new Date(m.receivedAt).toUTCString()}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${m.detail.text}`;
+
 /** The mail that a filled-in form becomes, and the conversation it answers. */
 function written(form) {
   const [to, cc, bcc] = ['to', 'cc', 'bcc'].map((f) => recipients(form.get(f)));
   if (!to.length && !cc.length && !bcc.length) throw new Refusal(400, 'Add at least one recipient.');
   const files = form.getAll('files').map((f) => ({ name: f.name, blob: f }));
+  const together = mailList(form.get('mails'));
+  const names = mailFileNames(together.map((m) => m.subject));
+  together.forEach((ref, i) => {
+    const m = everything().find((x) => x.m.folder === ref.folder && x.m.uid === ref.uid)?.m;
+    if (m) files.push({ name: names[i], blob: new Blob([asFile(m)], { type: 'message/rfc822' }) });
+  });
   const original = form.get('mode') === 'new' ? null : findMail(form);
   let text = form.get('text');
   if (original && form.get('mode') === 'forward') {
@@ -198,7 +207,7 @@ function answerScheduled(method, path, body) {
   changed();
   const key = m.form.get('draftKey');
   if (drafts.has(key)) return { key, kept: false, files: 0 };
-  drafts.set(key, { ...Object.fromEntries(['to', 'cc', 'bcc', 'subject', 'html'].map((f) => [f, m.form.get(f)])), quote: m.form.get('quoteState'), signature: m.form.get('signed') === 'true' });
+  drafts.set(key, { ...Object.fromEntries(['to', 'cc', 'bcc', 'subject', 'html'].map((f) => [f, m.form.get(f)])), quote: m.form.get('quoteState'), signature: m.form.get('signed') === 'true', mails: mailList(m.form.get('mails')) });
   return { key, kept: true, files: m.form.getAll('files').length };
 }
 
@@ -356,6 +365,9 @@ function answer(method, url, body) {
   }
   if (path === 'send') return send(body);
   if (path === 'schedule' || path === 'scheduled' || path.startsWith('scheduled/')) return answerScheduled(method, path, body);
+  if (path === 'conversations/mails') {
+    return { items: body.ids.flatMap((id) => db.conversation(1, id)?.messages ?? []).map((m) => ({ folder: m.folder, uid: m.uid, subject: m.subject, from: m.detail.from, date: m.receivedAt, size: new Blob([asFile(m)]).size })) };
+  }
   if (path === 'conversations/read') {
     for (const id of body.ids) for (const m of db.conversation(1, id)?.messages ?? []) if (!m.mine) m.seen = body.seen;
     changed();

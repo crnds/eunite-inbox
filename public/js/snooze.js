@@ -19,34 +19,27 @@ export function snoozeChoices(now = new Date()) {
   return choices;
 }
 
-/** For Schedule send: before work starts, this morning comes first (written at 1:00, sent at 9:00); then as for a snooze. */
-export function scheduleChoices(now = new Date()) {
-  const morning = at(now, 9);
-  if (now.getHours() < 8) return [[t('This morning'), morning], ...snoozeChoices(now).filter(([, time]) => time > morning && time.getDate() !== now.getDate())];
-  return snoozeChoices(now);
-}
+/** The date and time field for a mail that is to go out later starts at the next 9:00: written at 1:00, that is this morning. */
+export const nextMorning = (now = new Date()) => (at(now, 9) > now ? at(now, 9) : at(addDays(now, 1), 9));
 
-/** A menu of times under `anchor`, the last one opening a date and time field; `onPick(time)` gets the chosen moment in ms. */
-function timeMenu(anchor, words, choices, onPick) {
+/** Opens the snooze menu under `anchor`, the last choice opening a date and time field; `onPick(time)` gets the chosen moment in ms. */
+export function snoozeMenu(anchor, onPick) {
+  const words = { title: t('Snooze until'), submit: t('Snooze'), hint: t('It comes back to Waiting then, or sooner if the client writes.') };
   openMenu(anchor, words.title, [
-    ...choices.map(([label, time]) => ({ label: `${label} · ${wakeText(time)}`, icon: words.icon, run: () => onPick(time.getTime()) })),
-    { label: t('Choose a date and time…'), icon: 'calendar', run: () => pickTime(words, onPick) },
+    ...snoozeChoices().map(([label, time]) => ({ label: `${label} · ${wakeText(time)}`, icon: 'snooze', run: () => onPick(time.getTime()) })),
+    { label: t('Choose a date and time…'), icon: 'calendar', run: () => pickTime(words, at(addDays(new Date(), 1), 9), onPick) },
   ]);
 }
 
-/** Opens the snooze menu under `anchor`; `onPick(time)` gets the chosen moment in ms. */
-export function snoozeMenu(anchor, onPick) {
-  timeMenu(anchor, { title: t('Snooze until'), submit: t('Snooze'), icon: 'snooze', hint: t('It comes back to Waiting then, or sooner if the client writes.') }, snoozeChoices(), onPick);
+/** Schedule send has no quick choices, only the date and time field. `current`: the time a scheduled mail has now, to change it. */
+export function pickSendTime(onPick, current = null) {
+  const title = current ? t('Change time') : t('Schedule send');
+  pickTime({ title, submit: title, hint: t('The mail server sends it then, even when this app is closed and the computer is off.') }, current > Date.now() ? new Date(current) : nextMorning(), onPick);
 }
 
-/** The same for a mail that is to go out later. `submit` names the button of the date and time dialog. */
-export function scheduleMenu(anchor, onPick, submit = t('Schedule send')) {
-  timeMenu(anchor, { title: t('Schedule send'), submit, icon: 'schedule', hint: t('The mail server sends it then, even when this app is closed and the computer is off.') }, scheduleChoices(), onPick);
-}
-
-function pickTime({ title, submit, hint }, onPick) {
+function pickTime({ title, submit, hint }, start, onPick) {
   const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-  const input = h('input', { id: 'chosen-time', type: 'datetime-local', min: local(new Date()), value: local(at(addDays(new Date(), 1), 9)) });
+  const input = h('input', { id: 'chosen-time', type: 'datetime-local', min: local(new Date()), value: local(start) });
   openDialog({
     title, submit,
     body: [h('label', { for: 'chosen-time' }, t('Date and time')), input, h('p', { class: 'hint' }, hint)],

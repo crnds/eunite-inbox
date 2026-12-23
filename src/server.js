@@ -14,6 +14,7 @@ import { parseQuery, localOnly } from './mail/query.js';
 import { zip } from './mail/zip.js';
 import { frameDocument, framePolicy, listAttachments, quoteOriginal } from './mail/render.js';
 import { buildMail, transmit } from './mail/send.js';
+import { MAX_MAILS, mailFileNames, mailList, withoutBcc } from './mail/forward.js';
 import { cleanMessage, cleanSignature, isEmptySignature, MAX_SIGNATURE_BYTES } from './mail/signature.js';
 import { TEXT_SIZES } from './mail/text-sizes.js';
 import { replyRecipients } from './mail/recipients.js';
@@ -281,6 +282,19 @@ export async function createServer(config, { logger = true, remember = null, upd
       .map((m) => ({ folder: m.folder, uid: m.uid }));
     if (items.length) await req.mailbox.setSeen(items, req.body.seen);
     return { changed: items.length };
+  });
+
+  // Every mail of these conversations with its size, to forward them together.
+  app.post('/api/conversations/mails', {
+    schema: { body: { type: 'object', required: ['ids'], properties: { ids: { type: 'array', maxItems: 5000, items: { type: 'integer' } } } } },
+  }, async (req) => {
+    const accountId = req.mailbox.account.id;
+    const mails = req.body.ids.flatMap((id) => db.conversation(accountId, id)?.messages ?? []).filter((m) => m.uid != null)
+      .map((m) => ({ folder: m.folder, uid: m.uid, subject: m.subject, from: { name: m.fromName, address: m.from }, date: m.receivedAt }));
+    if (mails.length > MAX_MAILS) throw new HttpError(400, `Up to ${MAX_MAILS} mails can be forwarded together. These conversations have ${mails.length}.`);
+    const items = await req.mailbox.withSizes(mails);
+    if (!items.length) throw new NotFound('These mails are no longer in the mailbox.');
+    return { items };
   });
 
   app.put('/api/conversations/:id/tags', {
@@ -570,7 +584,8 @@ export async function createServer(config, { logger = true, remember = null, upd
   const draftKey = { type: 'object', required: ['key'], properties: { key: { type: 'string', minLength: 1, maxLength: 500 } } };
   const field = (value, max) => String(value ?? '').slice(0, max);
   // The page's own text, cleaned when saved and cleaned again when sent.
-  const cleanDraft = (data) => ({ to: field(data.to, 2000), cc: field(data.cc, 2000), bcc: field(data.bcc, 2000), subject: field(data.subject, 1000), quote: ['kept', 'edited', 'none'].includes(data.quote) ? data.quote : 'kept', signature: data.signature === true, html: cleanMessage(field(data.html, htmlLimit)) });
+  const cleanDraft = (data) => ({ to: field(data.to, 2000), cc: field(data.cc, 2000), bcc: field(data.bcc, 2000), subject: field(data.subject, 1000), quote: ['kept', 'edited', 'none'].includes(data.quote) ? data.quote : 'kept', signature: data.signature === true, html: cleanMessage(field(data.html, htmlLimit)),
+    ...mailList(data.mails).length && { mails: mailList(data.mails).slice(0, MAX_MAILS) } }); // the mails forwarded together: only which ones
   app.get('/api/draft', { schema: { querystring: draftKey } }, async (req) => ({ data: db.draft(req.mailbox.account.id, req.query.key) }));
   app.put('/api/draft', {
     bodyLimit: htmlLimit + 1024 * 1024,
@@ -670,13 +685,29 @@ export async function createServer(config, { logger = true, remember = null, upd
     }
     const mode = ['reply', 'forward'].includes(fields.mode) ? fields.mode : 'new';
     const { mailbox } = req;
+    const uploaded = files.length;
+    // Mails forwarded together: each one a file. One that is gone stops the sending, so the agent knows it would be missing.
+    const mails = mailList(fields.mails);
+    if (mails.length > MAX_MAILS) throw new HttpError(400, `Up to ${MAX_MAILS} mails can be forwarded together. These conversations have ${mails.length}.`);
+    const names = mailFileNames(mails.map((m) => m.subject));
+    for (const [i, m] of mails.entries()) {
+      let source;
+      try { source = await mailbox.source(m.folder, m.uid); } catch (error) {
+        if (error instanceof NotFound) throw new HttpError(409, `“${m.subject || '(no subject)'}” is no longer in the mailbox. Remove it from this mail, then send again.`);
+        throw error;
+      }
+      const content = withoutBcc(source);
+      size += content.length;
+      if (size > config.maxAttachmentBytes) throw new HttpError(413, `Attachments can be up to ${config.maxAttachmentBytes / 1024 / 1024} MB in total.`);
+      files.push({ name: names[i], type: 'message/rfc822', content });
+    }
     const accountId = mailbox.account.id;
     const original = mode === 'new' ? null : await mailbox.read(fields.folder, Number(fields.uid));
     // The signature is part of the message. 'true' only when the page could not load it: then the stored one goes below the message.
     const signature = fields.signature === 'true' ? db.signature(accountId) : '';
     const built = await buildMail({ address: mailbox.address, senderName: db.senderName(accountId) }, { ...fields, html: fields.html ? cleanMessage(fields.html) : '', mode, files, signature }, original);
     const warnings = fields.signature === 'true' && !signature ? ['Your signature is not saved on this account, so none was added.'] : [];
-    return { fields, mode, original, built, warnings, files: files.length };
+    return { fields, mode, original, built, warnings, files: uploaded };
   }
 
   app.post('/api/send', { bodyLimit: mailLimit }, async (req) => {

@@ -126,6 +126,22 @@ test('in a group, unanswered mail is unanswered however old: history Done shows 
   assert.deepEqual(listed.groupCounts[group.id], { all: 2, waiting: 2 }, 'and the group’s New + Waiting number counts it');
 });
 
+test('New and Waiting are newest first, Snoozed by what wakes up next; reverse turns each around', () => {
+  const db = openDatabase(':memory:');
+  const account = db.account(SELF, 0);
+  const mailbox = { address: SELF, account };
+  db.applySync(account.id, SELF, { folders: [], added: [mail(1), mail(2), mail(3)], removed: [], seen: [] });
+  const list = (category, reverse) => listConversations(config, db, mailbox, category, 100, T0 + DAY, { reverse }).items;
+  const subjects = (category) => [false, true].map((reverse) => list(category, reverse).map((c) => c.subject));
+  assert.deepEqual(subjects('new'), [['S3', 'S2', 'S1'], ['S1', 'S2', 'S3']]);
+  const all = list('new');
+  for (const c of all) db.move(account.id, c.id, 'waiting', c.lastId, T0 + c.lastId);
+  assert.deepEqual(subjects('waiting').map((s) => s.length), [3, 3]);
+  assert.deepEqual(subjects('waiting')[0], subjects('waiting')[1].toReversed());
+  for (const c of all) db.move(account.id, c.id, 'snoozed', c.lastId, T0, T0 + (2 + c.lastId) * DAY);
+  assert.deepEqual(subjects('snoozed'), [['S1', 'S2', 'S3'], ['S3', 'S2', 'S1']]);
+});
+
 test('a filed conversation is listed in its folder only there, keeps its category, and follows merge, delete and backup', () => {
   const setup = () => {
     const db = openDatabase(':memory:');
@@ -138,7 +154,7 @@ test('a filed conversation is listed in its folder only there, keeps its categor
   sync([mail(1), mail(2)]);
   const filed = (folder) => listFiled(config, db, mailbox, folder, 100, T0 + DAY);
   const subjects = (folder) => filed(folder).items.map((c) => c.subject).sort();
-  const [one, two] = listConversations(config, db, mailbox, 'new', 100, T0 + DAY).items;
+  const [one, two] = listConversations(config, db, mailbox, 'new', 100, T0 + DAY).items.toSorted((a, b) => a.since - b.since);
   const clients = db.createUserFolder(id, 'Clients');
   const abc = db.createUserFolder(id, 'ABC', clients.id);
   assert.equal(db.updateUserFolder(id, abc.id, { color: 'red' }).color, 'red');
