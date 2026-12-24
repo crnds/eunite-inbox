@@ -5,6 +5,7 @@ import { flushDrafts } from './composer.js';
 import { t, serverText } from './i18n.js';
 
 const CHECK_AFTER_MS = 10_000;
+const PROGRESS_EVERY_MS = 400;
 const CHECK_EVERY_MS = 30 * 60 * 1000; // a release published during the day shows within half an hour
 
 /** /api/update: { available, current, latest, newer, page, error }. force asks GitHub again. */
@@ -12,18 +13,38 @@ export async function checkUpdate(force = false) {
   try { return await api('GET', `update${force ? '?check=1' : ''}`); } catch { return { available: false }; }
 }
 
+/** "Updating 60%" on the button (in the top bar of a phone only "60%") while the new version downloads. Returns what ends it. */
+function showProgress(button) {
+  let shown = 0;
+  let timer;
+  const words = h('span', { class: 'wide-only' });
+  const short = h('span', { class: 'phone-only' });
+  const write = () => { words.textContent = t('Updating {percent}%', { percent: shown }); short.textContent = `${shown}%`; };
+  write();
+  button.replaceChildren(spinner(), words, short);
+  const ask = async () => {
+    const { percent } = await api('GET', 'update/progress').catch(() => ({})); // the next question may get through
+    if (percent > shown) { shown = percent; write(); }
+    if (timer) timer = setTimeout(ask, PROGRESS_EVERY_MS);
+  };
+  timer = setTimeout(ask, PROGRESS_EVERY_MS);
+  return () => { clearTimeout(timer); timer = null; };
+}
+
 /** Installs `version`: the page is replaced by a notice, since the app quits right after. */
 export async function updateNow(version, button) {
   const label = [...button.childNodes];
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
-  button.replaceChildren(spinner(), t('Downloading version {version}…', { version }));
+  const progressEnds = showProgress(button);
   try {
     await flushDrafts();
     const answer = await api('POST', 'update');
+    progressEnds();
     document.getElementById('app').replaceChildren(h('main', { class: 'sign-in' },
       h('p', { class: 'resuming', role: 'status' }, spinner(), t('Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.', { version: answer.version ?? version }))));
   } catch (error) {
+    progressEnds();
     toast(error.message);
     button.replaceChildren(...label);
     button.disabled = false;
@@ -33,10 +54,10 @@ export async function updateNow(version, button) {
 
 /** The top bar's "Update to x.y.z": hidden until a newer version is released. Checks soon after start, then every half hour. */
 export function updateButton() {
-  const button = h('button', { type: 'button', class: 'link update-button', hidden: true });
+  const button = h('button', { type: 'button', class: 'primary update-button', hidden: true });
   const show = (info) => {
     if (!info.available || !info.newer) { button.hidden = true; return; }
-    button.replaceChildren(t('Update to {version}', { version: info.latest }));
+    button.replaceChildren(h('span', { class: 'wide-only' }, t('Update to {version}', { version: info.latest })), h('span', { class: 'phone-only' }, t('Update')));
     button.title = t('Install version {version} now. eUnite Inbox restarts and you stay signed in.', { version: info.latest });
     button.onclick = () => updateNow(info.latest, button);
     button.hidden = false;

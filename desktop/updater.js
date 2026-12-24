@@ -76,6 +76,7 @@ export function createUpdater({
   packaged = true, dry = false, spawn = spawnProcess, quit = () => {}, openPage = () => {},
 }) {
   let cached = null; // { at, release, etag }
+  let running = null; // the update on its way: { ready: a promise of install()'s answer, percent }
 
   /** The latest published release (drafts and pre-releases are skipped by GitHub). */
   async function latestRelease(force) {
@@ -120,7 +121,7 @@ export function createUpdater({
   }
 
   /** Downloads to a file while counting and hashing; a file that does not match is removed. */
-  async function download(asset, file) {
+  async function download(asset, file, onPercent) {
     const expected = /^sha256:([0-9a-f]{64})$/.exec(asset.digest ?? '')?.[1];
     if (!expected) throw new Error('The download was damaged. Try again.');
     mkdirSync(path.dirname(file), { recursive: true });
@@ -129,7 +130,7 @@ export function createUpdater({
     try {
       const response = await fetch(asset.browser_download_url, { headers: { 'User-Agent': `eUnite-Inbox/${current}` }, signal: AbortSignal.timeout(15 * 60_000) });
       if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
-      const counted = Readable.fromWeb(response.body).on('data', (chunk) => { size += chunk.length; hash.update(chunk); });
+      const counted = Readable.fromWeb(response.body).on('data', (chunk) => { size += chunk.length; hash.update(chunk); onPercent(Math.min(100, Math.floor((size / asset.size) * 100))); });
       await pipeline(counted, createWriteStream(file, { mode: 0o700 }));
     } catch {
       rmSync(file, { force: true });
@@ -145,15 +146,19 @@ export function createUpdater({
    * Downloads and checks the new version. Resolves { version, restart }: restart() hands over to the
    * installer and quits. Nothing changes on this PC before restart(), so an error leaves the app as it was.
    */
-  async function install() {
+  async function start(onPercent) {
     if (!packaged && !dry) throw new Error('Updates work only in the installed app.');
     const info = await check(true); // always the newest release, even if a newer one came out since the button showed
     if (!info.newer) throw new Error('You already have the newest version.');
     const bundle = platform === 'darwin' && !dry ? macBundle(info.page) : null;
     const file = path.join(dir, info.asset.name);
     rmSync(dir, { recursive: true, force: true }); // an earlier download is never reused
-    await download(info.asset, file);
+    await download(info.asset, file, onPercent);
+    let restarted = false;
     const restart = () => {
+      if (restarted) return; // two clicks, one update
+      restarted = true;
+      running = null;
       if (dry) { rmSync(dir, { recursive: true, force: true }); quit(); return; }
       if (platform === 'win32') {
         spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
@@ -167,10 +172,21 @@ export function createUpdater({
     return { version: info.latest, restart };
   }
 
+  /** One update at a time: a second click (the top bar and Settings both have a button) joins the first. */
+  function install() {
+    if (running) return running.ready;
+    const mine = { percent: 0 };
+    running = mine;
+    mine.ready = start((percent) => { mine.percent = percent; }).catch((error) => { running = null; throw error; });
+    return mine.ready;
+  }
+
   return {
     current,
     async check(force) { const { asset, ...shown } = await check(force); return shown; },
     install,
+    /** How much of the download has arrived, 0 to 100; null when no update is on its way. */
+    progress: () => running?.percent ?? null,
   };
 }
 

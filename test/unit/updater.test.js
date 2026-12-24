@@ -182,3 +182,63 @@ test('under `electron .` nothing is installed, unless a test asks for a dry run'
   assert.equal(dry.quits(), 1);
   dry.done();
 });
+
+/** A download that arrives when the test says so. */
+function slowly(answer) {
+  const calls = { download: 0 };
+  let body;
+  const fetch = async (url) => {
+    if (url.includes('/releases/latest')) return Response.json(answer);
+    calls.download += 1;
+    return new Response(new ReadableStream({ start(controller) { body = controller; } }));
+  };
+  const until = async (ready) => { for (let i = 0; i < 200 && !ready(); i += 1) await new Promise((r) => setTimeout(r, 5)); assert.ok(ready(), 'in time'); };
+  return { fetch, calls, until, send: async (bytes) => { await until(() => body); body.enqueue(bytes); }, end: () => body.close(), fail: () => body.error(new Error('cut')) };
+}
+const TEN = Buffer.from('0123456789');
+const tenBytes = () => release('0.12.0', ['eUnite-Inbox-Setup-0.12.0.exe'], { digest: sha(TEN), size: 10 });
+
+test('progress() is the share of the file that has arrived, in whole percent', async () => {
+  const slow = slowly(tenBytes());
+  const { updater, done } = setup({ fetch: slow.fetch });
+  assert.equal(updater.progress(), null, 'nothing is being downloaded');
+  const installing = updater.install();
+  assert.equal(updater.progress(), 0, 'from the click on');
+  await slow.send(TEN.subarray(0, 5));
+  await slow.until(() => updater.progress() === 50);
+  await slow.send(TEN.subarray(5));
+  slow.end();
+  await installing;
+  assert.equal(updater.progress(), 100);
+  done();
+});
+
+test('progress() is null again after a stopped or a damaged download, and the update can be started again', async () => {
+  const slow = slowly(tenBytes());
+  const { updater, done } = setup({ fetch: slow.fetch });
+  const stopped = updater.install();
+  await slow.send(TEN.subarray(0, 5));
+  await slow.until(() => updater.progress() === 50);
+  slow.fail();
+  await assert.rejects(stopped, /The download stopped/);
+  assert.equal(updater.progress(), null);
+  done();
+  const damaged = setup({ fetch: github(tenBytes(), Buffer.from('012345678X, and more than was promised')).fetch });
+  await assert.rejects(damaged.updater.install(), /The download was damaged/);
+  assert.equal(damaged.updater.progress(), null);
+  await assert.rejects(damaged.updater.install(), /The download was damaged/, 'a new try, not the old answer');
+  damaged.done();
+});
+
+test('a second click joins the running update: one download, one restart', async () => {
+  const slow = slowly(tenBytes());
+  const { updater, spawned, quits, done } = setup({ fetch: slow.fetch });
+  const both = [updater.install(), updater.install()];
+  await slow.send(TEN);
+  slow.end();
+  const [one, two] = await Promise.all(both);
+  one.restart();
+  two.restart();
+  assert.deepEqual([slow.calls.download, spawned.length, quits()], [1, 1, 1]);
+  done();
+});

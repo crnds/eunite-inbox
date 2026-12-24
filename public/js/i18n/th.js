@@ -557,7 +557,8 @@ export const TH = {
   'You or a colleague wrote last, however long ago.': 'คุณหรือเพื่อนร่วมทีมตอบไปล่าสุด ไม่ว่าจะนานเท่าไรแล้ว',
   'Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected.': 'เลือกอย่างใดอย่างหนึ่งเพื่อแสดงเฉพาะบทสนทนาแบบนั้นในกลุ่มนี้ ไม่ว่าจะเก่าแค่ไหน ไม่เลือกทั้งสองเพื่อแสดงทุกบทสนทนา ไม่มีผลกับ 5 หมวดหลัก',
   // Update Version (public/js/update.js)
-  'Downloading version {version}…': 'กำลังดาวน์โหลดเวอร์ชัน {version}…',
+  'Updating {percent}%': 'กำลังอัปเดต {percent}%',
+  'Update': 'อัปเดต',
   'Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.': 'กำลังติดตั้งเวอร์ชัน {version} eUnite Inbox จะเปิดใหม่เองและคุณยังอยู่ในระบบ',
   'Update to {version}': 'อัปเดตเป็น {version}',
   'Install version {version} now. eUnite Inbox restarts and you stay signed in.': 'ติดตั้งเวอร์ชัน {version} ตอนนี้ eUnite Inbox จะเปิดใหม่และคุณยังอยู่ในระบบ',

@@ -1506,6 +1506,7 @@ test('Update Version: one click installs the new release and the agent stays sig
       res.end(JSON.stringify({ tag_name: `v${feed.version}`, body: 'Notes', html_url: `${base}/release`, assets: [{
         name: name(feed.version), size: installer.length, digest: `sha256:${createHash('sha256').update(installer).digest('hex')}`, browser_download_url: `${base}/file`,
       }] }));
+    } else if (feed.hold) { res.write(feed.body.subarray(0, 9)); feed.hold.then(() => res.end(feed.body.subarray(9))); // half of it, the rest when the test says so
     } else res.end(feed.body);
   });
   await new Promise((resolve) => github.listen(0, '127.0.0.1', resolve));
@@ -1540,8 +1541,12 @@ test('Update Version: one click installs the new release and the agent stays sig
 
     // The good one: the app quits to install, and starts again signed in.
     feed.body = installer;
+    let rest;
+    feed.hold = new Promise((resolve) => { rest = resolve; });
     const exited = new Promise((resolve) => electronApp.process().once('exit', resolve));
     await update.click();
+    await page.locator('.topbar').getByRole('button', { name: 'Updating 50%' }).waitFor();
+    rest();
     await exited;
     assert.ok(existsSync(handoff), 'the signed-in agent is handed to the new version');
     assert.ok(!readFileSync(handoff, 'utf8').includes(PASSWORD), 'encrypted');

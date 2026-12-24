@@ -107,6 +107,9 @@ export function sessionRoutes(app, { config, db, remember, updater, mailboxes, s
     }
   });
 
+  // Asked again and again while the download below runs, so it stays out of the log.
+  app.get('/api/update/progress', { logLevel: 'warn' }, async () => ({ percent: updater?.progress() ?? null }));
+
   // Downloads and checks the new version, keeps the agent signed in across the restart, then restarts.
   app.post('/api/update', async (req) => {
     if (!updater) throw new HttpError(404, 'Updates work only in the installed app.');

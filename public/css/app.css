@@ -296,9 +296,10 @@ mark { padding: 0 1px; border-radius: 2px; background: #fde68a; color: #0a2540; 
 .topbar-end { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
 .last-fetch { margin-right: .25rem; color: var(--text-3); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fetch[aria-busy] .icon { opacity: .5; }
-/* "Update to 0.12.0": purple because it can be clicked, never loud. */
-.update-button { display: inline-flex; align-items: center; gap: .375rem; margin-right: .5rem; font-size: .8125rem; white-space: nowrap; }
-.update-button[aria-busy] { color: var(--text-2); text-decoration: none; cursor: progress; }
+/* "Update to 0.12.0", then "Updating 60%": a purple pill, meant to be noticed. */
+.update-button { flex: none; gap: .375rem; min-height: 2rem; margin-right: .5rem; padding: 0 .875rem; border-radius: 9999px; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.update-button .spinner { width: .875rem; height: .875rem; }
+.phone-only { display: none; }
 @keyframes spin { to { rotate: 360deg; } }
 .avatar { width: 2.25rem; height: 2.25rem; min-height: 2.25rem; margin-left: .25rem; padding: 0; border: 0; border-radius: 9999px; background: var(--primary); color: #fff; font-weight: 600; font-size: .9375rem; }
 .avatar:hover { background: var(--primary-hover); }
@@ -869,6 +870,9 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
   .search { position: relative; left: auto; top: auto; translate: none; flex: 1; width: auto; order: 1; }
   .compose { margin-left: 0; order: 2; }
   .topbar-end { order: 3; }
+  .update-button { margin-right: 0; }
+  .update-button .wide-only { display: none; }
+  .update-button .phone-only { display: inline; }
   .search input { min-height: 2.5rem; font-size: max(16px, 1rem); } /* smaller text makes iPhones zoom in */
   .sidebar { position: fixed; z-index: 999; inset: 0 auto 0 0; width: min(18.75rem, 85vw); padding-top: 1rem; background: var(--surface); box-shadow: var(--shadow-md); transform: translateX(-105%); visibility: hidden; }
   .nav-open .sidebar { transform: none; visibility: visible; }

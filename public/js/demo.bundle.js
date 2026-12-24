@@ -575,7 +575,8 @@
     "You or a colleague wrote last, however long ago.": "คุณหรือเพื่อนร่วมทีมตอบไปล่าสุด ไม่ว่าจะนานเท่าไรแล้ว",
     "Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected.": "เลือกอย่างใดอย่างหนึ่งเพื่อแสดงเฉพาะบทสนทนาแบบนั้นในกลุ่มนี้ ไม่ว่าจะเก่าแค่ไหน ไม่เลือกทั้งสองเพื่อแสดงทุกบทสนทนา ไม่มีผลกับ 5 หมวดหลัก",
     // Update Version (public/js/update.js)
-    "Downloading version {version}…": "กำลังดาวน์โหลดเวอร์ชัน {version}…",
+    "Updating {percent}%": "กำลังอัปเดต {percent}%",
+    "Update": "อัปเดต",
     "Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.": "กำลังติดตั้งเวอร์ชัน {version} eUnite Inbox จะเปิดใหม่เองและคุณยังอยู่ในระบบ",
     "Update to {version}": "อัปเดตเป็น {version}",
     "Install version {version} now. eUnite Inbox restarts and you stay signed in.": "ติดตั้งเวอร์ชัน {version} ตอนนี้ eUnite Inbox จะเปิดใหม่และคุณยังอยู่ในระบบ",
@@ -3830,6 +3831,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 
   // public/js/update.js
   var CHECK_AFTER_MS = 1e4;
+  var PROGRESS_EVERY_MS = 400;
   var CHECK_EVERY_MS = 30 * 60 * 1e3;
   async function checkUpdate(force = false) {
     try {
@@ -3838,20 +3840,47 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       return { available: false };
     }
   }
+  function showProgress(button) {
+    let shown = 0;
+    let timer2;
+    const words3 = h("span", { class: "wide-only" });
+    const short = h("span", { class: "phone-only" });
+    const write3 = () => {
+      words3.textContent = t("Updating {percent}%", { percent: shown });
+      short.textContent = `${shown}%`;
+    };
+    write3();
+    button.replaceChildren(spinner(), words3, short);
+    const ask = async () => {
+      const { percent } = await api("GET", "update/progress").catch(() => ({}));
+      if (percent > shown) {
+        shown = percent;
+        write3();
+      }
+      if (timer2) timer2 = setTimeout(ask, PROGRESS_EVERY_MS);
+    };
+    timer2 = setTimeout(ask, PROGRESS_EVERY_MS);
+    return () => {
+      clearTimeout(timer2);
+      timer2 = null;
+    };
+  }
   async function updateNow(version, button) {
     const label = [...button.childNodes];
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
-    button.replaceChildren(spinner(), t("Downloading version {version}…", { version }));
+    const progressEnds = showProgress(button);
     try {
       await flushDrafts();
       const answer4 = await api("POST", "update");
+      progressEnds();
       document.getElementById("app").replaceChildren(h(
         "main",
         { class: "sign-in" },
         h("p", { class: "resuming", role: "status" }, spinner(), t("Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.", { version: answer4.version ?? version }))
       ));
     } catch (error) {
+      progressEnds();
       toast(error.message);
       button.replaceChildren(...label);
       button.disabled = false;
@@ -3859,13 +3888,13 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
   }
   function updateButton() {
-    const button = h("button", { type: "button", class: "link update-button", hidden: true });
+    const button = h("button", { type: "button", class: "primary update-button", hidden: true });
     const show = (info) => {
       if (!info.available || !info.newer) {
         button.hidden = true;
         return;
       }
-      button.replaceChildren(t("Update to {version}", { version: info.latest }));
+      button.replaceChildren(h("span", { class: "wide-only" }, t("Update to {version}", { version: info.latest })), h("span", { class: "phone-only" }, t("Update")));
       button.title = t("Install version {version} now. eUnite Inbox restarts and you stay signed in.", { version: info.latest });
       button.onclick = () => updateNow(info.latest, button);
       button.hidden = false;
