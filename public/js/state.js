@@ -36,8 +36,6 @@ export const app = {
 };
 
 export const selected = new Set(); // ids of the conversations ticked for a batch action
-/** The client is waiting for us: their first mail (New), or they wrote again (Waiting). */
-export const unanswered = (status) => status === 'new' || status === 'waiting';
 
 // ---- addresses: #/scheduled, #/scheduled/12, #/new, #/waiting/12, #/waiting/new (compose), #/all, #/tag/3, #/tag/3/12, #/group/2, #/group/2/12, #/my-folder/0 (not filed), #/my-folder/4/12, #/search/word, #/search/word/INBOX/5 ----
 

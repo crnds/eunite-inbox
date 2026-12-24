@@ -1,5 +1,5 @@
 import { h, api, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast, exactDate } from './util.js';
-import { MOVES, FOLDER_ROLES } from './labels.js';
+import { MOVES, FOLDER_ROLES, unanswered } from './labels.js';
 import { answer } from './composer.js';
 import { icon, openDialog, openMenu } from './ui.js';
 import { tagChip } from './tags.js';
@@ -189,8 +189,9 @@ export class ThreadView {
       this.standing.textContent = this.settings.support === false ? '' : standing(conversation, this.settings.autoDoneDays);
       this.standing.hidden = this.settings.support === false;
       const focused = this.moves.contains(document.activeElement) && document.activeElement.value;
+      // Until the mail is answered, Reply (the bar below) is the main button, not Mark done.
       this.moves.replaceChildren(...(this.settings.support === false ? [] : MOVES[conversation.status]).map(([to, label], i) =>
-        h('button', { type: 'button', value: to, class: i === 0 ? 'primary' : '', onclick: () => this.onMove(this.data, to) }, label)));
+        h('button', { type: 'button', value: to, class: i === 0 && !unanswered(conversation.status) ? 'primary' : '', onclick: () => this.onMove(this.data, to) }, label)));
       if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
     } else if (this.role === 'scheduled') {
       this.standing.hidden = true; // the notice below says it all

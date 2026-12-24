@@ -1,7 +1,7 @@
 // The list of conversations: loading, drawing, search results, filters, and dragging a row onto the sidebar.
 
 import { h, api, shortSpan, longSpan, heat, shortDate, sentDate, sentShort, peopleNames, personName, subjectOf, marked, spinner } from './util.js';
-import { CATEGORIES, SNOOZED, SCHEDULED } from './labels.js';
+import { CATEGORIES, SNOOZED, SCHEDULED, unanswered } from './labels.js';
 import { wakeText } from './snooze.js';
 import { listKey, keepOrder, usual } from './order.js';
 import { scheduledRow } from './scheduled.js';
@@ -11,7 +11,7 @@ import { folderTitle, folderIcon } from './user-folders.js';
 import { placeRows } from './rows.js';
 import { t, dateLocale } from './i18n.js';
 import { scopeOf, withoutScope, quoteValue } from './search-options.js';
-import { PAGE, app, SUPPORT, HOME, selected, unanswered, base, viewOf, folderRole, folderName, tagById, groupById, groupFilterName, filterQuery, terms } from './state.js';
+import { PAGE, app, SUPPORT, HOME, selected, base, viewOf, folderRole, folderName, tagById, groupById, groupFilterName, filterQuery, terms } from './state.js';
 import { go } from './navigation.js';
 import { drawCounts } from './sidebar.js';
 import { syncPicks, tick, move } from './batch.js';

@@ -60,3 +60,5 @@ const MOVE_LABELS = {
 const MOVED_LABELS = { done: 'Marked done', waiting: 'Moved to Waiting', other: 'Moved to Other', snoozed: 'Snoozed' };
 export const MOVES = new Proxy(MOVE_LABELS, { get: (all, key) => all[key]?.map(([to, label]) => [to, t(label)]) });
 export const MOVED = words(MOVED_LABELS);
+/** The client is waiting for us: their first mail (New), or they wrote again (Waiting). */
+export const unanswered = (status) => status === 'new' || status === 'waiting';

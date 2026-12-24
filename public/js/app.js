@@ -1,7 +1,7 @@
 // The page: sign-in, the main screen and keyboard shortcuts. The parts of the screen are in the files imported below.
 
 import { h, api, spinner } from './util.js';
-import { CATEGORIES, ALL_MAIL, SNOOZED, SCHEDULED, sortingRules } from './labels.js';
+import { CATEGORIES, ALL_MAIL, SNOOZED, SCHEDULED, sortingRules, unanswered } from './labels.js';
 import { isDue } from './scheduled.js';
 import { icon, openMenu } from './ui.js';
 import { openSettings, navCollapsed } from './settings.js';
@@ -14,7 +14,7 @@ import { forgetSignature } from './signature.js';
 import { useTextColors, useTextSizes } from './mail-html.js';
 import { recentSearches } from './recent-searches.js';
 import './scrollbars.js';
-import { app, SUPPORT, HOME, selected, unanswered } from './state.js';
+import { app, SUPPORT, HOME, selected } from './state.js';
 import { go, navigate, newMail } from './navigation.js';
 import { phone, updateNav, toggleNav, drawerOpen, closeDrawer, loadGroups, newGroup, loadTags, newTag, loadFolders, loadInboxTotal } from './sidebar.js';
 import { loadUserFolders, newFolder } from './own-folders.js';

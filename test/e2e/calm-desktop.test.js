@@ -197,6 +197,32 @@ test('Mark unread is in the ⋮ menu of an open conversation', async () => {
   await page.locator('.rows a.row.unread', { hasText: 'Second question' }).waitFor();
 });
 
+test('Reply is the main button until the mail is answered; a mail has buttons of its own only among several', async () => {
+  const done = page.locator('.moves').getByRole('button', { name: 'Mark done' });
+  const main = (button) => button.evaluate((el) => el.classList.contains('primary'));
+  const inside = page.locator('.turn-actions:visible');
+  const bar = page.locator('.answer.offer').getByRole('button', { name: 'Reply', exact: true });
+  await arrive('Only once', { messageId: '<once@client.test>' });
+  await row('Only once').click();
+  await page.locator('.reading h1', { hasText: 'Only once' }).waitFor();
+  await page.locator('.turn .paper iframe').waitFor();
+  assert.equal(await main(done), false, 'New: Mark done is plain');
+  assert.equal(await main(bar), true, 'and Reply is the main button');
+  assert.equal(await inside.count(), 0, 'one mail: the bar is enough');
+
+  await arrive('Re: Only once', { inReplyTo: '<once@client.test>', references: '<once@client.test>' });
+  await page.locator('.turns > .turn').nth(1).waitFor();
+  await inside.nth(1).waitFor(); // both mails are open, each with buttons of its own
+  await page.locator('.thread[data-status="waiting"]').waitFor();
+  assert.equal(await main(done), false, 'Waiting: still plain');
+
+  await bar.click();
+  await page.getByLabel('Message').fill('Here is the answer.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.locator('.thread[data-status="responded"]').waitFor({ timeout: 15_000 });
+  assert.equal(await main(done), true, 'Responded: Mark done is the next step');
+});
+
 test('the app quits at once, also while GitHub does not answer', async () => {
   await page.evaluate(() => { fetch('/api/update?check=1').catch(() => {}); });
   await pause(200);

@@ -55,7 +55,7 @@ A rule that changes is changed in both places, here and there.
 - **Unchanged rows keep their element** (`placeRows()`, `public/js/rows.js`); look the conversation up when acting. A background refresh that fails keeps the list.
 - **Settings opens at once**; its parts load by themselves. Never save a signature that has not loaded.
 - **Sizes are in rem**, only borders, hairline gaps and radii in px. Appearance is set before paint by `theme.js`; its defaults are there and in `APPEARANCE` (`settings.js`): keep the two in step.
-- **Purple only for what can be clicked**, the current item, focus and the unread dot. The waiting time and the New and Waiting counts are the only loud elements.
+- **Purple only for what can be clicked**, the current item, focus and the unread dot. Reply, not Mark done, is the main button until a mail is answered. The waiting time and the New and Waiting counts are the only loud elements.
 - **Every colour pair meets WCAG AA** in both themes, and 7:1 (text) or 3:1 (lines) in high contrast: `test/unit/contrast.test.js`. Mail bodies stay on white paper.
 - **Motion**: only opacity, scale and translate, with transitions and `@starting-style`, inside `prefers-reduced-motion: no-preference`. Close dialogs and popovers through `leave()`, never `remove()`. Never `alert` or `confirm`.
 - Never set `scrollbar-width` or `scrollbar-color` outside the Firefox block. Keep the page title format "(3) eUnite Inbox": the badge comes from it.

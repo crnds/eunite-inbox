@@ -2290,6 +2290,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var MOVED_LABELS = { done: "Marked done", waiting: "Moved to Waiting", other: "Moved to Other", snoozed: "Snoozed" };
   var MOVES = new Proxy(MOVE_LABELS, { get: (all, key) => all[key]?.map(([to, label]) => [to, t(label)]) });
   var MOVED = words(MOVED_LABELS);
+  var unanswered = (status) => status === "new" || status === "waiting";
 
   // public/js/replies.js
   var cache = null;
@@ -4801,7 +4802,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     newMailForm: null
   };
   var selected = /* @__PURE__ */ new Set();
-  var unanswered = (status) => status === "new" || status === "waiting";
   var openFrom = (part) => part === "new" ? { compose: true } : part ? { id: Number(part) } : null;
   function readAddress() {
     const [first = HOME, ...rest] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
@@ -5508,7 +5508,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         this.standing.textContent = this.settings.support === false ? "" : standing(conversation, this.settings.autoDoneDays);
         this.standing.hidden = this.settings.support === false;
         const focused = this.moves.contains(document.activeElement) && document.activeElement.value;
-        this.moves.replaceChildren(...(this.settings.support === false ? [] : MOVES[conversation.status]).map(([to, label], i) => h("button", { type: "button", value: to, class: i === 0 ? "primary" : "", onclick: () => this.onMove(this.data, to) }, label)));
+        this.moves.replaceChildren(...(this.settings.support === false ? [] : MOVES[conversation.status]).map(([to, label], i) => h("button", { type: "button", value: to, class: i === 0 && !unanswered(conversation.status) ? "primary" : "", onclick: () => this.onMove(this.data, to) }, label)));
         if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
       } else if (this.role === "scheduled") {
         this.standing.hidden = true;
