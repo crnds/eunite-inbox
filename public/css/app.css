@@ -237,7 +237,8 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; min-hei
 [data-theme="dark"] input:is([type="checkbox"]:not(:indeterminate), [type="radio"]):not(:checked) { appearance: none; border: 1.5px solid var(--text-3); background: transparent; }
 input[type="checkbox"] { border-radius: 3px; }
 input[type="radio"] { border-radius: 50%; }
-[data-theme="dark"] input:is([type="checkbox"], [type="radio"]):not(:checked):disabled { opacity: .5; }
+:where([data-theme="dark"]) input:where([type="checkbox"], [type="radio"]):where(:not(:checked)):disabled { opacity: .5; }
+input[type="checkbox"]:indeterminate { color-scheme: light; } /* some of the list ticked: the dark scheme draws the dash dark grey on purple, 2.4:1 */
 @media (hover: hover) { [data-theme="dark"] input:is([type="checkbox"]:not(:indeterminate), [type="radio"]):not(:checked, :disabled):hover { border-color: var(--primary-text); background: var(--tint); } }
 ::placeholder { color: var(--text-3); opacity: 1; }
 .problem { color: var(--danger-text); font-weight: 500; }
@@ -763,7 +764,7 @@ button.discard { color: var(--danger-text); }
 .color-menu .menu-item[aria-current] { background: var(--tint); color: var(--primary-text); font-weight: 500; }
 .tool-group { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
 .tool-label { color: var(--text-2); font-size: .8125rem; }
-.signature-editor { min-height: 8.75rem; max-height: 20rem; overflow: auto; padding: .875rem 1rem; background: #fff; color: #0a2540; font-size: .875rem; line-height: 1.5; outline: none; }
+.signature-editor { min-height: 8.75rem; max-height: 20rem; overflow: auto; padding: .875rem 1rem; background: #fff; color: #0a2540; color-scheme: light; /* white in both themes: the dark scheme's highlight leaves selected words at 3.9:1 */ font-size: .875rem; line-height: 1.5; outline: none; }
 /* The message, at the size it goes out in. Sizes in points do not follow the rem, so the box
    is scaled as a whole to follow Text size, like an opened mail (.paper iframe); its own measures are in px for that reason. */
 .signature-editor.compose-editor { min-height: 184px; max-height: calc(60vh / var(--text-scale)); padding: 14px 16px; line-height: 1.5; zoom: var(--text-scale); }
@@ -792,6 +793,7 @@ button.discard { color: var(--danger-text); }
 .notify-settings, .replies-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; margin-top: .5rem; }
 .notify-options { display: grid; gap: .5rem; margin-left: 1.625rem; }
 .notify-options:disabled { opacity: .5; }
+.notify-options:disabled :disabled { opacity: 1; } /* faded once, with the group */
 .replies-settings button { justify-self: start; }
 .about-drafts { margin-block: -.375rem; color: var(--text-2); } /* as high as a heading without it */
 .facts { display: grid; gap: .875rem; margin: 0; padding: 0; list-style: none; }

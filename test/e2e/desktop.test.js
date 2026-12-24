@@ -1354,7 +1354,14 @@ test('the dark theme is chosen in Settings and kept after a reload', async () =>
   assert.deepEqual(await drawn(), ['none', 'rgba(0, 0, 0, 0)', 'rgb(147, 164, 184)'], 'an empty box is an outline, not a grey fill');
   await box.check();
   assert.equal((await drawn())[0], 'auto', 'a ticked one is the usual purple box');
+  const some = page.locator('.list-tools input[type="checkbox"]');
+  assert.equal(await some.evaluate((el) => { const was = el.indeterminate; el.indeterminate = true; const scheme = getComputedStyle(el).colorScheme; el.indeterminate = was; return scheme; }), 'light', 'some ticked: a white dash');
   await box.uncheck();
+  await openSettings('Notifications');
+  await page.locator('#notify-enabled').uncheck();
+  assert.deepEqual(await page.locator('.notify-options').evaluate((el) => [getComputedStyle(el).opacity, ...new Set([...el.querySelectorAll('select, input, button')].map((x) => getComputedStyle(x).opacity))]), ['0.5', '1'], 'what is off is faded once');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Cancel' }).click();
+  await page.locator('dialog.settings').waitFor({ state: 'detached' });
 });
 
 test('High contrast is off until chosen in Settings, works in both themes, and is kept after a reload', async () => {
