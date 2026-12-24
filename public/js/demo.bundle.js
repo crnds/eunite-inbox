@@ -7289,7 +7289,9 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     closeNewMail();
     const view = new ThreadView({ settings: { ...settings, support: SUPPORT2 }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onSaved: draftSaved, onContinue: continueDraft, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders2.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? "scheduled" : folders.find((f) => f.path === open.folder)?.role ?? null });
     thread = view;
-    ui.reading.replaceChildren(placeholder(t("Loading…")));
+    const slow = setTimeout(() => {
+      if (thread === view && ui) ui.reading.replaceChildren(placeholder(t("Loading…")));
+    }, 150);
     try {
       const data = open.id ? await api("GET", `conversations/${open.id}`) : await loadSingle(open);
       if (thread !== view) return;
@@ -7302,6 +7304,8 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       toResume = null;
     } catch (error) {
       if (thread === view && ui) ui.reading.replaceChildren(h("div", { class: "placeholder" }, h("p", {}, error.message), h("button", { type: "button", onclick: () => go(base()) }, t("Back to list"))));
+    } finally {
+      clearTimeout(slow);
     }
   }
   async function loadSingle(ref) {

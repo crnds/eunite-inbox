@@ -44,10 +44,14 @@ for (let i = 0; i < 300 && (await ann.list('all')).loadingOlder; i += 1) await p
 await pause(500);
 console.log('one after another:     ', await open(items.slice(20, 32)));
 await pause(3000);
-console.log('after a quiet pause:   ', await open(items.slice(40, 46), 3000));
-const start = performance.now();
-await ann.request('POST', '/api/sync');
-console.log(`one sync round:         ${(performance.now() - start).toFixed(0)} ms`);
+console.log('after a quiet pause:   ', await open(items.slice(40, 45), 2000));
+const rounds = [];
+for (let i = 0; i < 5; i += 1) {
+  const start = performance.now();
+  await ann.request('POST', '/api/sync');
+  rounds.push((performance.now() - start).toFixed(0));
+}
+console.log(`sync rounds:            ${rounds.join(', ')} ms`);
 await app.close();
 mail.stop();
 process.exit(0);

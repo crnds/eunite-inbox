@@ -1451,7 +1451,8 @@ async function showOpen() {
   closeNewMail();
   const view = new ThreadView({ settings: { ...settings, support: SUPPORT }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onSaved: draftSaved, onContinue: continueDraft, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? 'scheduled' : folders.find((f) => f.path === open.folder)?.role ?? null });
   thread = view;
-  ui.reading.replaceChildren(placeholder(t('Loading…')));
+  // A conversation is here in a few milliseconds: only a wait long enough to notice says so, instead of a flash each time.
+  const slow = setTimeout(() => { if (thread === view && ui) ui.reading.replaceChildren(placeholder(t('Loading…'))); }, 150);
   try {
     const data = open.id ? await api('GET', `conversations/${open.id}`) : await loadSingle(open);
     if (thread !== view) return;
@@ -1464,7 +1465,7 @@ async function showOpen() {
     toResume = null;
   } catch (error) {
     if (thread === view && ui) ui.reading.replaceChildren(h('div', { class: 'placeholder' }, h('p', {}, error.message), h('button', { type: 'button', onclick: () => go(base()) }, t('Back to list'))));
-  }
+  } finally { clearTimeout(slow); }
 }
 
 async function loadSingle(ref) {
