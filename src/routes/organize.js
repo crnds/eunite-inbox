@@ -1,7 +1,7 @@
 // What the agent sorts mail with, only in this app: folders, tags and groups.
 
 import { DuplicateTag, DuplicateGroup, FolderRefused, TAG_COLORS } from '../db.js';
-import { normalizeMember, isTeamMember } from '../mail/groups.js';
+import { normalizeMember, isTeamMember, MAX_MEMBERS } from '../mail/groups.js';
 import { NotFound } from '../mail/sync.js';
 import { HttpError, idParams } from './shared.js';
 
@@ -106,8 +106,10 @@ export function organizeRoutes(app, { config, db }) {
 
   // filter: Waiting for Respond / Responded, shown by the group only (filterLets in src/mail/view.js); never the categories.
   const groupFilter = { type: 'object', additionalProperties: false, properties: { awaiting: { type: 'boolean' }, answered: { type: 'boolean' } } };
-  const groupBody = { type: 'object', properties: { name: tagName, members: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 320 } }, filter: groupFilter, color: tagColor } };
+  const groupBody = { type: 'object', properties: { name: tagName, members: { type: 'array', items: { type: 'string', maxLength: 320 } }, filter: groupFilter, color: tagColor } };
+  const groupLimit = 512 * 1024; // the usual 64 KB is too little for a long list of members
   const cleanMembers = (members) => {
+    if (members.length > MAX_MEMBERS) throw new HttpError(400, 'A group can have up to 1,000 domains and addresses.');
     const clean = [];
     for (const text of members) {
       const member = normalizeMember(text);
@@ -126,7 +128,7 @@ export function organizeRoutes(app, { config, db }) {
 
   app.get('/api/groups', async (req) => ({ items: db.groups(req.mailbox.account.id) }));
 
-  app.post('/api/groups', { schema: { body: { ...groupBody, required: ['name'] } } }, async (req) => {
+  app.post('/api/groups', { bodyLimit: groupLimit, schema: { body: { ...groupBody, required: ['name'] } } }, async (req) => {
     const group = groupWork(() => db.createGroup(req.mailbox.account.id, cleanName(req.body.name, 'group'), cleanMembers(req.body.members ?? []), req.body.filter, req.body.color));
     req.mailbox.emit('change', 'groups');
     return group;
@@ -137,7 +139,7 @@ export function organizeRoutes(app, { config, db }) {
     return { items: db.groups(req.mailbox.account.id) };
   });
 
-  app.patch('/api/groups/:id', { schema: { params: idParams, body: groupBody } }, async (req) => {
+  app.patch('/api/groups/:id', { bodyLimit: groupLimit, schema: { params: idParams, body: groupBody } }, async (req) => {
     const { name, members, filter, color } = req.body;
     const group = groupWork(() => db.updateGroup(req.mailbox.account.id, req.params.id, {
       name: name === undefined ? undefined : cleanName(name, 'group'), members: members === undefined ? undefined : cleanMembers(members), filter, color,

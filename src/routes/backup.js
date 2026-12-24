@@ -1,7 +1,7 @@
 // Backup and restore.
 
 import { FOLDER_DEPTH, TAG_COLORS } from '../db.js';
-import { normalizeMember, isTeamMember } from '../mail/groups.js';
+import { normalizeMember, isTeamMember, MAX_MEMBERS } from '../mail/groups.js';
 import { cleanSignature, isEmptySignature, MAX_SIGNATURE_BYTES } from '../mail/signature.js';
 import { HttpError } from './shared.js';
 
@@ -30,7 +30,7 @@ export function backupRoutes(app, { config, db }) {
       tags: list(body.tags, 500).map((t) => ({ name: text(t?.name, 200).replace(/\s+/g, ' ').trim().slice(0, 40), color: TAG_COLORS.includes(t?.color) ? t.color : 'gray' })).filter((t) => t.name),
       groups: list(body.groups, 500).map((g) => ({
         name: text(g?.name, 200).replace(/\s+/g, ' ').trim().slice(0, 40),
-        members: list(g?.members, 200).map(normalizeMember).filter((m) => m && !isTeamMember(m, config.teamDomains)),
+        members: list(g?.members, MAX_MEMBERS).map(normalizeMember).filter((m) => m && !isTeamMember(m, config.teamDomains)),
         color: TAG_COLORS.includes(g?.color) ? g.color : 'gray',
         filter: { awaiting: g?.filter?.awaiting === true, answered: g?.filter?.answered === true },
       })).filter((g) => g.name),

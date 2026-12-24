@@ -31,6 +31,8 @@ test('tags, hand moves, snoozes, reply templates and the signature go to another
   await a.request('POST', '/api/replies', { name: 'Thanks', body: 'Thank you for writing.' });
   await a.request('PUT', '/api/signature', { html: '<p><b>Ann</b></p>' });
   await a.request('POST', '/api/groups', { name: 'Client', members: ['@client.test'] });
+  const staff = Array.from({ length: 500 }, (_, i) => `staff${String(i).padStart(3, '0')}@big.test`);
+  await a.request('POST', '/api/groups', { name: 'Big client', members: staff });
 
   const file = await a.get('/api/backup');
   assert.match(file.headers.get('content-disposition'), /^attachment; filename="eunite-inbox-backup-/);
@@ -44,9 +46,10 @@ test('tags, hand moves, snoozes, reply templates and the signature go to another
   await b.signIn(ANN);
   await b.until('new', 'Left alone');
   const restored = await b.request('POST', '/api/backup', backup);
-  assert.deepEqual(restored.body, { tags: 1, groups: 1, folders: 0, replies: 1, signature: true, conversations: 3, unmatched: 1 });
+  assert.deepEqual(restored.body, { tags: 1, groups: 2, folders: 0, replies: 1, signature: true, conversations: 3, unmatched: 1 });
   const group = (await b.get('/api/groups')).body.items.find((g) => g.name === 'Client');
   assert.deepEqual(group.members, ['@client.test']);
+  assert.deepEqual((await b.get('/api/groups')).body.items.find((g) => g.name === 'Big client').members, staff, 'every member of a long list');
   assert.equal((await b.get(`/api/conversations?group=${group.id}`)).body.total, 4, 'and it finds the mail here');
   assert.equal((await b.find('done', 'Moved by hand')).reason, 'manual');
   const tagHere = (await b.get('/api/tags')).body.items.find((t) => t.name === 'VIP');

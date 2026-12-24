@@ -311,14 +311,26 @@ export const TH = {
 
   // ---- groups, tags and reply templates ----
   'e.g. @abc.com or ABC Company': 'เช่น @abc.com หรือ บริษัท ABC',
-  '@abc.com or john@abc.com': '@abc.com หรือ john@abc.com',
+  'Add or find: @abc.com, john@abc.com': 'เพิ่มหรือค้นหา: @abc.com, john@abc.com',
   'Members': 'สมาชิก',
-  'No members yet. Add a domain or an address below.': 'ยังไม่มีสมาชิก เพิ่มโดเมนหรือที่อยู่อีเมลด้านล่าง',
+  'No members yet. Add a domain or an address above.': 'ยังไม่มีสมาชิก เพิ่มโดเมนหรือที่อยู่อีเมลด้านบน',
+  '{n} members': '{n} รายการ',
+  '{found} of {total}': '{found} จาก {total}',
+  'Not in this group yet. Press Enter to add it.': 'ยังไม่อยู่ในกลุ่มนี้ กด Enter เพื่อเพิ่ม',
+  'No member matches.': 'ไม่พบรายการที่ตรงกัน',
+  'Added {name}.': 'เพิ่ม {name} แล้ว',
+  'Added {n} members.': 'เพิ่มแล้ว {n} รายการ',
+  '{name} is already in this group.': '{name} อยู่ในกลุ่มนี้แล้ว',
+  '{n} were already in this group.': 'มีอยู่ในกลุ่มแล้ว {n} รายการ',
+  'Not a domain or an address: {list}': 'ไม่ใช่โดเมนหรือที่อยู่อีเมล: {list}',
+  '“{text}” is not complete. Write a domain like @abc.com or an address like john@abc.com.': '“{text}” ยังไม่ครบ พิมพ์โดเมนแบบ @abc.com หรือที่อยู่อีเมลแบบ john@abc.com',
+  '“{text}” is still in the field. Press Add to put it in the group, or clear the field.': '“{text}” ยังอยู่ในช่อง กดเพิ่มเพื่อใส่ในกลุ่ม หรือลบข้อความในช่อง',
+  'A group can have up to {max} domains and addresses. With these it would have {total}.': 'กลุ่มหนึ่งมีโดเมนและที่อยู่อีเมลได้ไม่เกิน {max} รายการ ถ้าเพิ่มชุดนี้จะเป็น {total} รายการ',
   'Save': 'บันทึก',
   'Create group': 'สร้างกลุ่ม',
   'Domains and addresses': 'โดเมนและที่อยู่อีเมล',
   'Add': 'เพิ่ม',
-  '@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.': '@abc.com สำหรับทุกคนที่ abc.com หรือที่อยู่เดียว เช่น john@smith.com ทุกบทสนทนาที่มีอีเมลจากรายชื่อเหล่านี้จะแสดงในกลุ่มเอง',
+  '@abc.com for everyone at abc.com, or one address such as john@smith.com. You can paste a whole list at once. Every conversation with mail from one of them shows in the group by itself.': '@abc.com สำหรับทุกคนที่ abc.com หรือที่อยู่เดียว เช่น john@smith.com วางทั้งรายชื่อพร้อมกันได้ ทุกบทสนทนาที่มีอีเมลจากรายชื่อเหล่านี้จะแสดงในกลุ่มเอง',
   'Name': 'ชื่อ',
   'Delete the group “{name}”?': 'ลบกลุ่ม “{name}” หรือไม่',
   'Only the group goes. The conversations and their mail stay as they are.': 'ลบเฉพาะกลุ่ม บทสนทนาและอีเมลยังอยู่เหมือนเดิม',
@@ -606,6 +618,7 @@ export const TH = {
 
 /** Errors and warnings the server sends in English (src/server.js, src/mail/, demo/server.js). */
 export const TH_SERVER = {
+  'A group can have up to 1,000 domains and addresses.': 'กลุ่มหนึ่งมีโดเมนและที่อยู่อีเมลได้ไม่เกิน 1,000 รายการ',
   'There is already a folder with this name here.': 'มีโฟลเดอร์ชื่อนี้อยู่ตรงนี้แล้ว',
   'Folders can be nested up to 8 levels.': 'ซ้อนโฟลเดอร์ได้ไม่เกิน 8 ชั้น',
   'A folder cannot be moved into itself.': 'ย้ายโฟลเดอร์เข้าไปในตัวเองไม่ได้',

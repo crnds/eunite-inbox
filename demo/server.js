@@ -4,7 +4,7 @@ import { listArrivals, listConversations, listTagged, listGrouped, listFiled, se
 import { parseQuery, localOnly } from '../src/mail/query.js';
 import { excerpt } from '../src/mail/excerpt.js';
 import { mailFileNames, mailList } from '../src/mail/forward.js';
-import { normalizeMember, isTeamMember } from '../src/mail/groups.js';
+import { normalizeMember, isTeamMember, MAX_MEMBERS } from '../src/mail/groups.js';
 import { replyRecipients } from '../src/mail/recipients.js';
 import { TEXT_SIZES } from '../src/mail/text-sizes.js';
 import { TEXT_COLORS } from '../src/mail/text-colors.js';
@@ -281,12 +281,15 @@ function answerGroups(method, path, body) {
     if (n.length > 40) throw new Refusal(400, 'Group names can be up to 40 characters.');
     return n;
   };
-  const members = (list = []) => [...new Set(list.map((text) => {
-    const m = normalizeMember(text);
-    if (!m) throw new Refusal(400, `“${String(text).trim()}” is not a domain like @abc.com or an email address like john@abc.com.`);
-    if (isTeamMember(m, config.teamDomains)) throw new Refusal(400, `${m} is your team’s own address, so it would match almost every conversation.`);
-    return m;
-  }))].sort();
+  const members = (list = []) => {
+    if (list.length > MAX_MEMBERS) throw new Refusal(400, 'A group can have up to 1,000 domains and addresses.');
+    return [...new Set(list.map((text) => {
+      const m = normalizeMember(text);
+      if (!m) throw new Refusal(400, `“${String(text).trim()}” is not a domain like @abc.com or an email address like john@abc.com.`);
+      if (isTeamMember(m, config.teamDomains)) throw new Refusal(400, `${m} is your team’s own address, so it would match almost every conversation.`);
+      return m;
+    }))].sort();
+  };
   const filterOf = (f, was = { awaiting: false, answered: false }) => (f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was);
   const taken = (name, except) => groups.some((g) => g.id !== except && g.name.toLowerCase() === name.toLowerCase());
   if (path === 'groups' && method === 'GET') return { items: [...groups].sort(byName) };

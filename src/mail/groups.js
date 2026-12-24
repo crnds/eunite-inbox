@@ -5,6 +5,9 @@
 const DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const LOCAL = /^[a-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}$/;
 
+/** How many members a group can have. The page has the same number (public/js/members.js). */
+export const MAX_MEMBERS = 1000;
+
 const domainOf = (address) => address.slice(address.lastIndexOf('@') + 1);
 
 /** '@abc.com', 'abc.com' and 'ABC.com ' become '@abc.com'; 'John@Smith.com' becomes 'john@smith.com'. Null if neither. */

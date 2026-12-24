@@ -492,6 +492,12 @@ test('groups: the team defaults, then every conversation with a domain or an add
   assert.equal((await ann.request('POST', '/api/groups', { name: 'abc', members: [] })).status, 409);
   const made = await ann.request('POST', '/api/groups', { name: 'Smith', members: ['smith.test'] });
   assert.deepEqual(made.body.members, ['@smith.test']);
+  // Long lists: up to 1,000, also when the addresses are long.
+  const staff = (n) => Array.from({ length: n }, (_, i) => `person-with-a-rather-long-name-${String(i).padStart(4, '0')}@a-client-with-a-long-name.test`);
+  const long = await ann.request('PATCH', `/api/groups/${made.body.id}`, { members: staff(1000) });
+  assert.deepEqual(long.body.members, staff(1000));
+  const over = await ann.request('PATCH', `/api/groups/${made.body.id}`, { members: staff(1001) });
+  assert.deepEqual([over.status, over.body.error], [400, 'A group can have up to 1,000 domains and addresses.']);
 
   // Bob has his own groups (the same defaults) and cannot reach Ann's.
   assert.deepEqual((await bob.get('/api/groups')).body.items.map((g) => g.name), ['@abc.test', '@other.test']);

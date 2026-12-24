@@ -17,6 +17,9 @@ export const EN = {
   '{n} new folders': { one: '1 new folder', other: '{n} new folders' },
   '{n} conversations moved to {where}': { one: '1 conversation moved to {where}', other: '{n} conversations moved to {where}' },
   '{n} reply templates': { one: '1 reply template', other: '{n} reply templates' },
+  '{n} members': { one: '1 member', other: '{n} members' },
+  '{n} were already in this group.': { one: '1 was already in this group.', other: '{n} were already in this group.' },
+  'Added {n} members.': { one: 'Added 1 member.', other: 'Added {n} members.' },
   '{n} seconds': { one: '1 second', other: '{n} seconds' },
   'It is removed from {n} conversations. The conversations and their mail stay as they are.': {
     one: 'It is removed from 1 conversation. The conversations and their mail stay as they are.',

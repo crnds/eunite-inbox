@@ -1,12 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeMember, isTeamMember, outsideAddresses, inGroup, groupFinder } from '../../src/mail/groups.js';
+import { normalizeMember, isTeamMember, outsideAddresses, inGroup, groupFinder, MAX_MEMBERS } from '../../src/mail/groups.js';
+import { readMembers, MAX_MEMBERS as MAX_IN_PAGE } from '../../public/js/members.js';
 
 test('members are a domain or one address, written one way', () => {
   assert.equal(normalizeMember('@crg.co.th'), '@crg.co.th');
   assert.equal(normalizeMember(' CRG.co.th '), '@crg.co.th', 'the @ may be left out');
   assert.equal(normalizeMember('John@Smith.com'), 'john@smith.com');
   for (const bad of ['', '@', 'abc', '@abc', 'john@', 'john@abc', 'a b@abc.com', '@-abc.com', 'abc..com', null]) assert.equal(normalizeMember(bad), null, String(bad));
+});
+
+test('a pasted list gives its addresses and domains, and what is neither', () => {
+  const read = (text) => { const { members, wrong } = readMembers(text); return [members, wrong]; };
+  assert.deepEqual(read('Ann@ABC.com'), [['ann@abc.com'], []]);
+  assert.deepEqual(read('ABC.com'), [['@abc.com'], []]);
+  assert.deepEqual(read('ann@abc.com\r\nbob@abc.com\n\nann@ABC.com\n'), [['ann@abc.com', 'bob@abc.com'], []], 'a column, each once');
+  assert.deepEqual(read('ann@abc.com, bob@abc.com; @xyz.com kim@abc.com'), [['ann@abc.com', 'bob@abc.com', '@xyz.com', 'kim@abc.com'], []]);
+  assert.deepEqual(read('Ann Lee <ann@abc.com>; "Lee, Bob" <bob@abc.com>, mailto:kim@abc.com.'), [['ann@abc.com', 'bob@abc.com', 'kim@abc.com'], []], 'names beside an address are not mistakes');
+  assert.deepEqual(read('Mr.Ann\tann@abc.com\nMr.Bob\tbob@abc.com'), [['ann@abc.com', 'bob@abc.com'], []], 'two columns: Mr.Ann is a name, not a domain');
+  assert.deepEqual(read('E-mail\nann@abc.com\njohn@abc\n'), [['ann@abc.com'], ['E-mail', 'john@abc']]);
+  assert.deepEqual(read('abc.com xyz.com'), [['@abc.com', '@xyz.com'], []]);
+  assert.deepEqual(read('  '), [[], []]);
+});
+
+test('the page and the server agree on what a member is, and how many a group holds', () => {
+  for (const text of ['@crg.co.th', 'CRG.co.th', 'John@Smith.com', "o'brien@abc.com", 'a+b@abc.com', 'abc', '@abc', 'john@', 'john@abc', '@-abc.com', 'abc..com', 'a@b@abc.com']) {
+    assert.deepEqual(readMembers(text).members, [normalizeMember(text)].filter(Boolean), text);
+  }
+  assert.equal(MAX_IN_PAGE, MAX_MEMBERS);
 });
 
 test('the team domain cannot be a member', () => {

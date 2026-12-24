@@ -786,11 +786,25 @@ button.danger-link { color: var(--danger-text); }
 .shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1.25rem; align-items: center; }
 .shortcuts dt { display: flex; gap: .25rem; }
 kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: var(--radius-small); background: var(--surface-alt); color: var(--text); font: 600 .75rem/1.125rem var(--body); text-align: center; white-space: nowrap; }
-/* Group dialog: its domains and addresses as chips, and the field to add one. */
-.member-list { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0; padding: 0; list-style: none; }
-.member { --tag: var(--tag-gray); max-width: 100%; }
+/* Group dialog: made for hundreds of domains and addresses. The list scrolls by itself, so the title, Cancel and Save stay in view. */
+.group-dialog .dialog-form { grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.group-dialog .dialog-body { grid-template-columns: minmax(0, 1fr); align-content: start; min-height: 0; margin-inline: -1.5rem; padding: 0 1.5rem .25rem; overflow-y: auto; }
+.member-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+.member-count { color: var(--text-2); font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .member-add { display: flex; gap: .5rem; }
 .member-add button { flex: none; }
+.member-message { overflow-wrap: anywhere; font-size: .8125rem; }
+.member-message:empty { display: none; }
+/* Two columns where they fit. The height ends in the middle of a row, which shows that there is more. In a low window the list gives way first,
+   down to three and a half rows; then the dialog's middle scrolls. */
+.member-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); align-content: start; column-gap: .5rem; min-height: 2.5rem; max-height: 19.25rem; margin: 0; padding: .25rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius-small); list-style: none; }
+.member-list:has(> :nth-child(8)) { min-height: 7.25rem; }
+@media (max-width: 640px) { .member-list:has(> :nth-child(8)) { min-height: 11.25rem; } } /* one column */
+.member { --tag: var(--tag-gray); display: flex; align-items: center; gap: .5rem; min-width: 0; min-height: 2rem; padding: 0 .75rem 0 .5rem; border-radius: var(--radius-small); color: var(--text); font-size: .8125rem; }
+.member .chip-name { flex: 1; }
+.member:hover { background: var(--hover); }
+.member.fresh { background: var(--surface-alt); }
+.member-none { grid-column: 1 / -1; padding: .375rem .5rem; }
 .member-hint + label { margin-top: .75rem; }
 .group-filter { display: grid; gap: .375rem; margin-top: .75rem; }
 .group-filter legend { margin-bottom: .375rem; font-weight: 500; }

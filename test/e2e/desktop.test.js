@@ -251,6 +251,55 @@ test('groups: the team defaults above Tags; a new group finds the client by doma
   await row.waitFor();
 });
 
+test('a group with hundreds of addresses: pasted at once, found by typing, and Save stays in view', async () => {
+  const staff = Array.from({ length: 300 }, (_, i) => `staff${String(i).padStart(3, '0')}@big.test`);
+  const field = page.getByLabel('Domains and addresses');
+  const rows = page.locator('.member-list .member:visible');
+  await page.getByRole('button', { name: 'New group' }).click();
+  await field.evaluate((el, text) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', text);
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, `E-mail\r\n${staff.join('\r\n')}\r\n${staff[0]}\r\n`);
+  await page.getByText('Added 300 members. Not a domain or an address: E-mail').waitFor();
+  await page.getByText('300 members', { exact: true }).waitFor();
+  await page.getByLabel('Name').fill('Big client');
+  const save = await page.getByRole('button', { name: 'Create group' }).boundingBox();
+  assert.ok(save.y + save.height <= await page.evaluate(() => innerHeight), 'the button is inside the window');
+
+  // Typing finds; Esc empties the field and leaves the dialog open; the focus goes on to the next ×.
+  await field.fill('STAFF12');
+  await page.getByText('10 of 300', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Remove staff123@big.test' }).click();
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Remove staff124@big.test');
+  assert.equal(await rows.count(), 9);
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Remove staff122@big.test');
+  await field.press('Escape');
+  await page.getByText('299 members', { exact: true }).waitFor();
+
+  // Half an address is told at once. A domain that may only be a search is not added by Save.
+  await field.fill('john@abc');
+  await field.press('Enter');
+  await page.getByText('“john@abc” is not complete.').waitFor();
+  await field.fill('big.test');
+  await page.getByRole('button', { name: 'Create group' }).click();
+  await page.getByText('“big.test” is still in the field.').waitFor();
+  await field.fill('staff00'); // a search: Save leaves it alone
+  await page.getByRole('button', { name: 'Create group' }).click();
+  await page.getByRole('heading', { name: 'Big client' }).waitFor();
+
+  await page.getByRole('button', { name: 'Options for group Big client' }).click();
+  await page.getByRole('button', { name: 'Edit group' }).click();
+  await page.getByText('299 members', { exact: true }).waitFor();
+  assert.equal(await rows.count(), 299);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Options for group Big client' }).click();
+  await page.getByRole('button', { name: 'Delete group' }).click();
+  await page.locator('dialog').getByRole('button', { name: 'Delete group' }).click();
+  await page.locator('nav').getByRole('link', { name: /Big client/ }).waitFor({ state: 'detached' });
+});
+
 test('All mail lists every conversation with its category', async () => {
   await page.locator('nav').getByRole('link', { name: 'All mail' }).click();
   await page.getByRole('heading', { name: 'All mail' }).waitFor();

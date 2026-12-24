@@ -19,6 +19,9 @@
     "{n} new folders": { one: "1 new folder", other: "{n} new folders" },
     "{n} conversations moved to {where}": { one: "1 conversation moved to {where}", other: "{n} conversations moved to {where}" },
     "{n} reply templates": { one: "1 reply template", other: "{n} reply templates" },
+    "{n} members": { one: "1 member", other: "{n} members" },
+    "{n} were already in this group.": { one: "1 was already in this group.", other: "{n} were already in this group." },
+    "Added {n} members.": { one: "Added 1 member.", other: "Added {n} members." },
     "{n} seconds": { one: "1 second", other: "{n} seconds" },
     "It is removed from {n} conversations. The conversations and their mail stay as they are.": {
       one: "It is removed from 1 conversation. The conversations and their mail stay as they are.",
@@ -335,14 +338,26 @@
     "Cancelled. The mail is back in Drafts.": "ยกเลิกแล้ว อีเมลกลับไปอยู่ในฉบับร่าง",
     // ---- groups, tags and reply templates ----
     "e.g. @abc.com or ABC Company": "เช่น @abc.com หรือ บริษัท ABC",
-    "@abc.com or john@abc.com": "@abc.com หรือ john@abc.com",
+    "Add or find: @abc.com, john@abc.com": "เพิ่มหรือค้นหา: @abc.com, john@abc.com",
     "Members": "สมาชิก",
-    "No members yet. Add a domain or an address below.": "ยังไม่มีสมาชิก เพิ่มโดเมนหรือที่อยู่อีเมลด้านล่าง",
+    "No members yet. Add a domain or an address above.": "ยังไม่มีสมาชิก เพิ่มโดเมนหรือที่อยู่อีเมลด้านบน",
+    "{n} members": "{n} รายการ",
+    "{found} of {total}": "{found} จาก {total}",
+    "Not in this group yet. Press Enter to add it.": "ยังไม่อยู่ในกลุ่มนี้ กด Enter เพื่อเพิ่ม",
+    "No member matches.": "ไม่พบรายการที่ตรงกัน",
+    "Added {name}.": "เพิ่ม {name} แล้ว",
+    "Added {n} members.": "เพิ่มแล้ว {n} รายการ",
+    "{name} is already in this group.": "{name} อยู่ในกลุ่มนี้แล้ว",
+    "{n} were already in this group.": "มีอยู่ในกลุ่มแล้ว {n} รายการ",
+    "Not a domain or an address: {list}": "ไม่ใช่โดเมนหรือที่อยู่อีเมล: {list}",
+    "“{text}” is not complete. Write a domain like @abc.com or an address like john@abc.com.": "“{text}” ยังไม่ครบ พิมพ์โดเมนแบบ @abc.com หรือที่อยู่อีเมลแบบ john@abc.com",
+    "“{text}” is still in the field. Press Add to put it in the group, or clear the field.": "“{text}” ยังอยู่ในช่อง กดเพิ่มเพื่อใส่ในกลุ่ม หรือลบข้อความในช่อง",
+    "A group can have up to {max} domains and addresses. With these it would have {total}.": "กลุ่มหนึ่งมีโดเมนและที่อยู่อีเมลได้ไม่เกิน {max} รายการ ถ้าเพิ่มชุดนี้จะเป็น {total} รายการ",
     "Save": "บันทึก",
     "Create group": "สร้างกลุ่ม",
     "Domains and addresses": "โดเมนและที่อยู่อีเมล",
     "Add": "เพิ่ม",
-    "@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.": "@abc.com สำหรับทุกคนที่ abc.com หรือที่อยู่เดียว เช่น john@smith.com ทุกบทสนทนาที่มีอีเมลจากรายชื่อเหล่านี้จะแสดงในกลุ่มเอง",
+    "@abc.com for everyone at abc.com, or one address such as john@smith.com. You can paste a whole list at once. Every conversation with mail from one of them shows in the group by itself.": "@abc.com สำหรับทุกคนที่ abc.com หรือที่อยู่เดียว เช่น john@smith.com วางทั้งรายชื่อพร้อมกันได้ ทุกบทสนทนาที่มีอีเมลจากรายชื่อเหล่านี้จะแสดงในกลุ่มเอง",
     "Name": "ชื่อ",
     "Delete the group “{name}”?": "ลบกลุ่ม “{name}” หรือไม่",
     "Only the group goes. The conversations and their mail stay as they are.": "ลบเฉพาะกลุ่ม บทสนทนาและอีเมลยังอยู่เหมือนเดิม",
@@ -622,6 +637,7 @@
     "Cancelled. The mail is in Trash.": "ยกเลิกแล้ว อีเมลอยู่ในถังขยะ"
   };
   var TH_SERVER = {
+    "A group can have up to 1,000 domains and addresses.": "กลุ่มหนึ่งมีโดเมนและที่อยู่อีเมลได้ไม่เกิน 1,000 รายการ",
     "There is already a folder with this name here.": "มีโฟลเดอร์ชื่อนี้อยู่ตรงนี้แล้ว",
     "Folders can be nested up to 8 levels.": "ซ้อนโฟลเดอร์ได้ไม่เกิน 8 ชั้น",
     "A folder cannot be moved into itself.": "ย้ายโฟลเดอร์เข้าไปในตัวเองไม่ได้",
@@ -1078,6 +1094,7 @@
   // src/mail/groups.js
   var DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
   var LOCAL = /^[a-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}$/;
+  var MAX_MEMBERS = 1e3;
   var domainOf2 = (address) => address.slice(address.lastIndexOf("@") + 1);
   function normalizeMember(text) {
     const value = String(text ?? "").trim().toLowerCase();
@@ -1090,8 +1107,8 @@
     const domain = value.slice(at2 + 1);
     return LOCAL.test(local) && DOMAIN.test(domain) ? `${local}@${domain}` : null;
   }
-  function isTeamMember(member, teamDomains = []) {
-    const domain = member.startsWith("@") ? member.slice(1) : domainOf2(member);
+  function isTeamMember(member2, teamDomains = []) {
+    const domain = member2.startsWith("@") ? member2.slice(1) : domainOf2(member2);
     return teamDomains.some((t2) => domain === t2 || domain.endsWith(`.${t2}`) || t2.endsWith(`.${domain}`));
   }
   function outsideAddresses(messages, { self, teamDomains = [] }) {
@@ -2014,12 +2031,15 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (n.length > 40) throw new Refusal(400, "Group names can be up to 40 characters.");
       return n;
     };
-    const members = (list = []) => [...new Set(list.map((text) => {
-      const m = normalizeMember(text);
-      if (!m) throw new Refusal(400, `“${String(text).trim()}” is not a domain like @abc.com or an email address like john@abc.com.`);
-      if (isTeamMember(m, config.teamDomains)) throw new Refusal(400, `${m} is your team’s own address, so it would match almost every conversation.`);
-      return m;
-    }))].sort();
+    const members = (list = []) => {
+      if (list.length > MAX_MEMBERS) throw new Refusal(400, "A group can have up to 1,000 domains and addresses.");
+      return [...new Set(list.map((text) => {
+        const m = normalizeMember(text);
+        if (!m) throw new Refusal(400, `“${String(text).trim()}” is not a domain like @abc.com or an email address like john@abc.com.`);
+        if (isTeamMember(m, config.teamDomains)) throw new Refusal(400, `${m} is your team’s own address, so it would match almost every conversation.`);
+        return m;
+      }))].sort();
+    };
     const filterOf = (f, was = { awaiting: false, answered: false }) => f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was;
     const taken = (name, except) => groups.some((g) => g.id !== except && g.name.toLowerCase() === name.toLowerCase());
     if (path === "groups" && method === "GET") return { items: [...groups].sort(byName) };
@@ -5000,18 +5020,198 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     return picker;
   }
 
+  // public/js/members.js
+  var DOMAIN2 = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+  var LOCAL2 = /^[a-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}$/;
+  var MAX_MEMBERS2 = 1e3;
+  function member(word) {
+    const at2 = word.lastIndexOf("@");
+    const domain = word.slice(at2 + 1);
+    if (!DOMAIN2.test(domain)) return null;
+    if (at2 <= 0) return `@${domain}`;
+    return LOCAL2.test(word.slice(0, at2)) ? word : null;
+  }
+  function readMembers(text) {
+    const members = /* @__PURE__ */ new Set();
+    const wrong = /* @__PURE__ */ new Set();
+    for (const line of text.split(/[\r\n]+/)) {
+      const hasAddress = line.includes("@");
+      for (const part of line.split(/[,;]/)) {
+        const words3 = part.split(/[\s<>()[\]"]+/).map((w) => w.replace(/^mailto:/i, "").replace(/\.+$/, "")).filter(Boolean);
+        const addresses = words3.filter((w) => w.includes("@"));
+        const domains = words3.every((w) => member(w.toLowerCase())) ? words3 : [words3.join(" ")];
+        for (const word of addresses.length ? addresses : domains) {
+          const found = member(word.toLowerCase());
+          if (found) members.add(found);
+          else if (addresses.length || !hasAddress) wrong.add(word);
+        }
+      }
+    }
+    return { members: [...members], wrong: [...wrong] };
+  }
+
   // public/js/groups.js
-  var tidy = (text) => {
-    const value = text.trim().toLowerCase();
-    return !value || value.includes("@") ? value : `@${value}`;
-  };
+  function memberList(start2, { onAdd }) {
+    let members = [...start2];
+    const rows = /* @__PURE__ */ new Map();
+    const entry = h("input", { id: "group-member", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: t("Add or find: @abc.com, john@abc.com"), "aria-describedby": "group-member-hint" });
+    const count = h("span", { class: "member-count", role: "status" });
+    const message = h("p", { class: "member-message", role: "status" });
+    const nothing = h("li", { class: "hint member-none" });
+    const list = h("ul", { class: "member-list", "aria-label": t("Members") });
+    const shown = () => members.filter((m) => !rows.get(m).hidden);
+    const removeButton = (m) => rows.get(m).querySelector("button");
+    const current = (m) => {
+      for (const el of list.querySelectorAll('button[tabindex="0"]')) el.setAttribute("tabindex", "-1");
+      if (m) removeButton(m).setAttribute("tabindex", "0");
+    };
+    const say = (text = "", bad = false) => {
+      message.textContent = text;
+      message.classList.toggle("problem", bad);
+    };
+    const find = () => {
+      const typed = entry.value.trim().toLowerCase();
+      const wanted = /[\s,;]/.test(typed) ? "" : typed;
+      if (!wanted) list.style.removeProperty("min-height");
+      else if (!list.style.minHeight) list.style.minHeight = `${list.offsetHeight}px`;
+      for (const [m, row2] of rows) row2.hidden = !m.includes(wanted);
+      const found = shown();
+      count.textContent = wanted && members.length ? t("{found} of {total}", { found: found.length, total: members.length }) : t("{n} members", { n: members.length });
+      nothing.hidden = found.length > 0;
+      if (!found.length) {
+        nothing.textContent = !wanted ? t("No members yet. Add a domain or an address above.") : readMembers(wanted).members.length ? t("Not in this group yet. Press Enter to add it.") : t("No member matches.");
+      }
+      current(found[0]);
+      return wanted ? found : [];
+    };
+    const remove = (m) => {
+      const before = shown();
+      const at2 = before.indexOf(m);
+      members = members.filter((other) => other !== m);
+      rows.get(m).remove();
+      rows.delete(m);
+      find();
+      say();
+      const next = before[at2 + 1] ?? before[at2 - 1];
+      if (!next) {
+        entry.focus();
+        return;
+      }
+      current(next);
+      removeButton(next).focus({ preventScroll: true });
+      rows.get(next).scrollIntoView({ block: "nearest" });
+    };
+    const row = (m, fresh) => h(
+      "li",
+      { class: fresh ? "member fresh" : "member" },
+      h("span", { class: "chip-name", title: m }, m),
+      h("button", { type: "button", class: "chip-remove", tabindex: "-1", title: t("Remove"), "aria-label": t("Remove {name}", { name: m }), onclick: () => remove(m) }, icon("close"))
+    );
+    const add = (text) => {
+      const read3 = readMembers(text);
+      if (!read3.members.length && !read3.wrong.length) return true;
+      const added = read3.members.filter((m) => !rows.has(m));
+      const known = read3.members.length - added.length;
+      if (members.length + added.length > MAX_MEMBERS2) {
+        say(t("A group can have up to {max} domains and addresses. With these it would have {total}.", { max: MAX_MEMBERS2.toLocaleString("en"), total: (members.length + added.length).toLocaleString("en") }), true);
+        return false;
+      }
+      if (read3.wrong.length === 1 && !read3.members.length) {
+        say(t("“{text}” is not complete. Write a domain like @abc.com or an address like john@abc.com.", { text: read3.wrong[0] }), true);
+        return false;
+      }
+      members = [...added, ...members];
+      const made2 = added.map((m) => {
+        const el = row(m, true);
+        rows.set(m, el);
+        return el;
+      });
+      list.prepend(...made2);
+      if (added.length) onAdd(added[0]);
+      entry.value = "";
+      find();
+      list.scrollTop = 0;
+      say([
+        added.length === 1 ? t("Added {name}.", { name: added[0] }) : added.length > 1 && t("Added {n} members.", { n: added.length }),
+        known === 1 && !added.length ? t("{name} is already in this group.", { name: read3.members[0] }) : known > 0 && t("{n} were already in this group.", { n: known }),
+        read3.wrong.length > 0 && t("Not a domain or an address: {list}", { list: read3.wrong.slice(0, 5).join(", ") + (read3.wrong.length > 5 ? "…" : "") })
+      ].filter(Boolean).join(" "), read3.wrong.length > 0);
+      return true;
+    };
+    const addTyped = () => {
+      if (readMembers(entry.value).members.length || !find().length) add(entry.value);
+      entry.focus();
+    };
+    entry.addEventListener("input", () => {
+      say();
+      find();
+    });
+    entry.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        addTyped();
+      } else if (event.key === "Escape" && entry.value) {
+        event.preventDefault();
+        entry.value = "";
+        say();
+        find();
+      }
+    });
+    entry.addEventListener("paste", (event) => {
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!/[\s,;]/.test(text.trim())) return;
+      event.preventDefault();
+      add(text);
+    });
+    list.addEventListener("keydown", (event) => {
+      const step2 = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+      if (!step2 || !event.target.matches(".chip-remove")) return;
+      event.preventDefault();
+      const all = shown();
+      const next = all[all.findIndex((m) => removeButton(m) === event.target) + step2];
+      if (next) {
+        current(next);
+        removeButton(next).focus();
+      }
+    });
+    for (const m of members) rows.set(m, row(m, false));
+    list.append(...rows.values(), nothing);
+    find();
+    return {
+      entry,
+      members: () => members,
+      /**
+       * Before saving: a complete new member still in the field counts, and a search is left alone. "abc.com" with people from
+       * abc.com in the list may be either, and a whole domain is too much to add by mistake: the agent says. False: do not save yet.
+       */
+      finish() {
+        const typed = entry.value.trim();
+        if (!typed) return true;
+        const read3 = readMembers(typed);
+        const added = read3.members.filter((m) => !rows.has(m));
+        const found = find().length > 0;
+        if (found && !added.length) return true;
+        if (found && added[0].startsWith("@")) say(t("“{text}” is still in the field. Press Add to put it in the group, or clear the field.", { text: typed }), true);
+        else if (add(typed) && !read3.wrong.length) return true;
+        entry.focus();
+        return false;
+      },
+      element: [
+        h("div", { class: "member-head" }, h("label", { for: "group-member" }, t("Domains and addresses")), count),
+        h("div", { class: "member-add" }, entry, h("button", { type: "button", onclick: addTyped }, icon("plus"), t("Add"))),
+        message,
+        list,
+        h("p", { class: "hint member-hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. You can paste a whole list at once. Every conversation with mail from one of them shows in the group by itself."))
+      ]
+    };
+  }
   function editGroup({ group = null } = {}) {
     return new Promise((resolve) => {
       let saved = null;
-      const members = [...group?.members ?? []];
       const name = h("input", { id: "group-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: group?.name ?? "", placeholder: t("e.g. @abc.com or ABC Company") });
-      const entry = h("input", { id: "group-member", type: "text", autocomplete: "off", spellcheck: "false", placeholder: t("@abc.com or john@abc.com"), "aria-describedby": "group-member-hint" });
-      const chips = h("ul", { class: "member-list", "aria-label": t("Members") });
+      const members = memberList(group?.members ?? [], { onAdd: (first) => {
+        if (!name.value.trim()) name.value = first;
+      } });
       const box = (id, checked, label, hint) => {
         const input = h("input", { type: "checkbox", id, checked: Boolean(checked), "aria-describedby": `${id}-hint` });
         return { input, element: [h("label", { class: "check-line", for: id }, input, label), h("p", { class: "hint", id: `${id}-hint` }, hint)] };
@@ -5019,41 +5219,13 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const awaiting = box("group-awaiting", group?.filter?.awaiting, t("Waiting for Respond"), t("The client wrote last and is waiting for your reply."));
       const answered = box("group-answered", group?.filter?.answered, t("Responded"), t("You or a colleague wrote last, however long ago."));
       const colours = colorPicker(group?.color ?? "gray");
-      const draw = () => chips.replaceChildren(...members.length ? members.map((m) => h(
-        "li",
-        { class: "chip member" },
-        h("span", { class: "chip-name" }, m),
-        h("button", { type: "button", class: "chip-remove", title: t("Remove"), "aria-label": t("Remove {name}", { name: m }), onclick: () => {
-          members.splice(members.indexOf(m), 1);
-          draw();
-          entry.focus();
-        } }, icon("close"))
-      )) : [h("li", { class: "hint" }, t("No members yet. Add a domain or an address below."))]);
-      const add = () => {
-        const member = tidy(entry.value);
-        if (!member) return false;
-        if (!members.includes(member)) members.push(member);
-        if (!name.value.trim()) name.value = member;
-        entry.value = "";
-        draw();
-        return true;
-      };
-      entry.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter") return;
-        event.preventDefault();
-        add();
-      });
       openDialog({
         title: group ? t("Edit group") : t("New group"),
         submit: group ? t("Save") : t("Create group"),
+        wide: true,
+        kind: "group-dialog",
         body: [
-          h("label", { for: "group-member" }, t("Domains and addresses")),
-          chips,
-          h("div", { class: "member-add" }, entry, h("button", { type: "button", onclick: () => {
-            add();
-            entry.focus();
-          } }, icon("plus"), t("Add"))),
-          h("p", { class: "hint member-hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.")),
+          ...members.element,
           h("label", { for: "group-name" }, t("Name")),
           name,
           colours.element,
@@ -5067,14 +5239,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           )
         ],
         async onSubmit() {
-          add();
-          const body = { name: name.value, color: colours.value(), members, filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
+          if (!members.finish()) return false;
+          const body = { name: name.value, color: colours.value(), members: members.members(), filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
           saved = group ? await api("PATCH", `groups/${group.id}`, body) : await api("POST", "groups", body);
+          return true;
         },
         onClose: () => resolve(saved)
       });
-      draw();
-      (group ? name : entry).focus();
+      (group ? name : members.entry).focus();
     });
   }
   function deleteGroup(group) {
