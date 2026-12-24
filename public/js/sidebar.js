@@ -16,12 +16,14 @@ import { refresh } from './live.js';
 // ---- main screen ----
 
 const wideScreen = () => matchMedia('(min-width: 1180px)').matches;
-const phone = () => !matchMedia('(min-width: 900px)').matches;
+export const phone = () => !matchMedia('(min-width: 900px)').matches;
 
 /** Wide windows: full or icon-only sidebar, as the agent chose. Medium: icons, opening over the list. Phone: a drawer. */
 export function updateNav() {
   if (!app.ui) return;
   const { classList } = app.ui.shell;
+  const [from, to] = phone() ? [app.ui.end, app.ui.drawerEnd] : [app.ui.drawerEnd, app.ui.end];
+  to.append(...from.querySelectorAll(':scope > .fetch, :scope > .icon-button, :scope > .avatar')); // the buttons themselves, so a fetch goes on spinning
   if (wideScreen()) { drawerSlide?.cancel(); classList.remove('nav-open'); }
   const slim = wideScreen() ? classList.contains('nav-collapsed') : !phone() && !classList.contains('nav-open');
   classList.toggle('slim', slim);

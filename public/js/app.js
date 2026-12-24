@@ -16,7 +16,7 @@ import { recentSearches } from './recent-searches.js';
 import './scrollbars.js';
 import { app, SUPPORT, HOME, selected, unanswered } from './state.js';
 import { go, navigate, newMail } from './navigation.js';
-import { updateNav, toggleNav, drawerOpen, closeDrawer, loadGroups, newGroup, loadTags, newTag, loadFolders, loadInboxTotal } from './sidebar.js';
+import { phone, updateNav, toggleNav, drawerOpen, closeDrawer, loadGroups, newGroup, loadTags, newTag, loadFolders, loadInboxTotal } from './sidebar.js';
 import { loadUserFolders, newFolder } from './own-folders.js';
 import { drawList, DROP_TARGETS, acceptDrops, step, focusRow, scoped, searchLists } from './list.js';
 import { syncPicks, bulkMove, bulkForward, toggleUnread, move } from './batch.js';
@@ -137,6 +137,8 @@ async function start() {
     reading: h('main', { class: 'reading' }),
     lastFetch: h('span', { class: 'last-fetch' }),
     fetch: h('button', { type: 'button', class: 'icon-button fetch', title: t('Fetch new mail'), 'aria-label': t('Fetch new mail'), onclick: fetchNow }, icon('refresh')),
+    end: h('div', { class: 'topbar-end' }),          // fetch, Settings and the account: in the top bar,
+    drawerEnd: h('div', { class: 'drawer-end' }),    // on a phone at the bottom of the drawer (updateNav), so the search has room
     shell: null,
   };
   app.lastSync = app.settings.lastSync;
@@ -157,10 +159,7 @@ async function start() {
         h('button', { type: 'button', class: 'icon-button small clear-search', title: t('Clear search'), 'aria-label': t('Clear search'), onclick: () => { search.value = ''; search.focus(); if (app.state.category === 'search') go(`#/${HOME}`); } }, icon('close')),
         h('button', { type: 'button', class: 'icon-button small search-options-button', title: t('Search options'), 'aria-label': t('Search options'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
           onclick: (e) => openSearchOptions(e.currentTarget, searchForm, scoped(search.value.trim()), searchLists(), (q) => { search.value = q; if (q) go(`#/search/${encodeURIComponent(q)}`); }) }, icon('filter'))),
-      h('div', { class: 'topbar-end' },
-        updateButton(), app.ui.lastFetch, app.ui.fetch,
-        h('button', { type: 'button', class: 'icon-button', title: t('Settings'), 'aria-label': t('Settings'), onclick: () => openSettings(app.settings) }, icon('settings')),
-        h('button', { type: 'button', class: 'avatar', title: app.settings.email, 'aria-label': t('Account: {email}', { email: app.settings.email }), 'aria-haspopup': 'true', onclick: (e) => accountMenu(e.currentTarget) }, initial))),
+      app.ui.end),
     h('nav', { class: 'sidebar', id: 'sidebar', 'aria-label': t('Mail') },
       h('div', { class: 'categories' }, Object.values(links).map((l) => l.element)),
       app.ui.folderList,
@@ -170,10 +169,14 @@ async function start() {
       app.ui.userFolderList,
       h('div', { class: 'tags-head section-tags' }, h('h2', { class: 'nav-label' }, t('Tags')), addTag),
       app.ui.tagList,
-      h('p', { class: 'account-line nav-label', title: app.settings.email }, app.settings.email)),
+      h('p', { class: 'account-line nav-label', title: app.settings.email }, app.settings.email),
+      app.ui.drawerEnd),
     h('div', { class: 'scrim', onclick: closeDrawer }),
     h('section', { class: 'queue', id: 'list', 'aria-label': t('Conversations') }, app.ui.heading, app.ui.tools, app.ui.rows, app.ui.more),
     app.ui.reading, app.ui.banner);
+  app.ui.end.append(updateButton(), app.ui.lastFetch, app.ui.fetch,
+    h('button', { type: 'button', class: 'icon-button', title: t('Settings'), 'aria-label': t('Settings'), onclick: () => { if (phone() && drawerOpen()) { closeDrawer(); app.ui.menu.focus(); } openSettings(app.settings); } }, icon('settings')), // closing Settings gives the focus back to what is still there
+    h('button', { type: 'button', class: 'avatar', title: app.settings.email, 'aria-label': t('Account: {email}', { email: app.settings.email }), 'aria-haspopup': 'true', onclick: (e) => accountMenu(e.currentTarget) }, initial));
   const { shell } = app.ui;
   const [sidebar, queue] = [shell.querySelector('.sidebar'), shell.querySelector('.queue')];
   const room = () => shell.clientWidth - sidebar.getBoundingClientRect().width - 360; // keep the reading pane readable

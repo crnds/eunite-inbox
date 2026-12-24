@@ -5433,7 +5433,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       this.snoozeButton = h("button", { type: "button", "aria-haspopup": "true", onclick: () => snoozeMenu(this.snoozeButton, (until) => this.onMove(this.data, "snoozed", until)) }, icon("snooze"), t("Snooze"));
       this.tagButton = h("button", { type: "button", class: "tag-button", "aria-haspopup": "dialog", onclick: () => this.onPickTags(this.tagButton, this.data) }, icon("tag"), t("Tags"));
       this.folderButton = h("button", { type: "button", class: "tag-button folder-button", "aria-haspopup": "dialog", title: t("Move to a folder"), onclick: () => this.onPickFolder(this.folderButton, this.data) });
-      this.unreadButton = h("button", { type: "button", class: "tag-button", onclick: () => this.onUnread(this.data) });
       this.moreButton = h("button", { type: "button", class: "icon-button more-actions", title: t("More actions"), "aria-label": t("More actions"), "aria-haspopup": "true", onclick: () => this.#more() }, icon("more"));
       this.scheduled = h("div", { class: "scheduled-notes", role: "status", hidden: true });
       this.list = h("ol", { class: "turns" });
@@ -5448,7 +5447,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h("button", { type: "button", class: "back", onclick: onBack }, icon("back"), t("Back to list")),
           h("div", { class: "thread-title" }, this.title, this.chips),
           this.standing,
-          h("div", { class: "thread-actions" }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.unreadButton, this.moreButton)
+          h("div", { class: "thread-actions" }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.moreButton)
         ),
         this.scheduled,
         this.composeArea,
@@ -5463,12 +5462,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         openMenu(this.moreButton, t("More actions"), [{ label: t("Print"), icon: "print", run: () => this.print() }]);
         return;
       }
+      const { unread } = this.data;
       openMenu(this.moreButton, t("More actions"), [
+        this.data.status && { label: unread ? t("Mark read") : t("Mark unread"), icon: "new", run: () => this.onUnread({ ...this.data, unread }) },
         { label: t("Expand all"), icon: "expand", run: () => this.expandAll(true) },
         { label: t("Collapse all"), icon: "collapse", run: () => this.expandAll(false) },
         { label: t("Print"), icon: "print", run: () => this.print() },
         ...where
-      ]);
+      ].filter(Boolean));
     }
     /** Opens or collapses every mail; the newest one stays open. */
     expandAll(open) {
@@ -5490,9 +5491,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const folder = this.userFolder(conversation.userFolder);
       this.folderButton.replaceChildren(folder ? folderIcon(folder) : icon("folder"), h("span", { class: "chip-name" }, folder?.name ?? t("Folder")));
       this.tagButton.hidden = !conversation.status;
-      this.unreadButton.hidden = !conversation.status;
       this.snoozeButton.hidden = this.settings.support === false || !["new", "waiting", "responded", "other"].includes(conversation.status);
-      this.unreadButton.textContent = conversation.unread ? t("Mark read") : t("Mark unread");
       const focused = this.chips.contains(document.activeElement);
       this.chips.replaceChildren(...ids.map(this.tagById).filter(Boolean).map((tg) => tagChip(tg, () => this.onSetTags(conversation.id, ids.filter((x) => x !== tg.id)).then(() => this.tagButton.focus(), () => {
       }))));
@@ -6669,6 +6668,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   function updateNav() {
     if (!app.ui) return;
     const { classList } = app.ui.shell;
+    const [from, to] = phone() ? [app.ui.end, app.ui.drawerEnd] : [app.ui.drawerEnd, app.ui.end];
+    to.append(...from.querySelectorAll(":scope > .fetch, :scope > .icon-button, :scope > .avatar"));
     if (wideScreen()) {
       drawerSlide?.cancel();
       classList.remove("nav-open");
@@ -7475,6 +7476,10 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       reading: h("main", { class: "reading" }),
       lastFetch: h("span", { class: "last-fetch" }),
       fetch: h("button", { type: "button", class: "icon-button fetch", title: t("Fetch new mail"), "aria-label": t("Fetch new mail"), onclick: fetchNow }, icon("refresh")),
+      end: h("div", { class: "topbar-end" }),
+      // fetch, Settings and the account: in the top bar,
+      drawerEnd: h("div", { class: "drawer-end" }),
+      // on a phone at the bottom of the drawer (updateNav), so the search has room
       shell: null
     };
     app.lastSync = app.settings.lastSync;
@@ -7528,15 +7533,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
             })
           }, icon("filter"))
         ),
-        h(
-          "div",
-          { class: "topbar-end" },
-          updateButton(),
-          app.ui.lastFetch,
-          app.ui.fetch,
-          h("button", { type: "button", class: "icon-button", title: t("Settings"), "aria-label": t("Settings"), onclick: () => openSettings(app.settings) }, icon("settings")),
-          h("button", { type: "button", class: "avatar", title: app.settings.email, "aria-label": t("Account: {email}", { email: app.settings.email }), "aria-haspopup": "true", onclick: (e) => accountMenu(e.currentTarget) }, initial)
-        )
+        app.ui.end
       ),
       h(
         "nav",
@@ -7549,12 +7546,27 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
         app.ui.userFolderList,
         h("div", { class: "tags-head section-tags" }, h("h2", { class: "nav-label" }, t("Tags")), addTag),
         app.ui.tagList,
-        h("p", { class: "account-line nav-label", title: app.settings.email }, app.settings.email)
+        h("p", { class: "account-line nav-label", title: app.settings.email }, app.settings.email),
+        app.ui.drawerEnd
       ),
       h("div", { class: "scrim", onclick: closeDrawer }),
       h("section", { class: "queue", id: "list", "aria-label": t("Conversations") }, app.ui.heading, app.ui.tools, app.ui.rows, app.ui.more),
       app.ui.reading,
       app.ui.banner
+    );
+    app.ui.end.append(
+      updateButton(),
+      app.ui.lastFetch,
+      app.ui.fetch,
+      h("button", { type: "button", class: "icon-button", title: t("Settings"), "aria-label": t("Settings"), onclick: () => {
+        if (phone() && drawerOpen()) {
+          closeDrawer();
+          app.ui.menu.focus();
+        }
+        openSettings(app.settings);
+      } }, icon("settings")),
+      // closing Settings gives the focus back to what is still there
+      h("button", { type: "button", class: "avatar", title: app.settings.email, "aria-label": t("Account: {email}", { email: app.settings.email }), "aria-haspopup": "true", onclick: (e) => accountMenu(e.currentTarget) }, initial)
     );
     const { shell } = app.ui;
     const [sidebar, queue] = [shell.querySelector(".sidebar"), shell.querySelector(".queue")];

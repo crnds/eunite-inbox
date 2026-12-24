@@ -160,6 +160,43 @@ test('after the session ended during an action, signing in again brings a list t
   await row('Mail after signing in again').waitFor();
 });
 
+test('on a phone, Fetch, Settings and the account are at the bottom of the drawer; in a wide window in the top bar', async () => {
+  const size = page.viewportSize();
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await page.setViewportSize({ width: 390, height: 700 });
+  try {
+    await settings.waitFor({ state: 'hidden' });
+    assert.ok((await page.locator('.search input').boundingBox()).width > 220, 'the search has the room');
+    await page.getByRole('button', { name: 'Show or hide the menu' }).click();
+    await pause(500);
+    for (const button of [page.getByRole('button', { name: 'Fetch new mail' }), settings, page.getByRole('button', { name: /^Account/ })]) {
+      const box = await button.boundingBox();
+      assert.ok(box.y > 620 && box.y + box.height <= 700 && box.x >= 0, `at the bottom and on the screen: ${JSON.stringify(box)}`);
+    }
+    await page.getByRole('button', { name: /^Account/ }).click();
+    const menu = await page.locator('.popover[aria-label^="Account"]:not([data-leaving])').boundingBox();
+    assert.ok(menu.y >= 0 && menu.y + menu.height <= 700, 'its menu fits');
+    await page.keyboard.press('Escape');
+    if (!await page.locator('.nav-open').count()) await page.getByRole('button', { name: 'Show or hide the menu' }).click();
+    await settings.click();
+    await page.locator('dialog.settings[open]').getByRole('button', { name: 'Cancel' }).click();
+    await page.locator('dialog.settings').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.nav-open').count(), 0, 'the drawer is closed');
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Show or hide the menu');
+  } finally { await page.setViewportSize(size ?? { width: 1280, height: 800 }); }
+  await page.locator('.topbar').getByRole('button', { name: 'Settings', exact: true }).waitFor();
+});
+
+test('Mark unread is in the ⋮ menu of an open conversation', async () => {
+  await row('Second question').click();
+  await page.locator('.reading h1').waitFor();
+  await page.locator('.rows a.row:not(.unread)', { hasText: 'Second question' }).waitFor(); // opening it marks it read
+  assert.equal(await page.locator('.thread-actions').getByRole('button', { name: /Mark (un)?read/ }).count(), 0);
+  await page.locator('.thread-actions').getByRole('button', { name: 'More actions' }).click();
+  await page.locator('.popover:not([data-leaving])').getByRole('button', { name: 'Mark unread' }).click();
+  await page.locator('.rows a.row.unread', { hasText: 'Second question' }).waitFor();
+});
+
 test('the app quits at once, also while GitHub does not answer', async () => {
   await page.evaluate(() => { fetch('/api/update?check=1').catch(() => {}); });
   await pause(200);
