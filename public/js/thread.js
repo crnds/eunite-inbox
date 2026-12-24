@@ -157,6 +157,13 @@ export class ThreadView {
     return Promise.all(views.map((v) => v.ready));
   }
 
+  /** When the open mails can be shown: the newest is complete, and the others are too or had a moment more. */
+  async ready() {
+    const views = [...this.#messages.values()]; // newest first
+    await views[0]?.ready;
+    await Promise.race([Promise.all(views.map((v) => v.ready)), new Promise((r) => setTimeout(r, 150))]);
+  }
+
   /** Opens every mail, waits for them to load, then prints the conversation alone. */
   async print() {
     await Promise.race([this.expandAll(true), new Promise((r) => setTimeout(r, 5000))]);
@@ -300,7 +307,8 @@ class MessageView {
 
   async #load() {
     this.#loaded = true;
-    this.body.replaceChildren(h('p', { class: 'hint' }, t('Loading…')));
+    const loading = h('p', { class: 'hint' }, t('Loading…'));
+    this.body.replaceChildren(loading);
     try {
       const mail = await api('GET', `mail?${mailRef(this.message)}`);
       const ref = mailRef(mail);
@@ -338,9 +346,12 @@ class MessageView {
         h('button', { type: 'button', class: 'tool', 'aria-label': t('Reply to this mail'), onclick: () => this.onWrite('reply') }, icon('reply'), t('Reply')),
         h('button', { type: 'button', class: 'tool', 'aria-label': t('Reply all to this mail'), onclick: () => this.onWrite('all') }, icon('reply-all'), t('Reply all')),
         h('button', { type: 'button', class: 'tool', 'aria-label': t('Forward this mail'), onclick: () => this.onWrite('forward') }, icon('forward'), t('Forward')));
-      this.body.replaceChildren(...[h('dl', { class: `people${mail.scheduledFor ? ' timed' : ''}` }, line(t('From'), [mail.from]), line(t('To'), mail.to), line(t('Cc'), mail.cc), line(t('Bcc'), mail.bcc),
-        mail.scheduledFor && moment(t('Scheduled time'), mail.scheduledFor, fullDate), mail.scheduledFor && mail.date && moment(t('Actual sent time'), mail.date, exactDate)), images, h('div', { class: 'paper' }, frame), files, actions].filter(Boolean));
+      const content = h('div', { class: 'arriving' }, h('dl', { class: `people${mail.scheduledFor ? ' timed' : ''}` }, line(t('From'), [mail.from]), line(t('To'), mail.to), line(t('Cc'), mail.cc), line(t('Bcc'), mail.bcc),
+        mail.scheduledFor && moment(t('Scheduled time'), mail.scheduledFor, fullDate), mail.scheduledFor && mail.date && moment(t('Actual sent time'), mail.date, exactDate)), images, h('div', { class: 'paper' }, frame), files, actions);
+      this.body.append(content); // out of sight until the frame has its text and its height
       await Promise.race([shown, new Promise((r) => setTimeout(r, 4000))]);
+      loading.remove();
+      content.classList.remove('arriving');
     } catch (error) {
       this.#loaded = false;
       this.body.replaceChildren(h('p', { class: 'problem' }, error.message, ' ', h('button', { type: 'button', class: 'link', onclick: () => { this.ready = this.#load(); } }, t('Try again'))));

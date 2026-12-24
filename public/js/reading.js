@@ -40,7 +40,7 @@ function closeGone() {
   app.state.open = null;
   app.thread = null;
   app.ui.shell.classList.remove('is-reading');
-  app.ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.')));
+  fill(placeholder(t('Choose a conversation to read it.')));
   drawSelection();
 }
 
@@ -84,29 +84,55 @@ function resumeDraft(key, conversationId) {
 // ---- reading pane ----
 
 const placeholder = (text) => h('p', { class: 'placeholder' }, text);
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const PATIENCE_MS = 1000; // how long the pane waits for a complete mail before it shows what there is
+
+/** Puts something in the pane at once, in place of whatever is there or on its way. */
+function fill(content) {
+  app.ui.reading.removeAttribute('aria-busy');
+  app.ui.reading.replaceChildren(content);
+}
+
+/** The new conversation takes the place of the old one. Its element is not moved: a frame that moves loads again. */
+function swapIn(element) {
+  const { reading } = app.ui;
+  for (const el of [...reading.children]) if (el !== element) el.remove();
+  element.classList.remove('arriving');
+  reading.removeAttribute('aria-busy');
+  reading.scrollTop = 0;
+}
 
 export async function showOpen() {
   app.thread = null;
   const { open } = app.state;
-  if (!open) { closeNewMail(); app.ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); return; }
-  if (open.compose) { app.ui.reading.replaceChildren(placeholder(t('Choose a conversation to read it.'))); showNewMail(); return; }
+  if (!open) { closeNewMail(); fill(placeholder(t('Choose a conversation to read it.'))); return; }
+  if (open.compose) { fill(placeholder(t('Choose a conversation to read it.'))); showNewMail(); return; }
   closeNewMail();
   const view = new ThreadView({ settings: { ...app.settings, support: SUPPORT }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onSaved: draftSaved, onContinue: continueDraft, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => app.userFolders.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? 'scheduled' : app.folders.find((f) => f.path === open.folder)?.role ?? null });
   app.thread = view;
-  // A conversation is here in a few milliseconds: only a wait long enough to notice says so, instead of a flash each time.
-  const slow = setTimeout(() => { if (app.thread === view && app.ui) app.ui.reading.replaceChildren(placeholder(t('Loading…'))); }, 150);
+  // In one step: what was read stays until the new mail is complete, built out of sight beside it. Drawn piece by piece, every
+  // step from mail to mail would flicker. What stays takes no clicks meanwhile, and fades when it takes long (app.css).
+  const { reading } = app.ui;
+  const current = () => app.thread === view && app.ui?.reading === reading;
+  for (const el of [...reading.children]) if (el.classList.contains('arriving')) el.remove(); else el.inert = true;
+  reading.setAttribute('aria-busy', 'true');
+  const slow = setTimeout(() => { if (current()) fill(placeholder(t('Loading…'))); }, PATIENCE_MS);
   try {
     const data = open.id ? await api('GET', `conversations/${open.id}`) : await loadSingle(open);
-    if (app.thread !== view) return;
+    if (!current()) return;
+    clearTimeout(slow);
+    view.element.classList.add('arriving');
     view.update(data);
     view.showScheduled(app.scheduled.items);
-    app.ui.reading.replaceChildren(view.element);
-    app.ui.reading.scrollTop = 0;
+    reading.append(view.element); // on the page, or its frames would not load
+    await Promise.race([view.ready(), pause(PATIENCE_MS)]);
+    if (!current()) return;
+    swapIn(view.element);
     view.title.focus({ preventScroll: true });
     if (toResume && toResume.conversationId === open.id) view.resumeReply(toResume.key);
     toResume = null;
   } catch (error) {
-    if (app.thread === view && app.ui) app.ui.reading.replaceChildren(h('div', { class: 'placeholder' }, h('p', {}, error.message), h('button', { type: 'button', onclick: () => go(base()) }, t('Back to list'))));
+    if (current()) fill(h('div', { class: 'placeholder' }, h('p', {}, error.message), h('button', { type: 'button', onclick: () => go(base()) }, t('Back to list'))));
   } finally { clearTimeout(slow); }
 }
 

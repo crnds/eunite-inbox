@@ -474,6 +474,11 @@ button[aria-busy]:disabled { opacity: 1; cursor: progress; }
 .reading { grid-row: 3; grid-column: 3; overflow-y: auto; min-width: 0; margin: 0 .5rem .5rem 0; border: 1px solid var(--border); border-radius: 0 var(--radius-panel) var(--radius-panel) 0; background: var(--reading-bg); }
 .placeholder { padding: 2rem var(--gutter); color: var(--text-2); }
 .placeholder button { margin-top: .75rem; }
+/* The next mail is built here out of sight, as wide as it will be, until it is complete (showOpen() in reading.js, #load() in thread.js). */
+.arriving { visibility: hidden; height: 0; overflow: hidden; }
+.reading { position: relative; }
+.reading > .arriving { position: absolute; inset: 0 0 auto; }
+.reading[aria-busy="true"] > :not(.arriving) { opacity: .45; transition: opacity .2s ease .25s; } /* only a wait long enough to notice */
 .thread { padding: 1.5rem var(--gutter) 4rem; } /* fills the pane: no empty strip on the right */
 .thread header { display: grid; gap: .5rem; margin-bottom: 1.5rem; }
 .thread-title { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
@@ -903,6 +908,7 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
   .queue, .reading { grid-row: 3; grid-column: 1; margin: 0; border: 0; border-radius: 0; }
   .reading { display: none; }
   .is-reading .reading { display: block; }
+  .reading[aria-busy="true"] > .placeholder { visibility: hidden; } /* coming from the list, not from another mail */
   .is-reading .queue { display: none; }
   button { min-height: 2.75rem; }
   button.link, #toast button, .chip-remove, .menu-item { min-height: 2rem; }

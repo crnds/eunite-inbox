@@ -5682,6 +5682,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const views = [...this.#messages.values()];
       return Promise.all(views.map((v) => v.ready));
     }
+    /** When the open mails can be shown: the newest is complete, and the others are too or had a moment more. */
+    async ready() {
+      const views = [...this.#messages.values()];
+      await views[0]?.ready;
+      await Promise.race([Promise.all(views.map((v) => v.ready)), new Promise((r) => setTimeout(r, 150))]);
+    }
     /** Opens every mail, waits for them to load, then prints the conversation alone. */
     async print() {
       await Promise.race([this.expandAll(true), new Promise((r) => setTimeout(r, 5e3))]);
@@ -5841,7 +5847,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     async #load() {
       this.#loaded = true;
-      this.body.replaceChildren(h("p", { class: "hint" }, t("Loading…")));
+      const loading = h("p", { class: "hint" }, t("Loading…"));
+      this.body.replaceChildren(loading);
       try {
         const mail = await api("GET", `mail?${mailRef(this.message)}`);
         const ref = mailRef(mail);
@@ -5896,7 +5903,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h("button", { type: "button", class: "tool", "aria-label": t("Reply all to this mail"), onclick: () => this.onWrite("all") }, icon("reply-all"), t("Reply all")),
           h("button", { type: "button", class: "tool", "aria-label": t("Forward this mail"), onclick: () => this.onWrite("forward") }, icon("forward"), t("Forward"))
         );
-        this.body.replaceChildren(...[h(
+        const content = h("div", { class: "arriving" }, h(
           "dl",
           { class: `people${mail.scheduledFor ? " timed" : ""}` },
           line(t("From"), [mail.from]),
@@ -5905,8 +5912,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           line(t("Bcc"), mail.bcc),
           mail.scheduledFor && moment(t("Scheduled time"), mail.scheduledFor, fullDate),
           mail.scheduledFor && mail.date && moment(t("Actual sent time"), mail.date, exactDate)
-        ), images, h("div", { class: "paper" }, frame), files, actions].filter(Boolean));
+        ), images, h("div", { class: "paper" }, frame), files, actions);
+        this.body.append(content);
         await Promise.race([shown, new Promise((r) => setTimeout(r, 4e3))]);
+        loading.remove();
+        content.classList.remove("arriving");
       } catch (error) {
         this.#loaded = false;
         this.body.replaceChildren(h("p", { class: "problem" }, error.message, " ", h("button", { type: "button", class: "link", onclick: () => {
@@ -6113,7 +6123,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     app.state.open = null;
     app.thread = null;
     app.ui.shell.classList.remove("is-reading");
-    app.ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
+    fill2(placeholder(t("Choose a conversation to read it.")));
     drawSelection();
   }
   function scheduledNow({ id, at: at2, warnings, conversationId = null }) {
@@ -6173,37 +6183,59 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     go(`${base()}/${conversationId}`);
   }
   var placeholder = (text) => h("p", { class: "placeholder" }, text);
+  var pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  var PATIENCE_MS = 1e3;
+  function fill2(content) {
+    app.ui.reading.removeAttribute("aria-busy");
+    app.ui.reading.replaceChildren(content);
+  }
+  function swapIn(element) {
+    const { reading } = app.ui;
+    for (const el of [...reading.children]) if (el !== element) el.remove();
+    element.classList.remove("arriving");
+    reading.removeAttribute("aria-busy");
+    reading.scrollTop = 0;
+  }
   async function showOpen() {
     app.thread = null;
     const { open } = app.state;
     if (!open) {
       closeNewMail();
-      app.ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
+      fill2(placeholder(t("Choose a conversation to read it.")));
       return;
     }
     if (open.compose) {
-      app.ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
+      fill2(placeholder(t("Choose a conversation to read it.")));
       showNewMail();
       return;
     }
     closeNewMail();
     const view = new ThreadView({ settings: { ...app.settings, support: SUPPORT2 }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onSaved: draftSaved, onContinue: continueDraft, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => app.userFolders.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? "scheduled" : app.folders.find((f) => f.path === open.folder)?.role ?? null });
     app.thread = view;
+    const { reading } = app.ui;
+    const current = () => app.thread === view && app.ui?.reading === reading;
+    for (const el of [...reading.children]) if (el.classList.contains("arriving")) el.remove();
+    else el.inert = true;
+    reading.setAttribute("aria-busy", "true");
     const slow = setTimeout(() => {
-      if (app.thread === view && app.ui) app.ui.reading.replaceChildren(placeholder(t("Loading…")));
-    }, 150);
+      if (current()) fill2(placeholder(t("Loading…")));
+    }, PATIENCE_MS);
     try {
       const data = open.id ? await api("GET", `conversations/${open.id}`) : await loadSingle(open);
-      if (app.thread !== view) return;
+      if (!current()) return;
+      clearTimeout(slow);
+      view.element.classList.add("arriving");
       view.update(data);
       view.showScheduled(app.scheduled.items);
-      app.ui.reading.replaceChildren(view.element);
-      app.ui.reading.scrollTop = 0;
+      reading.append(view.element);
+      await Promise.race([view.ready(), pause(PATIENCE_MS)]);
+      if (!current()) return;
+      swapIn(view.element);
       view.title.focus({ preventScroll: true });
       if (toResume && toResume.conversationId === open.id) view.resumeReply(toResume.key);
       toResume = null;
     } catch (error) {
-      if (app.thread === view && app.ui) app.ui.reading.replaceChildren(h("div", { class: "placeholder" }, h("p", {}, error.message), h("button", { type: "button", onclick: () => go(base()) }, t("Back to list"))));
+      if (current()) fill2(h("div", { class: "placeholder" }, h("p", {}, error.message), h("button", { type: "button", onclick: () => go(base()) }, t("Back to list"))));
     } finally {
       clearTimeout(slow);
     }

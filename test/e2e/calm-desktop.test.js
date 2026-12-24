@@ -121,6 +121,54 @@ test('opening an unread mail marks it read in the list, without asking for every
   assert.ok(asked.length <= 7, `asked: ${asked.join(', ')}`); // the conversation, the mail, its text; then the list, what is unread and the open conversation
 });
 
+test('from one mail to the next in one step: nothing half drawn is ever painted, and a long wait says so', async () => {
+  const text = (subject) => Array.from({ length: 40 }, (_, i) => `Line ${i} of ${subject}`).join('\n');
+  await arrive('Long one', { text: text('Long one') });
+  await arrive('Long two', { text: text('Long two') });
+  await row('Long two').waitFor();
+  await row('Long one').click();
+  await page.frameLocator('.thread iframe').getByText('Line 39 of Long one').waitFor();
+  await pause(500);
+  // What each painted frame of the reading pane shows: the subject, whether something still loads, and how high the mail is.
+  const watch = () => page.evaluate(() => {
+    window.painted = [];
+    const look = () => {
+      const seen = [...document.querySelectorAll('.reading > *')].filter((el) => getComputedStyle(el).visibility === 'visible').map((el) => {
+        const frame = el.querySelector('iframe');
+        return `${el.querySelector('h1')?.textContent ?? el.textContent}|${/Loading…/.test(el.textContent) ? 'loading' : 'whole'}|${frame && getComputedStyle(frame).visibility === 'visible' ? Math.round(frame.getBoundingClientRect().height) : 0}`;
+      }).join(' + ');
+      if (window.painted.at(-1) !== seen) window.painted.push(seen);
+      window.watching = requestAnimationFrame(look);
+    };
+    look();
+  });
+  const painted = () => page.evaluate(() => { cancelAnimationFrame(window.watching); return window.painted; });
+  const slow = (ms) => page.route('**/api/mail**', async (route) => { await pause(ms); await route.continue(); });
+
+  await slow(80); // the mail and its text each take a moment, as from a mail server across the internet
+  await watch();
+  await row('Long two').click();
+  await page.locator('.reading h1:visible', { hasText: 'Long two' }).waitFor();
+  await pause(400);
+  const steps = await painted();
+  assert.equal(steps.length, 2, `painted: ${steps.join('  →  ')}`);
+  assert.match(steps[0], /^Long one\|whole\|\d{3,}$/);
+  assert.match(steps[1], /^Long two\|whole\|\d{3,}$/);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Long two', 'the subject has the focus');
+  await page.unroute('**/api/mail**');
+
+  // A mail server that takes long: after a second the subject and "Loading…" show, then the text in one step.
+  await slow(1200);
+  await watch();
+  await row('Long one').click();
+  await page.locator('.reading > .thread[inert]').waitFor(); // the mail that is left takes no clicks
+  await page.frameLocator('.thread:visible iframe').getByText('Line 39 of Long one').waitFor();
+  await pause(400);
+  const long = await painted();
+  assert.deepEqual(long.map((s) => s.replace(/\d{3,}$/, 'high')), ['Long two|whole|high', 'Long one|loading|0', 'Long one|whole|high'], `painted: ${long.join('  →  ')}`);
+  await page.unroute('**/api/mail**');
+});
+
 test('a new mail costs few requests, and rows that did not change stay the same elements', async () => {
   await page.evaluate(() => { location.hash = '#/new'; });
   await row('Third question').waitFor();
