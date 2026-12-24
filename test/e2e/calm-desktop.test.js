@@ -246,6 +246,40 @@ test('Mark unread is in the ⋮ menu of an open conversation', async () => {
   await page.locator('.rows a.row.unread', { hasText: 'Second question' }).waitFor();
 });
 
+test('narrower and lower windows, and a change of theme: nothing out of reach, only New and Waiting are loud', async () => {
+  const size = page.viewportSize();
+  const look = (locator, name) => locator.evaluate((el, n) => getComputedStyle(el)[n], name);
+  const top = async (locator) => (await locator.boundingBox()).y;
+  try {
+    await page.setViewportSize({ width: 1000, height: 420 });
+    await row('Second question').click();
+    const actions = page.locator('.thread-actions');
+    await actions.waitFor();
+    assert.ok(Math.abs(await top(actions.getByRole('button', { name: 'More actions' })) - await top(actions.getByRole('button').first())) < 2, '⋮ is on the first line');
+    const loud = page.locator('.slim .category .count.alert:not(:empty)').first();
+    assert.equal(await look(loud, 'backgroundColor'), 'rgb(223, 27, 65)', 'New stays red among the icons');
+    for (const quiet of await page.locator('.slim .category .count:not(:empty):not(.alert)').all()) assert.equal(await look(quiet, 'backgroundColor'), 'rgb(255, 255, 255)', 'the other counts are quiet');
+
+    await page.locator('.search-options-button').click();
+    const panel = page.locator('.search-options-popover:not([data-leaving])');
+    await panel.waitFor();
+    const search = await panel.getByRole('button', { name: 'Search', exact: true }).boundingBox();
+    assert.ok(search.y + search.height <= 420, `Search can be reached: it ends at ${search.y + search.height}`);
+    await page.keyboard.press('Escape');
+
+    const fading = await page.evaluate(() => {
+      const key = 'eunite-inbox-theme';
+      const before = localStorage.getItem(key);
+      localStorage.setItem(key, 'dark'); window.euniteAppearance();
+      const moving = document.getAnimations().filter((a) => a.transitionProperty?.includes('color')).length;
+      if (before === null) localStorage.removeItem(key); else localStorage.setItem(key, before);
+      window.euniteAppearance();
+      return [moving, 'switching' in document.documentElement.dataset];
+    });
+    assert.deepEqual(fading, [0, false], 'every colour changes at once, and fades work again after');
+  } finally { await page.setViewportSize(size ?? { width: 1280, height: 800 }); }
+});
+
 test('Reply is the main button until the mail is answered; a mail has buttons of its own only among several', async () => {
   const done = page.locator('.moves').getByRole('button', { name: 'Mark done' });
   const main = (button) => button.evaluate((el) => el.classList.contains('primary'));

@@ -4275,8 +4275,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       });
       panels[index].scrollTop = 0;
       lastSection = sections[index].id;
+      showTab(index);
       if (focus) tabs[index].focus();
     };
+    const showTab = (index) => tabs[index].scrollIntoView({ block: "nearest", inline: "nearest" });
     const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
     const onkeydown = (event) => {
       const at2 = tabs.indexOf(document.activeElement);
@@ -4290,7 +4292,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       tabs.push(h("button", { type: "button", role: "tab", id: `settings-tab-${id}`, class: "settings-tab", "aria-controls": `settings-panel-${id}`, onclick: () => show(i) }, icon(name), h("span", {}, label)));
       panels.push(h("div", { role: "tabpanel", id: `settings-panel-${id}`, class: "settings-panel", "aria-labelledby": `settings-tab-${id}`, tabindex: "0" }, content.filter(Boolean)));
     }
-    show(Math.max(0, sections.findIndex((s) => s.id === lastSection)));
+    const first = Math.max(0, sections.findIndex((s) => s.id === lastSection));
+    show(first);
+    requestAnimationFrame(() => showTab(first));
     return h(
       "div",
       { class: "settings-layout" },

@@ -199,8 +199,11 @@ function sectioned(sections) {
     tabs.forEach((tab, i) => { tab.setAttribute('aria-selected', String(i === index)); tab.tabIndex = i === index ? 0 : -1; panels[i].hidden = i !== index; });
     panels[index].scrollTop = 0;
     lastSection = sections[index].id;
+    showTab(index);
     if (focus) tabs[index].focus();
   };
+  // In a narrow window the sections are a strip that scrolls sideways: the chosen one is brought into view.
+  const showTab = (index) => tabs[index].scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
   const onkeydown = (event) => {
     const at = tabs.indexOf(document.activeElement);
@@ -214,7 +217,9 @@ function sectioned(sections) {
     tabs.push(h('button', { type: 'button', role: 'tab', id: `settings-tab-${id}`, class: 'settings-tab', 'aria-controls': `settings-panel-${id}`, onclick: () => show(i) }, icon(name), h('span', {}, label)));
     panels.push(h('div', { role: 'tabpanel', id: `settings-panel-${id}`, class: 'settings-panel', 'aria-labelledby': `settings-tab-${id}`, tabindex: '0' }, content.filter(Boolean)));
   }
-  show(Math.max(0, sections.findIndex((s) => s.id === lastSection)));
+  const first = Math.max(0, sections.findIndex((s) => s.id === lastSection));
+  show(first);
+  requestAnimationFrame(() => showTab(first)); // the window is open by then
   return h('div', { class: 'settings-layout' },
     h('div', { class: 'settings-nav', role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': t('Settings'), onkeydown }, tabs),
     panels);

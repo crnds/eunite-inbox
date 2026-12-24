@@ -5,6 +5,8 @@
   const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const systemDark = matchMedia('(prefers-color-scheme: dark)');
   const apply = () => {
+    const before = root.dataset.theme + root.dataset.contrast;
+    root.dataset.switching = ''; // colours change at once (app.css)
     const theme = read('eunite-inbox-theme');
     const text = read('eunite-inbox-text');
     root.dataset.theme = theme === 'dark' || (theme === 'system' && systemDark.matches) ? 'dark' : 'light';
@@ -15,6 +17,8 @@
     root.dataset.text = ['xsmall', 'normal', 'large', 'larger'].includes(text) ? text : 'small';
     for (const [name, section] of [['groups', 'showGroups'], ['folders', 'showFolders'], ['tags', 'showTags']]) root.dataset[section] = read(`eunite-inbox-show-${name}`) === 'off' ? 'off' : 'on';
     root.dataset.support = read('eunite-inbox-support') === 'off' ? 'off' : 'on';
+    if (document.body && before !== root.dataset.theme + root.dataset.contrast) void document.body.offsetHeight; // the new colours are taken over while nothing may fade
+    delete root.dataset.switching;
     root.lang = read('eunite-inbox-lang') === 'th' ? 'th' : 'en'; // Thai fonts and line breaking from the first frame
   };
   apply();

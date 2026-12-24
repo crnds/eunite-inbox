@@ -9,6 +9,7 @@ img { max-width: 100%; height: auto; }
 img:not([src]) { min-width: 24px; min-height: 24px; background: #e8e8ec; }
 table { max-width: 100%; }
 pre, .plain { margin: 0; white-space: pre-wrap; font: inherit; }
+.plain { max-width: 66ch; } /* about 80 letters: longer lines are hard to follow. Mails with a design of their own keep it */
 blockquote { margin: .6em 0; padding-left: 12px; border-left: 2px solid #e8e8ec; color: #6b6b6b; }
 /* A mail wider than the pane scrolls sideways: the app's thin scrollbar. Always drawn, so the rest of the mail is not missed. */
 @media (forced-colors: none) {
