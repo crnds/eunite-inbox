@@ -41,7 +41,7 @@ export function longSpan(ms) {
 /** How urgent a wait looks: 0 fresh, 1 same day, 2 over a day, 3 over three days. */
 export const heat = (ms) => (ms > 3 * DAY ? 3 : ms > DAY ? 2 : ms > 4 * HOUR ? 1 : 0);
 
-const sameDay = (a, b) => a.toDateString() === b.toDateString();
+export const sameDay = (a, b) => a.toDateString() === b.toDateString();
 export function shortDate(time) {
   const d = new Date(time);
   const now = new Date();

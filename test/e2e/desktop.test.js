@@ -330,7 +330,9 @@ test('Fetch reads the mail server now and shows when it last did', async () => {
   await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Fetched by hand', text: 'x' });
   await page.getByRole('button', { name: 'Fetch new mail' }).click();
   await page.getByRole('link', { name: /Fetched by hand/ }).waitFor();
-  await page.getByText('Last fetch: just now').waitFor();
+  const { lastSync } = await page.evaluate(() => fetch('/api/session').then((r) => r.json()));
+  const clock = await page.evaluate((at) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), lastSync);
+  await page.getByText(`Last fetch: ${clock}`, { exact: true }).waitFor();
 });
 
 test('keyboard: q shows the shortcuts, d opens the next conversation, w marks it unread', async () => {

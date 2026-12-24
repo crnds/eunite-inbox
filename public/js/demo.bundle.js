@@ -138,7 +138,8 @@
     "Fetch new mail": "ดึงอีเมลใหม่",
     "Not fetched yet": "ยังไม่ได้ดึงอีเมล",
     "Last fetch: {when}": "ดึงล่าสุด: {when}",
-    "just now": "เมื่อสักครู่",
+    "Checked every minute. New mail usually arrives at once.": "ตรวจสอบทุกนาที อีเมลใหม่มักเข้ามาทันที",
+    "Checked every {n} seconds. New mail usually arrives at once.": "ตรวจสอบทุก {n} วินาที อีเมลใหม่มักเข้ามาทันที",
     "Mail": "อีเมล",
     "Compose mail": "เขียนอีเมล",
     "Folders on the mail server": "โฟลเดอร์บนเซิร์ฟเวอร์อีเมล",
@@ -1746,6 +1747,7 @@
   var SAMPLE_GROUPS = [["@siamfoods.example", ["@siamfoods.example"]], ["Northwind", ["@northwind.example", "lena@fjordlogistik.example"]]];
   var streams = /* @__PURE__ */ new Set();
   var changed = () => streams.forEach((s) => s.dispatchEvent(new Event("change")));
+  setInterval(() => streams.forEach((s) => s.dispatchEvent(new MessageEvent("synced", { data: String(Date.now()) }))), 6e4);
   function makeMail({ from, to, cc = [], bcc = [], subject, text, at: at2, auto = 0, seen = true, files = [], image = null }) {
     const id = nextId++;
     const mine = from.address === SELF;
@@ -2076,7 +2078,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         return { ok: true };
       }
       if (!signedIn) throw new Refusal(401, "Sign in to continue.");
-      return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now() };
+      return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now(), pollSeconds: 60 };
     }
     if (path === "arrivals") return listArrivals(config, db, mailbox, Date.now(), params.get("plain") === "true");
     if (path === "conversations") {
@@ -6030,9 +6032,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   function drawLastFetch() {
     if (!app.ui) return;
-    const ago = app.lastSync ? Date.now() - app.lastSync : null;
-    app.ui.lastFetch.textContent = ago === null ? t("Not fetched yet") : t("Last fetch: {when}", { when: ago < 6e4 ? t("just now") : shortSpan(ago) });
-    app.ui.lastFetch.title = app.lastSync ? new Date(app.lastSync).toLocaleString(dateLocale()) : "";
+    const at2 = app.lastSync;
+    app.ui.lastFetch.textContent = !at2 ? t("Not fetched yet") : t("Last fetch: {when}", { when: sameDay(new Date(at2), /* @__PURE__ */ new Date()) ? shortDate(at2) : sentShort(at2) });
+    const every = app.settings.pollSeconds;
+    const rhythm = every === 60 ? t("Checked every minute. New mail usually arrives at once.") : t("Checked every {n} seconds. New mail usually arrives at once.", { n: every });
+    app.ui.lastFetch.title = at2 ? `${exactDate(at2)}
+${rhythm}` : rhythm;
   }
   setInterval(drawLastFetch, 15e3);
   async function fetchNow() {

@@ -1,7 +1,7 @@
 // Keeping up: fetching, refreshing what changed, noticing new mail, and the connection to the mail server.
 
-import { h, api, toast, shortSpan, spinner } from './util.js';
-import { t, dateLocale } from './i18n.js';
+import { h, api, toast, shortDate, sentShort, exactDate, sameDay, spinner } from './util.js';
+import { t } from './i18n.js';
 import { notifyPref, showNotice } from './notify.js';
 import { app, SUPPORT } from './state.js';
 import { go } from './navigation.js';
@@ -104,13 +104,16 @@ export async function checkArrivals() {
 
 // ---- fetching ----
 
+/** A clock time, not "just now": the server looks every minute, so an age under a minute is all there would ever be to see. */
 export function drawLastFetch() {
   if (!app.ui) return;
-  const ago = app.lastSync ? Date.now() - app.lastSync : null;
-  app.ui.lastFetch.textContent = ago === null ? t('Not fetched yet') : t('Last fetch: {when}', { when: ago < 60_000 ? t('just now') : shortSpan(ago) });
-  app.ui.lastFetch.title = app.lastSync ? new Date(app.lastSync).toLocaleString(dateLocale()) : '';
+  const at = app.lastSync;
+  app.ui.lastFetch.textContent = !at ? t('Not fetched yet') : t('Last fetch: {when}', { when: sameDay(new Date(at), new Date()) ? shortDate(at) : sentShort(at) });
+  const every = app.settings.pollSeconds;
+  const rhythm = every === 60 ? t('Checked every minute. New mail usually arrives at once.') : t('Checked every {n} seconds. New mail usually arrives at once.', { n: every });
+  app.ui.lastFetch.title = at ? `${exactDate(at)}\n${rhythm}` : rhythm;
 }
-setInterval(drawLastFetch, 15_000);
+setInterval(drawLastFetch, 15_000); // after midnight the date joins the time
 
 /** Reads the mail server now. Spins for at least half a second, so the click is seen to do something. */
 export async function fetchNow() {

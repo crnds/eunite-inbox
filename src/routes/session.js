@@ -141,6 +141,7 @@ export function sessionRoutes(app, { config, db, remember, updater, mailboxes, s
     textColors: TEXT_COLORS,
     canSchedule: Boolean(config.zimbraUrl),
     lastSync: req.mailbox.lastSync,
+    pollSeconds: config.pollSeconds,
     version: updater?.current ?? null, // only where the app can update itself (Settings → Version)
   }));
 

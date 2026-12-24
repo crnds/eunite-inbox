@@ -27,6 +27,7 @@ const SAMPLE_TAGS = [['Billing', 'blue', ['Update our invoice address', 'ขอ�
 const SAMPLE_GROUPS = [['@siamfoods.example', ['@siamfoods.example']], ['Northwind', ['@northwind.example', 'lena@fjordlogistik.example']]];
 const streams = new Set();
 const changed = () => streams.forEach((s) => s.dispatchEvent(new Event('change')));
+setInterval(() => streams.forEach((s) => s.dispatchEvent(new MessageEvent('synced', { data: String(Date.now()) }))), 60_000); // the round the real server makes every minute
 
 function makeMail({ from, to, cc = [], bcc = [], subject, text, at, auto = 0, seen = true, files = [], image = null }) {
   const id = nextId++;
@@ -321,7 +322,7 @@ function answer(method, url, body) {
     if (method === 'POST') { signedIn = true; return { email: SELF }; }
     if (method === 'DELETE') { signedIn = false; return { ok: true }; }
     if (!signedIn) throw new Refusal(401, 'Sign in to continue.');
-    return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now() };
+    return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now(), pollSeconds: 60 };
   }
   if (path === 'arrivals') return listArrivals(config, db, mailbox, Date.now(), params.get('plain') === 'true');
   if (path === 'conversations') {
