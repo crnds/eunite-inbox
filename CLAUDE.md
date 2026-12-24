@@ -65,7 +65,7 @@ A rule that changes is changed in both places, here and there.
 
 ## Checking
 
-- `npm test` for unit tests; `npm run test:e2e` for the rest (a test mail server and real windows; the files use separate ports, so several can run at once, the window ones at most three).
+- `npm test` after every change. `npm run test:e2e` only before building a new version, not after each feature (a test mail server and real windows; the files use separate ports, so several can run at once, the window ones at most three).
 - **`public/js/demo.bundle.js` is generated**: after changing `demo/`, `public/js/` or `src/mail/` run `npm run build:demo`. The demo must work from `file://`.
 - Never pass an async function to `page.waitForFunction`: use `settles()`.
 - Speed: `node test/tools/bench.js [mails] [groups]` (lists, search, cleaning) and `node test/tools/open-bench.js [mails] [delay]` (opening mails).
