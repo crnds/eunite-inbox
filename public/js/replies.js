@@ -45,7 +45,7 @@ export function repliesList() {
       } }, t('Delete')))) : [h('li', { class: 'hint' }, t('No reply templates yet.'))]));
   }
   draw();
-  return [h('p', { class: 'hint' }, t('Texts for answers you write often. In a mail, choose Reply Templates to put one in.')),
+  return [h('p', { class: 'hint' }, `${t('Texts for answers you write often. In a mail, choose Reply Templates to put one in.')} ${t('Changes here are saved at once.')}`),
     list, h('button', { type: 'button', onclick: async () => { if (await editReply()) draw(); } }, icon('plus'), t('New reply template'))];
 }
 

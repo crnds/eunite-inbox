@@ -47,10 +47,9 @@ export function updateButton() {
   return button;
 }
 
-/** Settings → Version. Hidden on a shared server, which updates on its own schedule. */
-export async function versionSection() {
-  let info = await checkUpdate(true); // opening Settings asks GitHub, never an old answer
-  if (!info.available) return '';
+/** Settings → Version, shown at once with this app's version; what GitHub says follows. Not on a shared server, which updates on its own schedule. */
+export function versionSection(current) {
+  let info = {};
   const status = h('p', { class: 'hint update-status', role: 'status' });
   const install = h('button', { type: 'button', class: 'primary', hidden: true });
   const notes = h('a', { href: info.page ?? '#', target: '_blank', rel: 'noopener', hidden: true }, t('What’s new'));
@@ -64,17 +63,18 @@ export async function versionSection() {
     notes.hidden = !info.newer || !info.page;
     if (info.page) notes.href = info.page;
   };
-  const checkButton = h('button', { type: 'button', onclick: async () => {
+  const check = async () => {
     checkButton.disabled = true;
     status.replaceChildren(spinner(), t('Checking for a new version…'));
     info = await checkUpdate(true);
     checkButton.disabled = false;
     if (!info.available) info = { error: t('The update server is not reachable. Try again later.') };
     draw();
-  } }, t('Check for update'));
-  draw();
+  };
+  const checkButton = h('button', { type: 'button', onclick: check }, t('Check for update'));
+  check(); // opening Settings asks GitHub, never an old answer
   return h('fieldset', { class: 'notify-settings version-settings' }, h('legend', {}, t('Version')),
-    h('p', {}, t('eUnite Inbox {version}', { version: info.current })), status,
+    h('p', {}, t('eUnite Inbox {version}', { version: current })), status,
     h('div', { class: 'backup-row' }, install, checkButton, notes),
     h('p', { class: 'hint' }, t('New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.')));
 }

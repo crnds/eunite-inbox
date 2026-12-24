@@ -1,6 +1,6 @@
 // Settings: the theme, whether the sidebar is narrow and column widths are kept on this computer only;
 // the signature is kept by the app for the account.
-import { h, api, toast, MAC, SYSTEM } from './util.js';
+import { h, api, toast, spinner, MAC, SYSTEM } from './util.js';
 import { openDialog, icon } from './ui.js';
 import { CATEGORIES, sortingRules } from './labels.js';
 import { repliesList } from './replies.js';
@@ -61,6 +61,14 @@ const select = (id, name, options) => h('select', { id, onchange: (e) => setAppe
 const onOff = (name, label) => h('label', { class: 'check-line', for: name },
   h('input', { type: 'checkbox', id: name, checked: appearance(name) === 'on', onchange: (e) => setAppearance(name, e.target.checked ? 'on' : 'off') }), label);
 
+/** A part of Settings that needs an answer first: the window opens without waiting for it. `load` gives the element, or '' for nothing. */
+function later(legend, load) {
+  const waiting = h('fieldset', { class: 'notify-settings' }, h('legend', {}, legend), h('p', { class: 'hint loading-line', role: 'status' }, spinner(), t('Loading…')));
+  load().then((element) => (element ? waiting.replaceWith(element) : waiting.remove()),
+    (error) => waiting.querySelector('p').replaceWith(h('p', { class: 'problem', role: 'status' }, error.message)));
+  return waiting;
+}
+
 const restorePicker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: restore });
 const restoreButton = () => h('button', { type: 'button', onclick: () => restorePicker.click() }, t('Restore from a file…'));
 
@@ -81,7 +89,6 @@ async function restore() {
   } catch (error) { toast(error.message); }
 }
 
-/** Appearance changes at once so it can be tried; Cancel puts it back. Save keeps it and the rest. */
 /** How mail is sorted into the four categories: the same words as the sidebar tooltips. */
 function rulesSection({ autoDoneDays, historyDays } = {}) {
   const r = sortingRules(autoDoneDays, historyDays);
@@ -99,7 +106,7 @@ function rulesSection({ autoDoneDays, historyDays } = {}) {
 async function rememberSection() {
   let status;
   try { status = await api('GET', 'remember'); } catch { status = { available: false }; }
-  if (!status.available) return { element: '', save: async () => {} };
+  if (!status.available) return '';
   const line = h('p', { class: 'hint remember-status' });
   const forgetButton = h('button', { type: 'button', hidden: !status.saved, onclick: async () => {
     try { status = await api('DELETE', 'remember'); draw(); toast(t('Your password is no longer kept on this PC.')); } catch (error) { toast(error.message); }
@@ -110,10 +117,7 @@ async function rememberSection() {
     forgetButton.hidden = !status.saved;
   };
   draw();
-  return {
-    element: h('fieldset', { class: 'notify-settings remember-settings' }, h('legend', {}, t('Sign-in on this PC')), line, forgetButton),
-    async save() {},
-  };
+  return h('fieldset', { class: 'notify-settings remember-settings' }, h('legend', {}, t('Sign-in on this PC')), line, forgetButton);
 }
 
 /**
@@ -121,8 +125,7 @@ async function rememberSection() {
  * For finding out why mail seems to be missing (also written to the log as "folder counted").
  */
 async function mailboxSection() {
-  let info;
-  try { info = await api('GET', 'mailbox'); } catch { return ''; }
+  const info = await api('GET', 'mailbox');
   const n = (value) => (value ?? 0).toLocaleString(lang());
   const name = (f) => (f.sent ? t('Sent') : f.path.toUpperCase() === 'INBOX' ? t('Inbox') : f.path);
   const lines = info.folders.map((f) => h('li', {}, `${name(f)}: `,
@@ -214,17 +217,21 @@ function sectioned(sections) {
     panels);
 }
 
-/** Appearance and the rest; `session` is /api/session, for the sorting rules' numbers. */
-export async function openSettings(session = {}) {
+/**
+ * Appearance changes at once so it can be tried; Cancel puts it back, Save keeps it and the rest. The window opens at once:
+ * the signature, the sign-in, the mailbox numbers and the version fill in when their answers come.
+ * `session` is /api/session: the sorting rules' numbers, and the version where the app can update itself.
+ */
+export function openSettings(session = {}) {
   const before = Object.fromEntries(Object.keys(APPEARANCE).map((name) => [name, appearance(name)]));
-  let editor = null;
-  let unavailable = '';
-  try { editor = signatureEditor(await loadSignature()); } catch (error) { unavailable = `${t('The signature cannot be loaded right now.')} ${error.message}`; }
+  let editor = null; // null until the signature is here: Save then leaves the stored one alone
+  const signature = h('div', { class: 'signature-slot' }, h('p', { class: 'hint loading-line', role: 'status' }, spinner(), t('Loading…')));
+  loadSignature().then((html) => { editor = signatureEditor(html); signature.replaceChildren(editor.element); },
+    (error) => signature.replaceChildren(h('p', { class: 'problem' }, `${t('The signature cannot be loaded right now.')} ${error.message}`)));
   let saved = false;
   const language = h('select', { id: 'language' }, LANGUAGES.map(([value, label]) => h('option', { value, lang: value, selected: lang() === value }, label)));
   let yearsChosen = false; // untouched, the years follow the language: Buddhist in Thai, Gregorian in English
   const years = h('select', { id: 'calendar', onchange: () => { yearsChosen = true; } }, [['gregory', t('Gregorian (2026)')], ['buddhist', t('Buddhist (2569)')]].map(([value, label]) => h('option', { value, selected: calendar() === value }, label)));
-  const [signIn, version, mailbox] = await Promise.all([rememberSection(), versionSection(), mailboxSection()]);
   const delay = h('select', { id: 'send-delay' }, DELAYS.map((v) => h('option', { value: String(v), selected: v === sendDelay() }, v ? t('{n} seconds', { n: v }) : t('Off: send at once'))));
   const support = h('input', { type: 'checkbox', id: 'support-mode', checked: supportMode() });
   const plain = !supportMode();
@@ -246,6 +253,7 @@ export async function openSettings(session = {}) {
       ] },
       { id: 'notifications', label: t('Notifications'), icon: 'bell', content: notifications.content },
       { id: 'appearance', label: t('Appearance'), icon: 'image', content: [
+        h('p', { class: 'hint' }, t('You see changes on this page at once. Save keeps them, Cancel undoes them.')),
         h('fieldset', { class: 'themes' }, h('legend', {}, t('Appearance')),
           choice('light', t('Light'), t('White and pale blue surfaces')),
           choice('dark', t('Dark'), t('Deep navy, easier on the eyes at night')),
@@ -271,24 +279,23 @@ export async function openSettings(session = {}) {
       { id: 'writing', label: t('Writing'), icon: 'compose', content: [
         h('fieldset', { class: 'signature-settings' }, h('legend', {}, t('Signature')),
           h('p', { class: 'hint' }, t('Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.')),
-          editor ? editor.element : h('p', { class: 'problem' }, unavailable)),
+          signature),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Undo send')),
           h('label', { for: 'send-delay' }, t('Wait before sending')), delay,
           h('p', { class: 'hint' }, t('Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only.'))),
       ] },
       { id: 'replies', label: t('Reply Templates'), icon: 'reply', content: [h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Reply Templates')), repliesList())] },
       { id: 'account', label: t('Account and data'), icon: 'archive', content: [
-        signIn.element,
-        mailbox,
+        later(t('Sign-in on this PC'), rememberSection),
+        later(t('Mailbox'), mailboxSection),
         h('fieldset', { class: 'replies-settings' }, h('legend', {}, t('Backup')),
           h('p', { class: 'hint' }, t('Tags, conversations you moved or snoozed, reply templates and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.')),
           h('div', { class: 'backup-row' }, h('a', { class: 'button-link', href: '/api/backup', download: '' }, t('Export to a file')), restoreButton(), restorePicker)),
       ] },
-      version && { id: 'version', label: t('Version'), icon: 'refresh', content: [version] },
+      session.version && { id: 'version', label: t('Version'), icon: 'refresh', content: [versionSection(session.version)] },
     ].filter(Boolean)),
     onSubmit: async () => {
       if (editor) await saveSignature(editor.html());
-      await signIn.save();
       notifications.save();
       write(SEND_DELAY, delay.value);
       saved = true;

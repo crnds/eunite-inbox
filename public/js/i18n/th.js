@@ -565,6 +565,8 @@ export const TH = {
   'Version {version} is out.': 'มีเวอร์ชัน {version} แล้ว',
   'You have the newest version.': 'คุณใช้เวอร์ชันล่าสุดอยู่แล้ว',
   'Update now': 'อัปเดตตอนนี้',
+  'You see changes on this page at once. Save keeps them, Cancel undoes them.': 'การเปลี่ยนแปลงในหน้านี้แสดงผลทันที กด บันทึก เพื่อเก็บไว้ หรือ ยกเลิก เพื่อคืนค่าเดิม',
+  'Changes here are saved at once.': 'การเปลี่ยนแปลงที่นี่บันทึกทันที',
   'Checking for a new version…': 'กำลังตรวจหาเวอร์ชันใหม่…',
   'The update server is not reachable. Try again later.': 'ติดต่อเซิร์ฟเวอร์อัปเดตไม่ได้ ลองอีกครั้งภายหลัง',
   'Check for update': 'ตรวจหาอัปเดต',

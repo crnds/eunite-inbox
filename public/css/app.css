@@ -253,6 +253,8 @@ label { font-weight: 500; }
 .sign-in .language-switch button:hover { color: var(--primary-text); }
 .sign-in .language-switch button[aria-pressed="true"] { border-color: var(--primary); background: var(--tint); color: var(--primary-text); }
 .remember-settings > button { justify-self: start; }
+/* Waiting for one part of a dialog: the ring sits on the line of its words. */
+.loading-line { display: flex; align-items: center; gap: .625rem; }
 
 /* Frame: top bar over sidebar | list | reading pane */
 .shell {
