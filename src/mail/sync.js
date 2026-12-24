@@ -56,6 +56,9 @@ const CONNECT_MS = 15_000; // how long one attempt may take; without it a dead l
 const QUIET_MS = 30_000;   // nothing heard for so long: the server is asked, and after as long again the connection counts as lost
 const ANSWER_MS = 5000;    // how long a connection may take to show it still lives, when the agent or the computer asks
 
+/** How often the agent can have the mail server checked, in seconds (Settings, General). */
+export const POLL_CHOICES = [60, 300, 600, 1800];
+
 export class Mailbox extends EventEmitter {
   #password;
   #client = null;
@@ -63,6 +66,7 @@ export class Mailbox extends EventEmitter {
   #syncing = null;
   #again = false;
   #timers = new Set();
+  #pollTimer = null;
   #trying = null;        // the attempt to reconnect that is running
   #retryTimer = null;
   #nextTryAt = 0;        // when the next attempt starts by itself
@@ -124,7 +128,7 @@ export class Mailbox extends EventEmitter {
     await this.#connect();
     this.account = this.db.account(this.address, Date.now() - this.config.historyDays * DAY);
     this.db.seedGroups(this.account.id, this.config.defaultGroups ?? []);
-    this.#every(this.config.pollSeconds * 1000, () => this.sync().catch((e) => this.#warn('sync', e)));
+    this.#poll();
   }
 
   close() {
@@ -148,7 +152,19 @@ export class Mailbox extends EventEmitter {
     return t;
   }
 
-  #every(ms, work) { this.#later(ms, () => { work(); this.#every(ms, work); }); }
+  get pollSeconds() { return this.account?.poll_seconds ?? this.config.pollSeconds; }
+  setPollSeconds(seconds) {
+    this.db.setPollSeconds(this.account.id, seconds);
+    this.account.poll_seconds = seconds;
+    this.#poll();
+  }
+
+  /** The regular check. New mail in the inbox does not wait for it: the server announces that. */
+  #poll() {
+    clearTimeout(this.#pollTimer);
+    this.#timers.delete(this.#pollTimer);
+    this.#pollTimer = this.#later(this.pollSeconds * 1000, () => { this.sync().catch((e) => this.#warn('sync', e)); this.#poll(); });
+  }
 
   async #connect() {
     const client = Mailbox.client(this.config, this.address, this.#password, { connectionTimeout: CONNECT_MS, socketTimeout: QUIET_MS });

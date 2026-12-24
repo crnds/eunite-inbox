@@ -5,6 +5,8 @@
     "{n} mails": { one: "1 mail", other: "{n} mails" },
     "Forward {n} mails": { one: "Forward 1 mail", other: "Forward {n} mails" },
     "{n} minutes": { one: "1 minute", other: "{n} minutes" },
+    "Every {n} minutes": { one: "Every minute", other: "Every {n} minutes" },
+    "Checked every {n} minutes. New mail usually arrives at once.": { one: "Checked every minute. New mail usually arrives at once.", other: "Checked every {n} minutes. New mail usually arrives at once." },
     "{n} hours": { one: "1 hour", other: "{n} hours" },
     "{n} days": { one: "1 day", other: "{n} days" },
     "{n} conversations": { one: "1 conversation", other: "{n} conversations" },
@@ -138,8 +140,7 @@
     "Fetch new mail": "ดึงอีเมลใหม่",
     "Not fetched yet": "ยังไม่ได้ดึงอีเมล",
     "Last fetch: {when}": "ดึงล่าสุด: {when}",
-    "Checked every minute. New mail usually arrives at once.": "ตรวจสอบทุกนาที อีเมลใหม่มักเข้ามาทันที",
-    "Checked every {n} seconds. New mail usually arrives at once.": "ตรวจสอบทุก {n} วินาที อีเมลใหม่มักเข้ามาทันที",
+    "Checked every {n} minutes. New mail usually arrives at once.": "ตรวจสอบทุก {n} นาที อีเมลใหม่มักเข้ามาทันที",
     "Mail": "อีเมล",
     "Compose mail": "เขียนอีเมล",
     "Folders on the mail server": "โฟลเดอร์บนเซิร์ฟเวอร์อีเมล",
@@ -510,6 +511,10 @@
     "Customer support": "งานซัพพอร์ตลูกค้า",
     "Customer-support mode: sort mail into New, Waiting for Respond, Responded, Done and Other": "โหมดซัพพอร์ตลูกค้า: จัดอีเมลเป็น ใหม่ รอตอบ ตอบแล้ว เสร็จแล้ว และอื่น ๆ",
     "Turn it off to use eUnite Inbox as a normal mail client: All mail is the main view, and the sorting, Mark done, Move to and Snooze tools are hidden. Groups and Tags stay. Saved on this computer only. The page reloads when you save.": "ปิดเพื่อใช้ eUnite Inbox เป็นโปรแกรมอีเมลทั่วไป: อีเมลทั้งหมดเป็นหน้าหลัก และซ่อนเครื่องมือจัดหมวด ทำเครื่องหมายเสร็จ ย้ายไป และเลื่อนเวลา กลุ่มและแท็กยังอยู่ บันทึกไว้บนเครื่องนี้เท่านั้น หน้าจะโหลดใหม่เมื่อกดบันทึก",
+    "Fetching mail": "การดึงอีเมล",
+    "Check the mail server": "ตรวจสอบเซิร์ฟเวอร์อีเมล",
+    "Every {n} minutes": "ทุก {n} นาที",
+    "New mail in the inbox usually arrives at once, whatever you choose. This check finds the rest, such as mail you sent from another program. The Fetch button checks right away.": "อีเมลใหม่ในกล่องจดหมายเข้ามักเข้ามาทันที ไม่ว่าจะเลือกแบบใด การตรวจสอบนี้ใช้หาอีเมลที่เหลือ เช่น อีเมลที่คุณส่งจากโปรแกรมอื่น ปุ่มดึงอีเมลใหม่จะตรวจสอบให้ทันที",
     "Undo send": "เลิกส่ง",
     "Wait before sending": "รอก่อนส่ง",
     "{n} seconds": "{n} วินาที",
@@ -1745,6 +1750,7 @@
   var COLORS = ["gray", "red", "orange", "green", "teal", "blue", "purple", "pink"];
   var SAMPLE_TAGS = [["Billing", "blue", ["Update our invoice address", "ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้"]], ["Payroll", "purple", ["Payroll export is missing two employees", "Payslips show the old logo"]]];
   var SAMPLE_GROUPS = [["@siamfoods.example", ["@siamfoods.example"]], ["Northwind", ["@northwind.example", "lena@fjordlogistik.example"]]];
+  var pollSeconds = 60;
   var streams = /* @__PURE__ */ new Set();
   var changed = () => streams.forEach((s) => s.dispatchEvent(new Event("change")));
   setInterval(() => streams.forEach((s) => s.dispatchEvent(new MessageEvent("synced", { data: String(Date.now()) }))), 6e4);
@@ -2078,7 +2084,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         return { ok: true };
       }
       if (!signedIn) throw new Refusal(401, "Sign in to continue.");
-      return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now(), pollSeconds: 60 };
+      return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now(), pollSeconds };
     }
     if (path === "arrivals") return listArrivals(config, db, mailbox, Date.now(), params.get("plain") === "true");
     if (path === "conversations") {
@@ -2205,6 +2211,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       else if (method === "PUT") Object.assign(replies.find((r) => r.id === id2) ?? {}, { name: body.name.trim(), body: body.body });
       else if (method === "DELETE") replies = replies.filter((r) => r.id !== id2);
       return method === "GET" ? { items: replies } : method === "DELETE" ? { ok: true } : replies.find((r) => r.id === id2) ?? replies.at(-1);
+    }
+    if (path === "fetch-every") {
+      pollSeconds = body.seconds;
+      return { seconds: pollSeconds };
     }
     if (path === "sync") return { lastSync: Date.now() };
     if (path === "mailbox") {
@@ -4079,6 +4089,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const v = Number(read2(SEND_DELAY) ?? 5);
     return DELAYS.includes(v) ? v : 5;
   };
+  var FETCH_MINUTES = [1, 5, 10, 30];
   var navCollapsed = () => read2(NAV) === "collapsed";
   var setNavCollapsed = (collapsed) => write2(NAV, collapsed ? "collapsed" : "expanded");
   var choice = (value, label, hint) => h(
@@ -4305,6 +4316,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       yearsChosen = true;
     } }, [["gregory", t("Gregorian (2026)")], ["buddhist", t("Buddhist (2569)")]].map(([value, label]) => h("option", { value, selected: calendar() === value }, label)));
     const delay = h("select", { id: "send-delay" }, DELAYS.map((v) => h("option", { value: String(v), selected: v === sendDelay() }, v ? t("{n} seconds", { n: v }) : t("Off: send at once"))));
+    const every = (session.pollSeconds ?? 60) / 60;
+    const fetchEvery = h("select", { id: "fetch-every" }, [.../* @__PURE__ */ new Set([...FETCH_MINUTES, every])].sort((a, b) => a - b).map((n) => h("option", { value: String(n), selected: n === every }, t("Every {n} minutes", { n }))));
     const support = h("input", { type: "checkbox", id: "support-mode", checked: supportMode() });
     const plain = !supportMode();
     const notifications = notificationsSection(plain);
@@ -4325,6 +4338,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
               h("div", {}, h("label", { for: "calendar" }, t("Years in dates")), years)
             ),
             h("p", { class: "hint" }, t("Mail you send stays as you write it; only the app’s own words change. Saved on this computer only."))
+          ),
+          h(
+            "fieldset",
+            { class: "notify-settings" },
+            h("legend", {}, t("Fetching mail")),
+            h("label", { for: "fetch-every" }, t("Check the mail server")),
+            fetchEvery,
+            h("p", { class: "hint" }, t("New mail in the inbox usually arrives at once, whatever you choose. This check finds the rest, such as mail you sent from another program. The Fetch button checks right away."))
           ),
           h(
             "fieldset",
@@ -4412,6 +4433,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       ].filter(Boolean)),
       onSubmit: async () => {
         if (editor) await saveSignature(editor.html());
+        if (Number(fetchEvery.value) !== every) session.pollSeconds = (await api("PUT", "fetch-every", { seconds: fetchEvery.value * 60 })).seconds;
         notifications.save();
         write2(SEND_DELAY, delay.value);
         saved = true;
@@ -6034,8 +6056,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (!app.ui) return;
     const at2 = app.lastSync;
     app.ui.lastFetch.textContent = !at2 ? t("Not fetched yet") : t("Last fetch: {when}", { when: sameDay(new Date(at2), /* @__PURE__ */ new Date()) ? shortDate(at2) : sentShort(at2) });
-    const every = app.settings.pollSeconds;
-    const rhythm = every === 60 ? t("Checked every minute. New mail usually arrives at once.") : t("Checked every {n} seconds. New mail usually arrives at once.", { n: every });
+    const rhythm = t("Checked every {n} minutes. New mail usually arrives at once.", { n: app.settings.pollSeconds / 60 });
     app.ui.lastFetch.title = at2 ? `${exactDate(at2)}
 ${rhythm}` : rhythm;
   }
@@ -6104,12 +6125,15 @@ ${rhythm}` : rhythm;
   // public/js/reading.js
   async function loadScheduled(fresh = false) {
     if (!app.settings?.canSchedule) return;
+    const due = app.scheduled.items.filter((m) => isDue(m));
     try {
       app.scheduled = { items: (await api("GET", `scheduled${fresh ? "?fresh=true" : ""}`)).items, error: null };
     } catch (error) {
       app.scheduled = { ...app.scheduled, error };
     }
     if (!app.ui) return;
+    if (due.some((m) => !app.scheduled.items.some((x) => x.id === m.id))) api("POST", "sync").catch(() => {
+    });
     const { count } = app.ui.links.scheduled;
     count.textContent = app.scheduled.items.length || "";
     count.classList.toggle("alert", app.scheduled.items.some((m) => isLate(m)));

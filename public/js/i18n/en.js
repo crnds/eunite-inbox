@@ -3,6 +3,8 @@ export const EN = {
   '{n} mails': { one: '1 mail', other: '{n} mails' },
   'Forward {n} mails': { one: 'Forward 1 mail', other: 'Forward {n} mails' },
   '{n} minutes': { one: '1 minute', other: '{n} minutes' },
+  'Every {n} minutes': { one: 'Every minute', other: 'Every {n} minutes' },
+  'Checked every {n} minutes. New mail usually arrives at once.': { one: 'Checked every minute. New mail usually arrives at once.', other: 'Checked every {n} minutes. New mail usually arrives at once.' },
   '{n} hours': { one: '1 hour', other: '{n} hours' },
   '{n} days': { one: '1 day', other: '{n} days' },
   '{n} conversations': { one: '1 conversation', other: '{n} conversations' },

@@ -2,7 +2,7 @@
 
 import { h, api, toast, mailRef } from './util.js';
 import { pickSendTime, wakeText } from './snooze.js';
-import { isLate, SCHEDULED_FOLDER } from './scheduled.js';
+import { isDue, isLate, SCHEDULED_FOLDER } from './scheduled.js';
 import { ThreadView } from './thread.js';
 import { composer, flushDrafts } from './composer.js';
 import { icon, leave, openDialog } from './ui.js';
@@ -20,8 +20,11 @@ import { refresh } from './live.js';
 /** `fresh` asks the mail server itself, not the answer the app kept for half a minute. */
 export async function loadScheduled(fresh = false) {
   if (!app.settings?.canSchedule) return;
+  const due = app.scheduled.items.filter((m) => isDue(m));
   try { app.scheduled = { items: (await api('GET', `scheduled${fresh ? '?fresh=true' : ''}`)).items, error: null }; } catch (error) { app.scheduled = { ...app.scheduled, error }; }
   if (!app.ui) return;
+  // It went out: read what it became in Sent now, since the regular check can be half an hour away.
+  if (due.some((m) => !app.scheduled.items.some((x) => x.id === m.id))) api('POST', 'sync').catch(() => {});
   const { count } = app.ui.links.scheduled;
   count.textContent = app.scheduled.items.length || '';
   count.classList.toggle('alert', app.scheduled.items.some((m) => isLate(m))); // a mail that did not go out must be seen

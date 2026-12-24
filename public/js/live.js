@@ -104,13 +104,12 @@ export async function checkArrivals() {
 
 // ---- fetching ----
 
-/** A clock time, not "just now": the server looks every minute, so an age under a minute is all there would ever be to see. */
+/** A clock time, not "just now": with a check every minute, an age under a minute is all there would ever be to see. */
 export function drawLastFetch() {
   if (!app.ui) return;
   const at = app.lastSync;
   app.ui.lastFetch.textContent = !at ? t('Not fetched yet') : t('Last fetch: {when}', { when: sameDay(new Date(at), new Date()) ? shortDate(at) : sentShort(at) });
-  const every = app.settings.pollSeconds;
-  const rhythm = every === 60 ? t('Checked every minute. New mail usually arrives at once.') : t('Checked every {n} seconds. New mail usually arrives at once.', { n: every });
+  const rhythm = t('Checked every {n} minutes. New mail usually arrives at once.', { n: app.settings.pollSeconds / 60 });
   app.ui.lastFetch.title = at ? `${exactDate(at)}\n${rhythm}` : rhythm;
 }
 setInterval(drawLastFetch, 15_000); // after midnight the date joins the time

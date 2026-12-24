@@ -25,9 +25,10 @@ const COLORS = ['gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pin
 const SAMPLE_TAGS = [['Billing', 'blue', ['Update our invoice address', 'ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้']], ['Payroll', 'purple', ['Payroll export is missing two employees', 'Payslips show the old logo']]];
 // Sample groups, as the team's DEFAULT_GROUPS would give: every conversation with a client's domain.
 const SAMPLE_GROUPS = [['@siamfoods.example', ['@siamfoods.example']], ['Northwind', ['@northwind.example', 'lena@fjordlogistik.example']]];
+let pollSeconds = 60;
 const streams = new Set();
 const changed = () => streams.forEach((s) => s.dispatchEvent(new Event('change')));
-setInterval(() => streams.forEach((s) => s.dispatchEvent(new MessageEvent('synced', { data: String(Date.now()) }))), 60_000); // the round the real server makes every minute
+setInterval(() => streams.forEach((s) => s.dispatchEvent(new MessageEvent('synced', { data: String(Date.now()) }))), 60_000); // the round the real server makes by itself
 
 function makeMail({ from, to, cc = [], bcc = [], subject, text, at, auto = 0, seen = true, files = [], image = null }) {
   const id = nextId++;
@@ -322,7 +323,7 @@ function answer(method, url, body) {
     if (method === 'POST') { signedIn = true; return { email: SELF }; }
     if (method === 'DELETE') { signedIn = false; return { ok: true }; }
     if (!signedIn) throw new Refusal(401, 'Sign in to continue.');
-    return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now(), pollSeconds: 60 };
+    return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now(), pollSeconds };
   }
   if (path === 'arrivals') return listArrivals(config, db, mailbox, Date.now(), params.get('plain') === 'true');
   if (path === 'conversations') {
@@ -431,6 +432,7 @@ function answer(method, url, body) {
     else if (method === 'DELETE') replies = replies.filter((r) => r.id !== id);
     return method === 'GET' ? { items: replies } : method === 'DELETE' ? { ok: true } : replies.find((r) => r.id === id) ?? replies.at(-1);
   }
+  if (path === 'fetch-every') { pollSeconds = body.seconds; return { seconds: pollSeconds }; }
   if (path === 'sync') return { lastSync: Date.now() };
   if (path === 'mailbox') {
     const [sent, inbox] = [true, false].map((mine) => everything().filter(({ m }) => m.mine === mine).length);

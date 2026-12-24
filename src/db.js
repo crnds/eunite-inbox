@@ -148,6 +148,8 @@ function upgrade(db) {
   if (!has('conversations', 'manual_until')) db.exec('ALTER TABLE conversations ADD COLUMN manual_until INTEGER');
   // groups_seeded: the team's default groups were given once; one the agent deleted does not come back.
   if (!has('accounts', 'groups_seeded')) db.exec('ALTER TABLE accounts ADD COLUMN groups_seeded INTEGER NOT NULL DEFAULT 0');
+  // poll_seconds: how often the agent wants the mail server checked; null until they choose, then the app's own setting counts.
+  if (!has('accounts', 'poll_seconds')) db.exec('ALTER TABLE accounts ADD COLUMN poll_seconds INTEGER');
   if (!has('groups', 'awaiting')) db.exec('ALTER TABLE groups ADD COLUMN awaiting INTEGER NOT NULL DEFAULT 0; ALTER TABLE groups ADD COLUMN answered INTEGER NOT NULL DEFAULT 0');
   if (!has('groups', 'color')) db.exec("ALTER TABLE groups ADD COLUMN color TEXT NOT NULL DEFAULT 'gray'"); // one of TAG_COLORS
   // position: the order the agent gave their groups and tags in the sidebar; 0 everywhere means by name.
@@ -312,6 +314,7 @@ export function openDatabase(dataDir) {
       q('INSERT OR IGNORE INTO accounts (address, since) VALUES (?, ?)').run(address, since);
       return { ...q('SELECT * FROM accounts WHERE address = ?').get(address) };
     },
+    setPollSeconds: (accountId, seconds) => q('UPDATE accounts SET poll_seconds = ? WHERE id = ?').run(seconds, accountId),
 
     folder: (accountId, folder) => q('SELECT uidvalidity, last_uid AS lastUid, older_than AS olderThan FROM folders WHERE account_id = ? AND path = ?').get(accountId, folder),
 

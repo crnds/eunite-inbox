@@ -48,6 +48,8 @@ const DELAYS = [0, 5, 10, 20];
 /** Seconds to wait before a mail goes out, so it can be undone. */
 export const sendDelay = () => { const v = Number(read(SEND_DELAY) ?? 5); return DELAYS.includes(v) ? v : 5; };
 
+const FETCH_MINUTES = [1, 5, 10, 30]; // as POLL_CHOICES in src/mail/sync.js
+
 export const navCollapsed = () => read(NAV) === 'collapsed';
 export const setNavCollapsed = (collapsed) => write(NAV, collapsed ? 'collapsed' : 'expanded');
 
@@ -234,6 +236,8 @@ export function openSettings(session = {}) {
   let yearsChosen = false; // untouched, the years follow the language: Buddhist in Thai, Gregorian in English
   const years = h('select', { id: 'calendar', onchange: () => { yearsChosen = true; } }, [['gregory', t('Gregorian (2026)')], ['buddhist', t('Buddhist (2569)')]].map(([value, label]) => h('option', { value, selected: calendar() === value }, label)));
   const delay = h('select', { id: 'send-delay' }, DELAYS.map((v) => h('option', { value: String(v), selected: v === sendDelay() }, v ? t('{n} seconds', { n: v }) : t('Off: send at once'))));
+  const every = (session.pollSeconds ?? 60) / 60; // another number when the team's own setting says so: listed too
+  const fetchEvery = h('select', { id: 'fetch-every' }, [...new Set([...FETCH_MINUTES, every])].sort((a, b) => a - b).map((n) => h('option', { value: String(n), selected: n === every }, t('Every {n} minutes', { n }))));
   const support = h('input', { type: 'checkbox', id: 'support-mode', checked: supportMode() });
   const plain = !supportMode();
   const notifications = notificationsSection(plain);
@@ -248,6 +252,9 @@ export function openSettings(session = {}) {
             h('div', {}, h('label', { for: 'language' }, t('Language')), language),
             h('div', {}, h('label', { for: 'calendar' }, t('Years in dates')), years)),
           h('p', { class: 'hint' }, t('Mail you send stays as you write it; only the app’s own words change. Saved on this computer only.'))),
+        h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Fetching mail')),
+          h('label', { for: 'fetch-every' }, t('Check the mail server')), fetchEvery,
+          h('p', { class: 'hint' }, t('New mail in the inbox usually arrives at once, whatever you choose. This check finds the rest, such as mail you sent from another program. The Fetch button checks right away.'))),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Customer support')),
           h('label', { class: 'check-line', for: 'support-mode' }, support, t('Customer-support mode: sort mail into New, Waiting for Respond, Responded, Done and Other')),
           h('p', { class: 'hint' }, t('Turn it off to use eUnite Inbox as a normal mail client: All mail is the main view, and the sorting, Mark done, Move to and Snooze tools are hidden. Groups and Tags stay. Saved on this computer only. The page reloads when you save.'))),
@@ -297,6 +304,7 @@ export function openSettings(session = {}) {
     ].filter(Boolean)),
     onSubmit: async () => {
       if (editor) await saveSignature(editor.html());
+      if (Number(fetchEvery.value) !== every) session.pollSeconds = (await api('PUT', 'fetch-every', { seconds: fetchEvery.value * 60 })).seconds;
       notifications.save();
       write(SEND_DELAY, delay.value);
       saved = true;

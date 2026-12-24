@@ -335,6 +335,26 @@ test('Fetch reads the mail server now and shows when it last did', async () => {
   await page.getByText(`Last fetch: ${clock}`, { exact: true }).waitFor();
 });
 
+test('Settings, General: how often mail is fetched; Cancel leaves it, Save keeps it', async () => {
+  const kept = () => page.evaluate(() => fetch('/api/session').then((r) => r.json()).then((x) => x.pollSeconds));
+  const dialog = page.locator('dialog[open]');
+  const every = page.getByLabel('Check the mail server');
+  const before = await kept(); // the tests start the app with their own number
+  await openSettings('General');
+  assert.deepEqual(await every.locator('option').allTextContents(), ['Every minute', 'Every 5 minutes', 'Every 10 minutes', 'Every 30 minutes']);
+  await every.selectOption('5');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(await kept(), before);
+  await openSettings('General');
+  await every.selectOption('30');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(await kept(), 1800);
+  await openSettings('General');
+  assert.equal(await every.inputValue(), '30');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+});
+
 test('keyboard: q shows the shortcuts, d opens the next conversation, w marks it unread', async () => {
   await page.locator('body').click({ position: { x: 5, y: 300 } });
   await page.keyboard.press('q');

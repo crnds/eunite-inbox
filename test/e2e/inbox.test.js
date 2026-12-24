@@ -549,6 +549,14 @@ test('Fetch reads the mail server at once and says when', async () => {
   assert.equal((await ann.get('/api/session')).body.lastSync, body.lastSync);
 });
 
+test('how often mail is fetched is chosen per account: only the offered intervals', async () => {
+  const saved = await ann.request('PUT', '/api/fetch-every', { seconds: 1800 });
+  assert.deepEqual([saved.status, saved.body.seconds], [200, 1800]);
+  assert.equal((await ann.get('/api/session')).body.pollSeconds, 1800);
+  for (const seconds of [1, 90, 0]) assert.equal((await ann.request('PUT', '/api/fetch-every', { seconds })).status, 400);
+  assert.equal((await ann.get('/api/session')).body.pollSeconds, 1800);
+});
+
 test('search finds old mail and links it to its conversation', async () => {
   const { items } = (await ann.get('/api/search?q=Old%20question')).body;
   assert.equal(items.length, 1);

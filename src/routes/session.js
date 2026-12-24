@@ -1,7 +1,7 @@
 // Sign-in, staying signed in, Update Version, the mailbox numbers and Fetch.
 
 import { isAllowed } from '../config.js';
-import { Mailbox } from '../mail/sync.js';
+import { Mailbox, POLL_CHOICES } from '../mail/sync.js';
 import { ALL, listConversations } from '../mail/view.js';
 import { TEXT_SIZES } from '../mail/text-sizes.js';
 import { TEXT_COLORS } from '../mail/text-colors.js';
@@ -141,7 +141,7 @@ export function sessionRoutes(app, { config, db, remember, updater, mailboxes, s
     textColors: TEXT_COLORS,
     canSchedule: Boolean(config.zimbraUrl),
     lastSync: req.mailbox.lastSync,
-    pollSeconds: config.pollSeconds,
+    pollSeconds: req.mailbox.pollSeconds,
     version: updater?.current ?? null, // only where the app can update itself (Settings → Version)
   }));
 
@@ -149,6 +149,14 @@ export function sessionRoutes(app, { config, db, remember, updater, mailboxes, s
   app.post('/api/reconnect', async (req) => {
     req.mailbox.reconnect().catch((error) => req.log.warn({ reason: error.message }, 'reconnect failed'));
     return {};
+  });
+
+  // Settings, General: how often the mail server is checked.
+  app.put('/api/fetch-every', {
+    schema: { body: { type: 'object', required: ['seconds'], properties: { seconds: { type: 'integer', enum: POLL_CHOICES } } } },
+  }, async (req) => {
+    req.mailbox.setPollSeconds(req.body.seconds);
+    return { seconds: req.mailbox.pollSeconds };
   });
 
   // The agent's Fetch button: read the mail server now instead of waiting for the next round.
