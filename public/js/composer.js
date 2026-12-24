@@ -1,6 +1,7 @@
 import { h, api, fileSize, mailRef, personName, shortDate, subjectOf, toast, MOD } from './util.js';
 import { sendDelay } from './settings.js';
-import { loadSignatureSurely, signatureEditor } from './signature.js';
+import { loadSignatureSurely } from './signature.js';
+import { signatureEditor } from './editor.js';
 import { suggestRecipients } from './contacts.js';
 import { repliesMenu } from './replies.js';
 import { t, serverText } from './i18n.js';
