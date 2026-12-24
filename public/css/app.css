@@ -282,6 +282,7 @@ label { font-weight: 500; }
 .search input { min-height: 2.75rem; padding-left: 2.75rem; border-color: var(--border); border-radius: 9999px; background: var(--surface); }
 .search input:hover { border-color: var(--border-strong); }
 .search input { padding-right: 5.25rem; }
+.search input:placeholder-shown { text-overflow: ellipsis; }
 .search input::-webkit-search-cancel-button { display: none; }
 .clear-search { position: absolute; right: 2.625rem; top: 50%; translate: 0 -50%; }
 .search-options-button { position: absolute; right: .375rem; top: 50%; translate: 0 -50%; }
@@ -456,6 +457,8 @@ button[aria-busy]:disabled { opacity: 1; cursor: progress; }
 .chip { display: inline-flex; align-items: center; gap: .375rem; max-width: 12.5rem; min-height: 1.375rem; padding: 0 .5rem; border-radius: var(--radius-small); background: color-mix(in srgb, var(--tag) 14%, transparent); color: var(--text); font-size: .75rem; font-weight: 500; line-height: 1.25rem; }
 .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-remove { width: 1.125rem; height: 1.125rem; min-height: 1.125rem; margin-right: -.25rem; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--text-2); }
+.chip-remove { position: relative; }
+.chip-remove::after { content: ''; position: absolute; inset: -.25rem -.375rem; } /* easier to hit than it looks */
 .chip-remove .icon { width: .875rem; height: .875rem; }
 .chip-remove:hover { background: color-mix(in srgb, var(--tag) 24%, transparent); color: var(--text); border: 0; }
 
@@ -533,7 +536,7 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .preview-download { justify-self: start; font-weight: 500; }
 /* PDF and picture previews: a toolbar (where, zoom) over a pane that scrolls; PDF pages drawn on white paper as they come into view. */
 .dialog.wide.viewer-preview { width: min(62rem, calc(100vw - 2rem)); height: calc(100vh - 2rem); }
-.dialog.viewer-preview .dialog-form { height: 100%; max-height: none; grid-template-rows: auto minmax(0, 1fr) auto auto; overflow: hidden; }
+.dialog.viewer-preview .dialog-form { height: 100%; max-height: none; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
 .dialog.viewer-preview .dialog-body { min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
 .file-viewer { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border: 1px solid var(--border); border-radius: var(--radius-item); overflow: hidden; }
 .viewer-tools { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.75rem; padding: .25rem .5rem .25rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface-alt); color: var(--text-2); font-size: .8125rem; font-variant-numeric: tabular-nums; }
@@ -675,7 +678,7 @@ button.discard { color: var(--danger-text); }
 
 /* Settings: section names on the left, one section at a time on the right. A fixed height, so the dialog keeps its size between sections. */
 .dialog.settings { width: min(56rem, calc(100vw - 2rem)); height: min(44rem, calc(100vh - 2rem)); }
-.dialog.settings .dialog-form { height: 100%; max-height: none; grid-template-rows: auto minmax(0, 1fr) auto auto; overflow: hidden; padding: 1.5rem 1.5rem 1.25rem; }
+.dialog.settings .dialog-form { height: 100%; max-height: none; grid-template-rows: auto minmax(0, 1fr); /* the error line takes a row only when there is one */ overflow: hidden; padding: 1.5rem 1.5rem 1.25rem; }
 .dialog.settings .dialog-body { min-height: 0; }
 .settings-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.75rem; min-height: 0; height: 100%; }
 .settings-nav { display: grid; align-content: start; gap: .125rem; padding-right: 1rem; border-right: 1px solid var(--border); }
@@ -874,6 +877,7 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
   button { min-height: 2.75rem; }
   button.link, #toast button, .chip-remove, .menu-item { min-height: 2rem; }
   input, textarea, .composer textarea { font-size: max(16px, 1rem); }
+  .language-settings .appearance-row { grid-template-columns: 1fr; } /* “พุทธศักราช (2569)” does not fit in half a phone */
   .back { display: inline-flex; margin-bottom: .5rem; }
   .thread { padding-top: 1rem; }
   .thread h1, .sign-in h1 { font-size: 1.375rem; }

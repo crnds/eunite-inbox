@@ -428,6 +428,11 @@ function answer(method, url, body) {
     return method === 'GET' ? { items: replies } : method === 'DELETE' ? { ok: true } : replies.find((r) => r.id === id) ?? replies.at(-1);
   }
   if (path === 'sync') return { lastSync: Date.now() };
+  if (path === 'mailbox') {
+    const [sent, inbox] = [true, false].map((mine) => everything().filter(({ m }) => m.mine === mine).length);
+    const folder = (name, n, isSent) => ({ path: name, sent: isSent, exists: n, onServer: n, loaded: n, loadingOlder: false });
+    return { folders: [folder('INBOX', inbox, false), folder('Sent', sent, true)], conversations: conversations.length, loadingOlder: false };
+  }
   if (path === 'signature') {
     if (method === 'PUT') signature = body.html;
     return { html: signature };

@@ -2180,6 +2180,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       return method === "GET" ? { items: replies } : method === "DELETE" ? { ok: true } : replies.find((r) => r.id === id2) ?? replies.at(-1);
     }
     if (path === "sync") return { lastSync: Date.now() };
+    if (path === "mailbox") {
+      const [sent2, inbox] = [true, false].map((mine) => everything().filter(({ m }) => m.mine === mine).length);
+      const folder = (name, n, isSent) => ({ path: name, sent: isSent, exists: n, onServer: n, loaded: n, loadingOlder: false });
+      return { folders: [folder("INBOX", inbox, false), folder("Sent", sent2, true)], conversations: conversations.length, loadingOlder: false };
+    }
     if (path === "signature") {
       if (method === "PUT") signature = body.html;
       return { html: signature };
