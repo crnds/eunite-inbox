@@ -141,9 +141,14 @@ export function sessionRoutes(app, { config, db, remember, updater, mailboxes, s
     textColors: TEXT_COLORS,
     canSchedule: Boolean(config.zimbraUrl),
     lastSync: req.mailbox.lastSync,
-    online: req.mailbox.online,
     version: updater?.current ?? null, // only where the app can update itself (Settings → Version)
   }));
+
+  // Retry. Answers at once, so quitting never waits for an attempt; /api/events tells how it goes.
+  app.post('/api/reconnect', async (req) => {
+    req.mailbox.reconnect().catch((error) => req.log.warn({ reason: error.message }, 'reconnect failed'));
+    return {};
+  });
 
   // The agent's Fetch button: read the mail server now instead of waiting for the next round.
   app.post('/api/sync', async (req) => {

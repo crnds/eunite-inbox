@@ -21,7 +21,7 @@ import { loadUserFolders, newFolder } from './own-folders.js';
 import { drawList, DROP_TARGETS, acceptDrops, step, focusRow, scoped, searchLists } from './list.js';
 import { syncPicks, bulkMove, bulkForward, toggleUnread, move } from './batch.js';
 import { loadScheduled } from './reading.js';
-import { appReachable, drawBanner, checkArrivals, drawLastFetch, fetchNow, refresh } from './live.js';
+import { appReachable, connectionBanner, connectionChanged, checkArrivals, drawLastFetch, fetchNow, refresh } from './live.js';
 
 const root = document.getElementById('app');
 
@@ -129,7 +129,7 @@ async function start() {
     groupList: h('ul', { class: 'tag-list group-list section-groups' }),
     userFolderList: h('ul', { class: 'tag-list folder-tree section-folders', 'aria-label': t('Folders') }),
     folderList: h('ul', { class: 'folder-list', 'aria-label': t('Folders on the mail server') }),
-    banner: h('p', { class: 'connection', role: 'status', hidden: true }),
+    banner: connectionBanner(),
     heading: h('h2', {}),
     tools: h('div', { class: 'list-tools', hidden: true }),
     rows: h('ul', { class: 'rows' }),
@@ -173,7 +173,7 @@ async function start() {
       app.ui.drawerEnd),
     h('div', { class: 'scrim', onclick: closeDrawer }),
     h('section', { class: 'queue', id: 'list', 'aria-label': t('Conversations') }, app.ui.heading, app.ui.tools, app.ui.rows, app.ui.more),
-    app.ui.reading, app.ui.banner);
+    app.ui.reading, app.ui.banner.box);
   app.ui.end.append(updateButton(), app.ui.lastFetch, app.ui.fetch,
     h('button', { type: 'button', class: 'icon-button', title: t('Settings'), 'aria-label': t('Settings'), onclick: () => { if (phone() && drawerOpen()) { closeDrawer(); app.ui.menu.focus(); } openSettings(app.settings); } }, icon('settings')), // closing Settings gives the focus back to what is still there
     h('button', { type: 'button', class: 'avatar', title: app.settings.email, 'aria-label': t('Account: {email}', { email: app.settings.email }), 'aria-haspopup': 'true', onclick: (e) => accountMenu(e.currentTarget) }, initial));
@@ -192,11 +192,11 @@ async function start() {
   app.events.addEventListener('change', (e) => { const what = e.data || 'all'; refresh(what); if (/all|mail/.test(what)) checkArrivals(); });
   app.events.addEventListener('synced', (e) => { app.lastSync = Number(e.data); drawLastFetch(); loadInboxTotal(); });
   app.events.addEventListener('signed-out', signedOut);
-  app.events.addEventListener('open', () => { appReachable(true); refresh(); }); // catches up after a lost connection
+  app.events.addEventListener('open', () => { appReachable(true); connectionChanged('online'); refresh(); }); // catches up after a lost connection; the server says at once when the mail server is away
   app.events.addEventListener('error', () => appReachable(false));
-  app.events.addEventListener('connection', (e) => { app.online = e.data === 'online'; drawBanner(); if (app.online) refresh(); });
-  app.online = app.settings.online !== false;
-  drawBanner();
+  app.events.addEventListener('connection', (e) => connectionChanged(e.data));
+  app.online = true;
+  connectionChanged('online');
   loadFolders();
   app.scheduled = { items: [], error: null };
   loadScheduled();

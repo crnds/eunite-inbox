@@ -113,7 +113,8 @@ export async function createServer(config, { logger = true, remember = null, upd
     };
     const closed = () => { out.write('event: signed-out\ndata: 1\n\n'); out.end(); };
     const synced = (at) => out.write(`event: synced\ndata: ${at}\n\n`);
-    const connection = (online) => out.write(`event: connection\ndata: ${online ? 'online' : 'offline'}\n\n`);
+    const connection = () => out.write(`event: connection\ndata: ${req.mailbox.connection}\n\n`);
+    if (!req.mailbox.online) connection(); // the page takes it for online until it hears otherwise
     const heartbeat = setInterval(() => out.write(': \n\n'), 25_000);
     req.mailbox.on('change', change);
     req.mailbox.on('closed', closed);

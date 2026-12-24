@@ -166,7 +166,11 @@
     "Resize the sidebar": "ปรับขนาดแถบด้านข้าง",
     "Resize the conversation list": "ปรับขนาดรายการบทสนทนา",
     "No connection to eUnite Inbox. Trying again…": "เชื่อมต่อ eUnite Inbox ไม่ได้ กำลังลองใหม่…",
-    "The mail server is not reachable. Reconnecting… New mail may be missing until then.": "ติดต่อเซิร์ฟเวอร์อีเมลไม่ได้ กำลังเชื่อมต่อใหม่… ระหว่างนี้อาจยังไม่เห็นอีเมลใหม่",
+    "The mail server is not reachable. New mail may be missing until it is back.": "ติดต่อเซิร์ฟเวอร์อีเมลไม่ได้ ระหว่างนี้อาจยังไม่เห็นอีเมลใหม่",
+    "No internet connection. New mail may be missing until it is back.": "ไม่มีการเชื่อมต่ออินเทอร์เน็ต ระหว่างนี้อาจยังไม่เห็นอีเมลใหม่",
+    "Next try in {n} s": "ลองใหม่ในอีก {n} วินาที",
+    "Connecting…": "กำลังเชื่อมต่อ…",
+    "Retry": "ลองใหม่",
     // ---- the list ----
     "Try again": "ลองอีกครั้ง",
     "Searching…": "กำลังค้นหา…",
@@ -3806,7 +3810,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       };
       undoButton.hidden = false;
       undoButton.disabled = false;
-      const tick2 = () => {
+      const tick3 = () => {
         if (over) return;
         if (left === 0) {
           toast(t("Sending…"));
@@ -3815,9 +3819,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         }
         toast(t("Sending in {n} s", { n: left }), { label: t("Undo"), run: () => finish(false) }, 1500);
         left -= 1;
-        setTimeout(tick2, 1e3);
+        setTimeout(tick3, 1e3);
       };
-      tick2();
+      tick3();
     });
   }
   var forwarded = (subject) => /^\s*(fwd?|ส่งต่อ)\s*:/i.test(subject) ? subject : `Fwd: ${subject}`;
@@ -5759,9 +5763,73 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   function drawBanner() {
     if (!app.ui) return;
-    app.ui.banner.hidden = app.online && !appDown;
-    app.ui.banner.textContent = appDown ? t("No connection to eUnite Inbox. Trying again…") : t("The mail server is not reachable. Reconnecting… New mail may be missing until then.");
+    const { banner } = app.ui;
+    banner.box.hidden = !mailDown && !appDown;
+    clearTimeout(tick);
+    if (banner.box.hidden) return;
+    const text = appDown ? t("No connection to eUnite Inbox. Trying again…") : navigator.onLine ? t("The mail server is not reachable. New mail may be missing until it is back.") : t("No internet connection. New mail may be missing until it is back.");
+    if (banner.text.textContent !== text) banner.text.textContent = text;
+    banner.next.hidden = banner.retry.hidden = appDown;
+    if (appDown) return;
+    const seconds = Math.ceil((nextTryAt - Date.now()) / 1e3);
+    const trying = seconds <= 0 || Date.now() < pressedUntil;
+    banner.next.textContent = trying ? t("Connecting…") : t("Next try in {n} s", { n: seconds });
+    if (trying !== (banner.retry.getAttribute("aria-busy") === "true")) {
+      if (trying) banner.retry.setAttribute("aria-busy", "true");
+      else banner.retry.removeAttribute("aria-busy");
+      banner.retry.replaceChildren(...trying ? [spinner()] : [], t("Retry"));
+    }
+    tick = setTimeout(drawBanner, trying ? 250 : 1e3);
   }
+  var mailDown = false;
+  var mailDownTimer = 0;
+  var nextTryAt = 0;
+  var pressedUntil = 0;
+  var tick = 0;
+  function connectionBanner() {
+    const text = h("p", { role: "status" });
+    const next = h("span", { class: "next-try" });
+    const retry = h("button", { type: "button", onclick: retryNow }, t("Retry"));
+    return { box: h("div", { class: "connection", hidden: true }, text, next, retry), text, next, retry };
+  }
+  function connectionChanged(data) {
+    const [state, wait] = data.split(" ");
+    const back = state === "online" && !app.online;
+    app.online = state === "online";
+    nextTryAt = state === "offline" ? Date.now() + Number(wait) : 0;
+    if (app.online) {
+      clearTimeout(mailDownTimer);
+      mailDownTimer = 0;
+      mailDown = false;
+      pressedUntil = 0;
+    } else if (!mailDown) mailDownTimer ||= setTimeout(() => {
+      mailDown = true;
+      drawBanner();
+    }, 3e3);
+    drawBanner();
+    if (back) refresh();
+  }
+  var lookNow = () => api("POST", "reconnect").catch(() => {
+  });
+  function retryNow() {
+    if (Date.now() < pressedUntil) return;
+    pressedUntil = Date.now() + 700;
+    mailDown = true;
+    drawBanner();
+    lookNow();
+  }
+  addEventListener("offline", () => {
+    if (app.ui) {
+      drawBanner();
+      lookNow();
+    }
+  });
+  addEventListener("online", () => {
+    drawBanner();
+    for (const ms of [1e3, 5e3]) setTimeout(() => {
+      if (app.ui && (ms === 1e3 || !app.online)) lookNow();
+    }, ms);
+  });
   async function checkArrivals() {
     if (!app.ui) return;
     let data;
@@ -5787,6 +5855,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   setInterval(drawLastFetch, 15e3);
   async function fetchNow() {
+    if (!app.online) {
+      retryNow();
+      return;
+    }
     const button = app.ui.fetch;
     if (button.getAttribute("aria-busy")) return;
     button.setAttribute("aria-busy", "true");
@@ -6130,7 +6202,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
     drawTools();
   }
-  function tick(event, c) {
+  function tick2(event, c) {
     const at2 = app.list.items.findIndex((x) => x.id === c.id);
     const on = event.target.checked;
     if (event.shiftKey && app.lastTicked !== null) {
@@ -6534,7 +6606,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     );
     const chips = c.tags.filter((id) => !(app.state.category === "tag" && id === app.state.tag)).map(tagById).filter(Boolean).map((tg) => tagChip(tg));
     const where = ["tag", "group", "all", "search"].includes(app.state.category) && c.status !== "waiting" && SUPPORT2 && h("span", { class: "badge" }, viewOf(c.status).short);
-    const pick = h("input", { type: "checkbox", class: "pick", "aria-label": t("Select {subject}", { subject: subjectOf(c.subject) }), onclick: (e) => tick(e, c) });
+    const pick = h("input", { type: "checkbox", class: "pick", "aria-label": t("Select {subject}", { subject: subjectOf(c.subject) }), onclick: (e) => tick2(e, c) });
     const when = !SUPPORT2 ? h("time", {}, shortDate(c.lastAt)) : c.status === "snoozed" ? h("time", { class: "wake", title: t("Comes back") }, wakeText(c.since)) : !unanswered(c.status) && h("time", {}, shortDate(c.lastAt));
     return h("li", { "data-id": c.id }, pick, h(
       "a",
@@ -7497,7 +7569,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       groupList: h("ul", { class: "tag-list group-list section-groups" }),
       userFolderList: h("ul", { class: "tag-list folder-tree section-folders", "aria-label": t("Folders") }),
       folderList: h("ul", { class: "folder-list", "aria-label": t("Folders on the mail server") }),
-      banner: h("p", { class: "connection", role: "status", hidden: true }),
+      banner: connectionBanner(),
       heading: h("h2", {}),
       tools: h("div", { class: "list-tools", hidden: true }),
       rows: h("ul", { class: "rows" }),
@@ -7581,7 +7653,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       h("div", { class: "scrim", onclick: closeDrawer }),
       h("section", { class: "queue", id: "list", "aria-label": t("Conversations") }, app.ui.heading, app.ui.tools, app.ui.rows, app.ui.more),
       app.ui.reading,
-      app.ui.banner
+      app.ui.banner.box
     );
     app.ui.end.append(
       updateButton(),
@@ -7622,16 +7694,13 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     app.events.addEventListener("signed-out", signedOut);
     app.events.addEventListener("open", () => {
       appReachable(true);
+      connectionChanged("online");
       refresh();
     });
     app.events.addEventListener("error", () => appReachable(false));
-    app.events.addEventListener("connection", (e) => {
-      app.online = e.data === "online";
-      drawBanner();
-      if (app.online) refresh();
-    });
-    app.online = app.settings.online !== false;
-    drawBanner();
+    app.events.addEventListener("connection", (e) => connectionChanged(e.data));
+    app.online = true;
+    connectionChanged("online");
     loadFolders();
     app.scheduled = { items: [], error: null };
     loadScheduled();

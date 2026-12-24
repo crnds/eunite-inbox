@@ -1,28 +1,20 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { startMailServer, startApp, deliver, Agent, PASSWORD } from '../tools/greenmail.js';
+import { startMailServer, startApp, deliver, cuttable, Agent, PASSWORD } from '../tools/greenmail.js';
 
 const ANN = 'ann@team.test';
 const KIM = 'kim@client.test';
 let mail; let proxy; let server; let dataDir;
-const sockets = new Set();
 
 before(async () => {
   mail = await startMailServer({ users: [ANN, KIM], offset: 12000 });
-  // Sits between the app and the mail server, so the connection can be cut on demand.
-  proxy = net.createServer((client) => {
-    const upstream = net.connect(mail.imap, '127.0.0.1');
-    for (const s of [client, upstream]) { sockets.add(s); s.on('error', () => {}); s.on('close', () => { sockets.delete(s); client.destroy(); upstream.destroy(); }); }
-    client.pipe(upstream).pipe(client);
-  });
-  await new Promise((r) => proxy.listen(18143, '127.0.0.1', r));
+  proxy = await cuttable(mail, 18143);
   dataDir = mkdtempSync(path.join(os.tmpdir(), 'inbox-test-'));
 });
-after(async () => { await server?.app.close(); proxy?.close(); sockets.forEach((s) => s.destroy()); mail?.stop(); rmSync(dataDir, { recursive: true, force: true }); });
+after(async () => { await server?.app.close(); proxy?.stop(); mail?.stop(); rmSync(dataDir, { recursive: true, force: true }); });
 
 const start = () => startApp({ imap: 18143, smtp: mail.smtp }, { port: 18091, allowed: ANN, dataDir });
 
@@ -34,13 +26,32 @@ test('reconnects by itself after the mail connection drops', async () => {
   // The page hears that the mail server is gone, and that it is back.
   const stream = await fetch(`${server.url}/api/events`, { headers: { cookie: ann.cookie } });
   const reader = stream.body.getReader();
-  sockets.forEach((s) => s.destroy());
+  proxy.drop();
   let heard = '';
   while (!/data: online/.test(heard)) { const { value, done } = await reader.read(); if (done) break; heard += Buffer.from(value); }
   assert.match(heard, /event: connection\ndata: offline[\s\S]*event: connection\ndata: online/);
   await reader.cancel();
   await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'During outage', text: 'x' });
   assert.ok(await ann.until('new', 'During outage'));
+});
+
+test('while the mail server is away it is tried every 60 seconds; Retry tries at once', async () => {
+  const ann = new Agent(server.url);
+  await ann.signIn(ANN);
+  const reader = (await fetch(`${server.url}/api/events`, { headers: { cookie: ann.cookie } })).body.getReader();
+  let heard = '';
+  const hear = async (what) => { while (!what.test(heard)) heard += Buffer.from((await reader.read()).value); const found = what.exec(heard); heard = ''; return found; };
+  proxy.cut();
+  await hear(/data: connecting/); // the quick first try
+  assert.ok(Number((await hear(/data: offline (\d+)/))[1]) > 58_000, 'then one a minute');
+  await ann.request('POST', '/api/reconnect', {});
+  assert.ok(Number((await hear(/data: offline (\d+)/))[1]) > 58_000, 'still away: the minute starts again');
+  await proxy.restore();
+  const pressed = Date.now();
+  await ann.request('POST', '/api/reconnect', {});
+  await hear(/data: online/);
+  assert.ok(Date.now() - pressed < 3000);
+  await reader.cancel();
 });
 
 test('Done survives a restart; the password is not on disk', async () => {

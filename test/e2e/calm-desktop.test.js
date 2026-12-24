@@ -5,13 +5,13 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { _electron } from 'playwright-core';
-import { startMailServer, deliver, PASSWORD } from '../tools/greenmail.js';
+import { startMailServer, deliver, PASSWORD, cuttable } from '../tools/greenmail.js';
 import { desktopDataDir } from '../tools/desktop-dev.js';
 
 const ANN = 'ann@team.test';
 const KIM = 'kim@client.test';
 const SHOTS = path.join(import.meta.dirname, '../../test-results/calm');
-let mail; let dir; let electronApp; let page; let github; let asked = [];
+let mail; let dir; let electronApp; let page; let github; let asked = []; let line;
 
 const arrive = (subject, more = {}) => deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject, text: `Text of ${subject}`, ...more });
 const row = (subject) => page.locator('.rows a.row', { hasText: subject });
@@ -26,7 +26,8 @@ before(async () => {
   // A GitHub that takes the question and never answers.
   github = createServer(() => {});
   await new Promise((resolve) => github.listen(0, '127.0.0.1', resolve));
-  dir = desktopDataDir(mail, ANN);
+  line = await cuttable(mail);
+  dir = desktopDataDir({ ...mail, imap: line.imap }, ANN);
   electronApp = await _electron.launch({ args: ['.'], env: { ...process.env, EUNITE_INBOX_DATA: dir, EUNITE_INBOX_UPDATE_FEED: `http://127.0.0.1:${github.address().port}` } });
   await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => { w.setIgnoreMouseEvents(true); w.setFocusable(false); w.blur(); })); // as in desktop.test.js
   page = await electronApp.firstWindow();
@@ -38,7 +39,7 @@ before(async () => {
   await row('Third question').waitFor();
   await pause(1000);
 });
-after(async () => { await electronApp?.close().catch(() => {}); github?.closeAllConnections(); github?.close(); mail?.stop(); if (dir) rmSync(dir, { recursive: true, force: true }); });
+after(async () => { await electronApp?.close().catch(() => {}); github?.closeAllConnections(); github?.close(); line?.stop(); mail?.stop(); if (dir) rmSync(dir, { recursive: true, force: true }); });
 afterEach(async (t) => { if (!t.passed && page) await page.screenshot({ path: path.join(SHOTS, `failed-${t.name.slice(0, 40).replace(/\W+/g, '-')}.png`) }).catch(() => {}); });
 
 test('Settings opens at once while GitHub does not answer; each part fills in by itself', async () => {
@@ -221,6 +222,22 @@ test('Reply is the main button until the mail is answered; a mail has buttons of
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await page.locator('.thread[data-status="responded"]').waitFor({ timeout: 15_000 });
   assert.equal(await main(done), true, 'Responded: Mark done is the next step');
+});
+
+test('the mail server is away: a countdown to the next try, and Retry connects at once', async () => {
+  const banner = page.locator('.connection');
+  const retry = banner.getByRole('button', { name: 'Retry' });
+  line.cut();
+  await banner.getByText(/^Next try in 5\d s$/).waitFor();
+  await page.screenshot({ path: path.join(SHOTS, 'offline.png') });
+  await retry.click();
+  await banner.getByText('Connecting…').waitFor();
+  await banner.getByText(/^Next try in (60|59) s$/).waitFor(); // still away
+  await line.restore();
+  await arrive('Sent while away');
+  await retry.click();
+  await banner.waitFor({ state: 'hidden' });
+  await row('Sent while away').waitFor();
 });
 
 test('the app quits at once, also while GitHub does not answer', async () => {

@@ -138,7 +138,11 @@ export const TH = {
   'Resize the sidebar': 'ปรับขนาดแถบด้านข้าง',
   'Resize the conversation list': 'ปรับขนาดรายการบทสนทนา',
   'No connection to eUnite Inbox. Trying again…': 'เชื่อมต่อ eUnite Inbox ไม่ได้ กำลังลองใหม่…',
-  'The mail server is not reachable. Reconnecting… New mail may be missing until then.': 'ติดต่อเซิร์ฟเวอร์อีเมลไม่ได้ กำลังเชื่อมต่อใหม่… ระหว่างนี้อาจยังไม่เห็นอีเมลใหม่',
+  'The mail server is not reachable. New mail may be missing until it is back.': 'ติดต่อเซิร์ฟเวอร์อีเมลไม่ได้ ระหว่างนี้อาจยังไม่เห็นอีเมลใหม่',
+  'No internet connection. New mail may be missing until it is back.': 'ไม่มีการเชื่อมต่ออินเทอร์เน็ต ระหว่างนี้อาจยังไม่เห็นอีเมลใหม่',
+  'Next try in {n} s': 'ลองใหม่ในอีก {n} วินาที',
+  'Connecting…': 'กำลังเชื่อมต่อ…',
+  'Retry': 'ลองใหม่',
 
   // ---- the list ----
   'Try again': 'ลองอีกครั้ง',

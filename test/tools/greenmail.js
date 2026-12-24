@@ -115,3 +115,20 @@ export class Agent {
     return this.request('POST', route, form);
   }
 }
+
+/** Sits between the app and the mail server, so the connection can be cut: cut() ends it and refuses new ones, until restore(). silence() keeps it open and passes nothing on. */
+export async function cuttable(mail, port = 0) {
+  const sockets = new Set();
+  let silent = false;
+  const proxy = net.createServer((client) => {
+    const upstream = net.connect(mail.imap, '127.0.0.1');
+    for (const s of [client, upstream]) { sockets.add(s); s.on('error', () => {}); s.on('close', () => { sockets.delete(s); client.destroy(); upstream.destroy(); }); }
+    client.on('data', (d) => { if (!silent) upstream.write(d); });
+    upstream.on('data', (d) => { if (!silent) client.write(d); });
+  });
+  const listen = (at) => new Promise((r) => proxy.listen(at, '127.0.0.1', r));
+  await listen(port);
+  const imap = proxy.address().port;
+  const drop = () => sockets.forEach((s) => s.destroy());
+  return { imap, drop, cut: () => { proxy.close(); drop(); }, restore: () => { silent = false; return listen(imap); }, silence: () => { silent = true; }, stop: () => { proxy.close(); drop(); } };
+}

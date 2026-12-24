@@ -6,6 +6,13 @@ const CHECK_AFTER_MS = 30_000;   // unused for longer: ask first whether it stil
 const CHECK_MS = 2000;           // how long that answer may take
 const RETRY_MS = 5 * 60 * 1000;  // after the server refused a second connection
 
+/** Whether a connection still answers. One that was cut without a goodbye looks fine until it is asked. */
+export async function alive(client, ms) {
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(resolve, ms, false); });
+  try { return await Promise.race([client.noop().then(() => client.usable), late]); } catch { return false; } finally { clearTimeout(timer); }
+}
+
 export class Reader {
   #create; #warn;
   #client = null;
@@ -26,7 +33,7 @@ export class Reader {
   async source(folder, uid) {
     const client = this.#client;
     if (!client?.usable) { this.#open(folder); return null; }
-    if (!this.#reading && Date.now() - this.#usedAt > CHECK_AFTER_MS && !(await this.#alive(client))) { this.drop(); this.#open(folder); return null; }
+    if (!this.#reading && Date.now() - this.#usedAt > CHECK_AFTER_MS && !(await alive(client, CHECK_MS))) { this.drop(); this.#open(folder); return null; }
     this.#used();
     let lock;
     this.#reading += 1;
@@ -53,6 +60,9 @@ export class Reader {
     client?.close();
   }
 
+  /** The mail server is back: a refusal while it was away says nothing about now. */
+  allow() { this.#retryAt = 0; }
+
   close() { this.#closed = true; this.drop(); }
 
   #used() {
@@ -60,12 +70,6 @@ export class Reader {
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => { if (this.#reading) this.#used(); else this.drop(); }, IDLE_MS);
     this.#timer.unref?.();
-  }
-
-  async #alive(client) {
-    let timer;
-    const late = new Promise((resolve) => { timer = setTimeout(resolve, CHECK_MS, false); });
-    try { return await Promise.race([client.noop().then(() => client.usable), late]); } catch { return false; } finally { clearTimeout(timer); }
   }
 
   /** Opens the folder too before it is used: that takes several round trips, and no mail should wait for them. */

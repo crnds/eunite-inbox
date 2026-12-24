@@ -9,7 +9,7 @@ import { linkedIds } from './threads.js';
 import { excerpt } from './excerpt.js';
 import { Zimbra } from './zimbra.js';
 import { Schedule, SCHEDULED_FOLDER } from './schedule.js';
-import { Reader } from './reader.js';
+import { Reader, alive } from './reader.js';
 import { loginFor, tlsOptions } from '../config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -49,6 +49,13 @@ function hasAttachment(node) {
   return !/^(text|multipart)\//.test(node.type ?? 'text/plain') && node.disposition !== 'inline' && !node.id;
 }
 
+// After a lost connection: one quick try, since most drops are short, then one a minute until it is back.
+const FIRST_TRY_MS = 1000;
+const TRY_EVERY_MS = 60_000;
+const CONNECT_MS = 15_000; // how long one attempt may take; without it a dead line holds the next one up for 90 s
+const QUIET_MS = 30_000;   // nothing heard for so long: the server is asked, and after as long again the connection counts as lost
+const ANSWER_MS = 5000;    // how long a connection may take to show it still lives, when the agent or the computer asks
+
 export class Mailbox extends EventEmitter {
   #password;
   #client = null;
@@ -56,7 +63,9 @@ export class Mailbox extends EventEmitter {
   #syncing = null;
   #again = false;
   #timers = new Set();
-  #retryMs = 1000;
+  #trying = null;        // the attempt to reconnect that is running
+  #retryTimer = null;
+  #nextTryAt = 0;        // when the next attempt starts by itself
   #parsed = new Map();
   #folderList = null; // { at, items } from LIST, so any folder the server has can be read
   #modseq = new Map();   // folder -> highest MODSEQ seen (CONDSTORE servers)
@@ -89,6 +98,11 @@ export class Mailbox extends EventEmitter {
   syncSoon() { for (const ms of [2000, 6000, 15_000]) this.#later(ms, () => this.sync().then(() => this.emit('change')).catch((e) => this.#warn('sync', e))); }
 
   get online() { return !!this.#client?.usable; }
+  /** What the page shows: 'online', 'connecting', or 'offline' with the milliseconds until the next attempt. */
+  get connection() {
+    if (this.online) return 'online';
+    return this.#trying ? 'connecting' : `offline ${Math.max(0, this.#nextTryAt - Date.now())}`;
+  }
 
   static client(config, address, password, extra = {}) {
     const { host, port, security } = config.imap;
@@ -137,34 +151,65 @@ export class Mailbox extends EventEmitter {
   #every(ms, work) { this.#later(ms, () => { work(); this.#every(ms, work); }); }
 
   async #connect() {
-    const client = Mailbox.client(this.config, this.address, this.#password);
+    const client = Mailbox.client(this.config, this.address, this.#password, { connectionTimeout: CONNECT_MS, socketTimeout: QUIET_MS });
     client.on('error', (e) => this.#warn('connection', e));
     await client.connect();
     if (this.#closed) { client.close(); return; }
     this.#client = client;
-    this.#retryMs = 1000;
-    this.emit('connection', true);
+    this.#reader.allow();
+    this.emit('connection');
     const changed = () => this.#later(150, () => this.sync().catch((e) => this.#warn('sync', e)));
     client.on('exists', changed);
     client.on('expunge', changed);
     client.on('flags', (event) => { if (event?.path) this.#flagsDue.add(event.path); changed(); });
-    client.on('close', () => { if (this.#client === client) { this.#client = null; this.#reader.drop(); this.emit('connection', false); this.#reconnect(); } });
+    client.on('close', () => this.#lost(client));
     this.sentPath = await this.#findSent(client);
   }
 
-  #reconnect() {
+  #lost(client) {
+    if (this.#client !== client) return;
+    this.#client = null;
+    this.#reader.drop();
+    this.#tryIn(FIRST_TRY_MS);
+  }
+
+  #tryIn(ms) {
     if (this.#closed) return;
-    this.#later(this.#retryMs, async () => {
+    this.#forgetTry();
+    this.#nextTryAt = Date.now() + ms;
+    this.#retryTimer = this.#later(ms, () => this.#try());
+    this.emit('connection');
+  }
+
+  #forgetTry() { clearTimeout(this.#retryTimer); this.#timers.delete(this.#retryTimer); this.#retryTimer = null; }
+
+  /** One attempt at a time: the agent's Retry joins the one that is running. */
+  #try() {
+    this.#trying ??= (async () => {
+      this.#forgetTry();
       try {
         await this.#connect();
-        await this.sync();
+        this.#trying = null;
+        this.sync().catch((e) => this.#warn('sync', e));
       } catch (error) {
+        this.#trying = null;
+        if (this.#closed) return;
         if (error.authenticationFailed) { this.emit('locked-out'); return; }
         this.#warn('reconnect', error);
-        this.#retryMs = Math.min(this.#retryMs * 2, 60_000);
-        if (!this.#client) this.#reconnect();
+        if (!this.#client) this.#tryIn(TRY_EVERY_MS);
       }
-    });
+    })();
+    this.emit('connection');
+    return this.#trying;
+  }
+
+  /** Looks at the connection now (Retry, or the computer's network came or went): one that no longer answers is replaced, a missing one is tried at once. */
+  async reconnect() {
+    const client = this.#client;
+    if (client && await alive(client, ANSWER_MS)) { this.emit('connection'); return; }
+    if (this.#closed) return;
+    if (client) { this.#lost(client); client.close(); }
+    if (!this.#client) await this.#try();
   }
 
   async #findSent(client) {

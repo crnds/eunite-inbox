@@ -261,10 +261,10 @@ label { font-weight: 500; }
   --nav-w: var(--nav-chosen, 16rem); --list-w: var(--list-chosen, 25rem);
   height: 100%; display: grid; background: var(--bg);
   /* The reading pane keeps at least 20rem (320px at normal text size) when the window gets narrower than the widths the agent chose. */
-  grid-template: 3rem minmax(0, 1fr) / var(--nav-w) minmax(17.5rem, min(var(--list-w), calc(100% - var(--nav-w) - 20rem))) minmax(0, 1fr);
+  grid-template: 3rem auto minmax(0, 1fr) / var(--nav-w) minmax(17.5rem, min(var(--list-w), calc(100% - var(--nav-w) - 20rem))) minmax(0, 1fr);
 }
 /* Drag handles on the column borders (public/js/resize.js). */
-.resizer { grid-row: 2; z-index: 5; justify-self: start; width: .625rem; margin: 0 0 .5rem -.3125rem; cursor: col-resize; touch-action: none; }
+.resizer { grid-row: 3; z-index: 5; justify-self: start; width: .625rem; margin: 0 0 .5rem -.3125rem; cursor: col-resize; touch-action: none; }
 .resizer-nav { grid-column: 2; }
 .resizer-list { grid-column: 3; }
 .resizer::after { content: ""; display: block; width: 2px; height: 100%; margin-left: .25rem; border-radius: 1px; background: transparent; }
@@ -292,7 +292,13 @@ label { font-weight: 500; }
 mark { padding: 0 1px; border-radius: 2px; background: #fde68a; color: #0a2540; }
 .section-head { padding: .875rem 1.25rem .375rem; border-bottom: 1px solid var(--border); color: var(--text-2); font-size: .75rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
 .section-head.problem { text-transform: none; letter-spacing: 0; color: var(--danger-text); }
-.connection { position: fixed; z-index: 900; top: 3.5rem; left: 50%; translate: -50% 0; max-width: calc(100vw - 2rem); padding: .5rem 1rem; border: 1px solid var(--warning); border-radius: var(--radius-panel); background: var(--warning-tint); color: var(--text); font-size: .8125rem; font-weight: 500; box-shadow: var(--shadow-md); }
+/* No connection to the mail server: a row of its own (empty otherwise), so it covers nothing however long it lasts. */
+.connection { grid-row: 2; grid-column: 1 / -1; justify-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .75rem; width: max-content; max-width: calc(100% - 1rem); margin: 0 .5rem .5rem; padding: .375rem .5rem .375rem 1rem; border: 1px solid var(--warning); border-radius: var(--radius-panel); background: var(--warning-tint); color: var(--text); font-size: .8125rem; font-weight: 500; }
+.connection[hidden] { display: none; }
+.connection p { margin: 0; }
+.next-try { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.connection button { min-height: 2rem; padding: 0 .75rem; }
+.connection .spinner { width: .875rem; height: .875rem; }
 .topbar-end { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
 .last-fetch { margin-right: .25rem; color: var(--text-3); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fetch[aria-busy] .icon { opacity: .5; }
@@ -305,7 +311,7 @@ mark { padding: 0 1px; border-radius: 2px; background: #fde68a; color: #0a2540; 
 .avatar:hover { background: var(--primary-hover); }
 
 /* Sidebar */
-.sidebar { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; gap: var(--sb-gap); min-height: 0; padding: .25rem .75rem 1rem; overflow-x: hidden; overflow-y: auto; }
+.sidebar { grid-row: 3; grid-column: 1; display: flex; flex-direction: column; gap: var(--sb-gap); min-height: 0; padding: .25rem .75rem 1rem; overflow-x: hidden; overflow-y: auto; }
 .compose { flex: none; position: relative; z-index: 1; /* opening on hover, it goes over the centred search, not under it */ margin-left: -.5rem; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; padding: 0 1.25rem 0 1rem; border-radius: 9999px; background: var(--primary); color: #fff; font-size: .875rem; font-weight: 500; text-decoration: none; white-space: nowrap; }  /* in the top bar, above the left edge of the list */
 .compose:hover { background: var(--primary-hover); box-shadow: var(--shadow-hover); }
 .compose .icon { width: 1.125rem; height: 1.125rem; }
@@ -399,7 +405,7 @@ button.more-folders:hover { border: 0; }
 .slim .category .count.alert:not(:empty) { background: var(--danger); }
 
 /* Conversation list */
-.queue { grid-row: 2; grid-column: 2; display: flex; flex-direction: column; min-height: 0; margin-bottom: .5rem; border: 1px solid var(--border); border-right: 0; border-radius: var(--radius-panel) 0 0 var(--radius-panel); background: var(--surface); overflow: hidden; }
+.queue { grid-row: 3; grid-column: 2; display: flex; flex-direction: column; min-height: 0; margin-bottom: .5rem; border: 1px solid var(--border); border-right: 0; border-radius: var(--radius-panel) 0 0 var(--radius-panel); background: var(--surface); overflow: hidden; }
 .queue h2 { display: flex; align-items: center; gap: .5rem; padding: .5rem 1.25rem; border-bottom: 1px solid var(--border); font-size: 1rem; line-height: 1.5rem; }
 .queue h2:has(.heading-dates) { flex-wrap: wrap; row-gap: .25rem; }
 .heading-dates { flex-basis: 100%; color: var(--text-2); font-size: .875rem; font-weight: 400; letter-spacing: 0; } /* the days a search covers */
@@ -465,7 +471,7 @@ button[aria-busy]:disabled { opacity: 1; cursor: progress; }
 .chip-remove:hover { background: color-mix(in srgb, var(--tag) 24%, transparent); color: var(--text); border: 0; }
 
 /* Reading */
-.reading { grid-row: 2; grid-column: 3; overflow-y: auto; min-width: 0; margin: 0 .5rem .5rem 0; border: 1px solid var(--border); border-radius: 0 var(--radius-panel) var(--radius-panel) 0; background: var(--reading-bg); }
+.reading { grid-row: 3; grid-column: 3; overflow-y: auto; min-width: 0; margin: 0 .5rem .5rem 0; border: 1px solid var(--border); border-radius: 0 var(--radius-panel) var(--radius-panel) 0; background: var(--reading-bg); }
 .placeholder { padding: 2rem var(--gutter); color: var(--text-2); }
 .placeholder button { margin-top: .75rem; }
 .thread { padding: 1.5rem var(--gutter) 4rem; } /* fills the pane: no empty strip on the right */
@@ -864,12 +870,13 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 @media (max-width: 899px) {
   .compose { width: 2.5rem; padding: 0; justify-content: center; }
   .compose-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .shell { grid-template: 3.5rem minmax(0, 1fr) / minmax(0, 1fr); background: var(--surface); }
+  .shell { grid-template: 3.5rem auto minmax(0, 1fr) / minmax(0, 1fr); background: var(--surface); }
   .topbar { padding: 0 .5rem; border-bottom: 1px solid var(--border); background: var(--surface); }
   .topbar .brand, .last-fetch, .resizer { display: none; }
   .search { position: relative; left: auto; top: auto; translate: none; flex: 1; width: auto; order: 1; }
   .compose { margin-left: 0; order: 2; }
   .topbar-end { order: 3; }
+  .connection { margin-top: .5rem; }
   .update-button { margin-right: 0; }
   .update-button .wide-only { display: none; }
   .update-button .phone-only { display: inline; }
@@ -880,7 +887,7 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
   .drawer-end { position: sticky; bottom: -1rem; flex: none; display: flex; align-items: center; gap: .5rem; margin: .5rem -.75rem -1rem; padding: .5rem .75rem; border-top: 1px solid var(--border); background: var(--surface); }
   .drawer-end :is(.icon-button, .avatar) { width: 2.75rem; height: 2.75rem; }
   .drawer-end .avatar { margin-left: auto; }
-  .queue, .reading { grid-row: 2; grid-column: 1; margin: 0; border: 0; border-radius: 0; }
+  .queue, .reading { grid-row: 3; grid-column: 1; margin: 0; border: 0; border-radius: 0; }
   .reading { display: none; }
   .is-reading .reading { display: block; }
   .is-reading .queue { display: none; }
