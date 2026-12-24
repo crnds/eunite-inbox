@@ -1,6 +1,6 @@
 // Stands in for the server inside the browser. Storage, mail and sending are simulated;
 // sorting, conversation views and reply recipients are the product's own code.
-import { listConversations, listTagged, listGrouped, listFiled, searchConversations, showConversation } from '../src/mail/view.js';
+import { listArrivals, listConversations, listTagged, listGrouped, listFiled, searchConversations, showConversation } from '../src/mail/view.js';
 import { parseQuery, localOnly } from '../src/mail/query.js';
 import { excerpt } from '../src/mail/excerpt.js';
 import { mailFileNames, mailList } from '../src/mail/forward.js';
@@ -249,7 +249,6 @@ function answerTags(method, path, body) {
     if (n.length > 40) throw new Refusal(400, 'Tag names can be up to 40 characters.');
     return n;
   };
-  const filterOf = (f, was = { awaiting: false, answered: false }) => (f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was);
   const taken = (name, except) => tags.some((t) => t.id !== except && t.name.toLowerCase() === name.toLowerCase());
   if (path === 'tags' && method === 'GET') return { items: [...tags].sort(byName), colors: COLORS };
   if (path === 'tags' && method === 'POST') {
@@ -288,6 +287,7 @@ function answerGroups(method, path, body) {
     if (isTeamMember(m, config.teamDomains)) throw new Refusal(400, `${m} is your team’s own address, so it would match almost every conversation.`);
     return m;
   }))].sort();
+  const filterOf = (f, was = { awaiting: false, answered: false }) => (f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was);
   const taken = (name, except) => groups.some((g) => g.id !== except && g.name.toLowerCase() === name.toLowerCase());
   if (path === 'groups' && method === 'GET') return { items: [...groups].sort(byName) };
   if (path === 'groups' && method === 'POST') {
@@ -320,6 +320,7 @@ function answer(method, url, body) {
     if (!signedIn) throw new Refusal(401, 'Sign in to continue.');
     return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now() };
   }
+  if (path === 'arrivals') return listArrivals(config, db, mailbox, Date.now(), params.get('plain') === 'true');
   if (path === 'conversations') {
     const limit = Number(params.get('limit')) || 100;
     const filters = { unread: params.get('unread') === 'true', attachments: params.get('attachments') === 'true', reverse: params.get('reverse') === 'true' };
@@ -427,6 +428,11 @@ function answer(method, url, body) {
     return method === 'GET' ? { items: replies } : method === 'DELETE' ? { ok: true } : replies.find((r) => r.id === id) ?? replies.at(-1);
   }
   if (path === 'sync') return { lastSync: Date.now() };
+  if (path === 'mailbox') {
+    const [sent, inbox] = [true, false].map((mine) => everything().filter(({ m }) => m.mine === mine).length);
+    const folder = (name, n, isSent) => ({ path: name, sent: isSent, exists: n, onServer: n, loaded: n, loadingOlder: false });
+    return { folders: [folder('INBOX', inbox, false), folder('Sent', sent, true)], conversations: conversations.length, loadingOlder: false };
+  }
   if (path === 'signature') {
     if (method === 'PUT') signature = body.html;
     return { html: signature };

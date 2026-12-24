@@ -70,6 +70,6 @@ npm run test:e2e    # the whole app against a local mail server, including the d
 - Search looks at the headers in the app first (instant), then at the mail text on the mail server, up to the newest 100 hits per folder. Without a search index there (e.g. Dovecot FTS), the second part can be slow on very large mailboxes. Only Inbox and Sent are sorted into categories; other folders are shown as they are on the server.
 - Undo send waits in the app: a mail is not sent if the app is closed during the wait (its draft is kept).
 - Moves such as Done, and tags, are stored by this app only, on the agent's PC. Outlook, phones and the agent's other PCs do not show them; Settings → Backup takes them to another PC.
-- Large mailboxes: tested with 50,000 mails (inserting them 0.9 s, each list after a change 2–3 ms; the first list after starting the app about 0.6 s).
+- Large mailboxes: tested with 50,000 mails (each list, also after a change, about 2 ms; a search of the headers 25–150 ms; the first list after starting the app about 0.6 s). Measure with `node test/tools/bench.js 50000 9`.
 - Mail is sorted only while the app is open, and new-mail notices come only then.
 - What is being typed is kept by the app on the agent's PC (pictures pasted into the message too, attached files not). **Save draft** puts the whole mail, files included, in the mail server's Drafts folder, where the webmail, Outlook and phones have it too. Reply templates are kept by the app.

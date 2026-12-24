@@ -66,11 +66,12 @@ export const subjectOf = (subject) => subject?.trim() || t('(no subject)');
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
-export async function api(method, path, body) {
+/** `signal`: aborts the request, for an answer nobody waits for any more. */
+export async function api(method, path, body, { signal } = {}) {
   let response;
   try {
     const form = body instanceof FormData;
-    response = await fetch(`/api/${path}`, { method, body: form ? body : body && JSON.stringify(body), headers: body && !form ? { 'Content-Type': 'application/json' } : {} });
+    response = await fetch(`/api/${path}`, { method, signal, body: form ? body : body && JSON.stringify(body), headers: body && !form ? { 'Content-Type': 'application/json' } : {} });
   } catch { throw new ApiError(0, t('No connection to eUnite Inbox. Check your network, then try again.')); }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {

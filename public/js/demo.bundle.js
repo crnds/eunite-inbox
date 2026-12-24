@@ -583,6 +583,8 @@
     "Version {version} is out.": "มีเวอร์ชัน {version} แล้ว",
     "You have the newest version.": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว",
     "Update now": "อัปเดตตอนนี้",
+    "You see changes on this page at once. Save keeps them, Cancel undoes them.": "การเปลี่ยนแปลงในหน้านี้แสดงผลทันที กด บันทึก เพื่อเก็บไว้ หรือ ยกเลิก เพื่อคืนค่าเดิม",
+    "Changes here are saved at once.": "การเปลี่ยนแปลงที่นี่บันทึกทันที",
     "Checking for a new version…": "กำลังตรวจหาเวอร์ชันใหม่…",
     "The update server is not reachable. Try again later.": "ติดต่อเซิร์ฟเวอร์อัปเดตไม่ได้ ลองอีกครั้งภายหลัง",
     "Check for update": "ตรวจหาอัปเดต",
@@ -791,7 +793,7 @@
   var exactDate = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   var fileSize = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
   var personName = (p) => p?.name || p?.address || t("Unknown sender");
-  var peopleNames = (list2) => list2.length > 2 ? t("{names} and {n} more", { names: list2.slice(0, 2).map(personName).join(", "), n: list2.length - 2 }) : list2.map(personName).join(", ");
+  var peopleNames = (list) => list.length > 2 ? t("{names} and {n} more", { names: list.slice(0, 2).map(personName).join(", "), n: list.length - 2 }) : list.map(personName).join(", ");
   var subjectOf = (subject) => subject?.trim() || t("(no subject)");
   var ApiError = class extends Error {
     constructor(status, message) {
@@ -799,11 +801,11 @@
       this.status = status;
     }
   };
-  async function api(method, path, body) {
+  async function api(method, path, body, { signal } = {}) {
     let response;
     try {
       const form = body instanceof FormData;
-      response = await fetch(`/api/${path}`, { method, body: form ? body : body && JSON.stringify(body), headers: body && !form ? { "Content-Type": "application/json" } : {} });
+      response = await fetch(`/api/${path}`, { method, signal, body: form ? body : body && JSON.stringify(body), headers: body && !form ? { "Content-Type": "application/json" } : {} });
     } catch {
       throw new ApiError(0, t("No connection to eUnite Inbox. Check your network, then try again."));
     }
@@ -952,7 +954,6 @@
 
   // src/mail/query.js
   var KEYS = /* @__PURE__ */ new Set(["from", "to", "subject", "has", "is", "after", "before", "date", "tag", "group", "in"]);
-  var DAY3 = 24 * 60 * 60 * 1e3;
   var MONTH_NAMES = [
     ["january", "jan", "มกราคม", "ม.ค."],
     ["february", "feb", "กุมภาพันธ์", "ก.พ."],
@@ -1094,11 +1095,26 @@
     for (const { from: a } of messages) if (a && !team(a)) found.add(a.toLowerCase());
     return [...found];
   }
-  function inGroup(addresses, members) {
-    return addresses.some((address) => {
-      const domain = domainOf2(address);
-      return members.some((m) => m.startsWith("@") ? domain === m.slice(1) || domain.endsWith(`.${m.slice(1)}`) : address === m);
+  function groupFinder(groups2) {
+    const byMember = /* @__PURE__ */ new Map();
+    groups2.forEach((g, at2) => {
+      for (const m of g.members) byMember.set(m, [...byMember.get(m) ?? [], at2]);
     });
+    const known = /* @__PURE__ */ new Map();
+    const parent = (domain) => domain.includes(".") ? domain.slice(domain.indexOf(".") + 1) : "";
+    const find = (address) => {
+      const found = [...byMember.get(address) ?? []];
+      for (let domain = domainOf2(address); domain; domain = parent(domain)) found.push(...byMember.get(`@${domain}`) ?? []);
+      return found;
+    };
+    return (addresses) => {
+      const at2 = /* @__PURE__ */ new Set();
+      for (const address of addresses) {
+        if (!known.has(address)) known.set(address, find(address));
+        for (const i of known.get(address)) at2.add(i);
+      }
+      return [...at2].sort((a, b) => a - b).map((i) => groups2[i].id);
+    };
   }
 
   // src/mail/view.js
@@ -1145,16 +1161,15 @@
       // for groups, matched on every read
     };
   }
-  var DAY4 = 24 * 60 * 60 * 1e3;
-  function groupShows(c, group) {
-    if (!inGroup(c.addresses, group.members)) return false;
+  var DAY3 = 24 * 60 * 60 * 1e3;
+  function filterLets(c, group) {
     const { awaiting, answered } = group.filter ?? {};
     if (!awaiting === !answered) return true;
-    const state2 = replyState(c);
-    return awaiting ? state2 === "waiting" : state2 === "responded";
+    const state = replyState(c);
+    return awaiting ? state === "waiting" : state === "responded";
   }
   var asInGroup = (c) => c.status === DONE && c.reason === "history" && c.lastTurn === "client" ? { ...c, status: WAITING, since: c.clientAt ?? c.since } : c;
-  var changesAt = (c, config2) => c.status === RESPONDED ? c.since + config2.autoDoneDays * DAY4 : c.status === SNOOZED ? c.since : Infinity;
+  var changesAt = (c, config2) => c.status === RESPONDED ? c.since + config2.autoDoneDays * DAY3 : c.status === SNOOZED ? c.since : Infinity;
   var caches = /* @__PURE__ */ new WeakMap();
   function cachedSummaries(config2, db2, mailbox2, now) {
     const accountId = mailbox2.account.id;
@@ -1191,6 +1206,18 @@
     for (const at2 of cache2.due.values()) if (at2 < cache2.next) cache2.next = at2;
     return [...cache2.items.values()];
   }
+  var finders = /* @__PURE__ */ new WeakMap();
+  function groupsOfConversation(db2, accountId, groups2) {
+    if (!finders.has(db2)) finders.set(db2, /* @__PURE__ */ new Map());
+    const perAccount = finders.get(db2);
+    const key = JSON.stringify(groups2.map((g) => [g.id, g.members]));
+    if (perAccount.get(accountId)?.key !== key) perAccount.set(accountId, { key, find: groupFinder(groups2), known: /* @__PURE__ */ new WeakMap() });
+    const { find, known } = perAccount.get(accountId);
+    return (c) => {
+      if (!known.has(c)) known.set(c, find(c.addresses));
+      return known.get(c);
+    };
+  }
   function summaries(config2, db2, mailbox2, now, plain = false) {
     const all = cachedSummaries(config2, db2, mailbox2, now);
     const counts = Object.fromEntries(VIEWS.map((c) => [c, 0]));
@@ -1203,18 +1230,19 @@
       for (const t2 of c.tags) tagCounts[t2] = (tagCounts[t2] ?? 0) + 1;
       folderCounts[c.userFolder ?? 0] = (folderCounts[c.userFolder ?? 0] ?? 0) + 1;
     }
-    const groups3 = (db2.groups?.(mailbox2.account.id) ?? []).map((g) => plain ? { ...g, filter: { awaiting: false, answered: false } } : g);
-    const groupCounts = {};
-    for (const g of groups3) {
-      const n = { all: 0, waiting: 0 };
-      for (const c of all) {
-        if (!groupShows(c, g)) continue;
-        n.all += 1;
-        if ([NEW, WAITING].includes(asInGroup(c).status)) n.waiting += 1;
+    const groups2 = (db2.groups?.(mailbox2.account.id) ?? []).map((g) => plain ? { ...g, filter: { awaiting: false, answered: false } } : g);
+    const groupIds = groupsOfConversation(db2, mailbox2.account.id, groups2);
+    const groupShows = (c, group) => groupIds(c).includes(group.id) && filterLets(c, group);
+    const byId = new Map(groups2.map((g) => [g.id, g]));
+    const groupCounts = Object.fromEntries(groups2.map((g) => [g.id, { all: 0, waiting: 0 }]));
+    for (const c of all) {
+      for (const id of groupIds(c)) {
+        if (!filterLets(c, byId.get(id))) continue;
+        groupCounts[id].all += 1;
+        if ([NEW, WAITING].includes(asInGroup(c).status)) groupCounts[id].waiting += 1;
       }
-      groupCounts[g.id] = n;
     }
-    return { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3 };
+    return { all, counts, tagCounts, folderCounts, groupCounts, groups: groups2, groupShows };
   }
   var forPage = (items) => items.map(({ addresses, ...c }) => c);
   var newestFirst = (a, b) => b.lastAt - a.lastAt;
@@ -1222,35 +1250,37 @@
     const kept = items.filter((c) => (!unread || c.unread) && (!attachments || c.hasAttachments)).sort(order);
     return reverse ? kept.reverse() : kept;
   }
+  var answer = ({ counts, tagCounts, folderCounts, groupCounts }, items, limit) => ({ counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) });
   function listConversations(config2, db2, mailbox2, category, limit, now = Date.now(), filters = {}) {
-    const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
+    const found = summaries(config2, db2, mailbox2, now);
     const order = category === SNOOZED ? (a, b) => a.since - b.since : [NEW, WAITING].includes(category) ? (a, b) => b.since - a.since : newestFirst;
-    const items = shape(all.filter((c) => category === ALL || c.status === category), order, filters);
-    return { category, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    return { category, ...answer(found, shape(found.all.filter((c) => category === ALL || c.status === category), order, filters), limit) };
+  }
+  function listArrivals(config2, db2, mailbox2, now = Date.now(), plain = false) {
+    const unread = cachedSummaries(config2, db2, mailbox2, now).filter((c) => c.unread && (plain || [NEW, WAITING].includes(c.status))).sort(newestFirst);
+    return { ids: unread.map((c) => c.id), items: unread.slice(0, 20).map(({ id, status, subject, people }) => ({ id, status, subject, people })) };
   }
   function listTagged(config2, db2, mailbox2, tagId, limit, now = Date.now(), filters = {}) {
-    const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
-    const items = shape(all.filter((c) => c.tags.includes(tagId)), newestFirst, filters);
-    return { tag: tagId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    const found = summaries(config2, db2, mailbox2, now);
+    return { tag: tagId, ...answer(found, shape(found.all.filter((c) => c.tags.includes(tagId)), newestFirst, filters), limit) };
   }
   function listFiled(config2, db2, mailbox2, folderId, limit, now = Date.now(), filters = {}) {
-    const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
-    const items = shape(all.filter((c) => (c.userFolder ?? 0) === folderId), newestFirst, filters);
-    return { userFolder: folderId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    const found = summaries(config2, db2, mailbox2, now);
+    return { userFolder: folderId, ...answer(found, shape(found.all.filter((c) => (c.userFolder ?? 0) === folderId), newestFirst, filters), limit) };
   }
   function listGrouped(config2, db2, mailbox2, groupId, limit, now = Date.now(), filters = {}, plain = false) {
-    const { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now, plain);
-    const group = groups3.find((g) => g.id === groupId);
+    const found = summaries(config2, db2, mailbox2, now, plain);
+    const group = found.groups.find((g) => g.id === groupId);
     if (!group) return null;
-    const items = shape(all.filter((c) => groupShows(c, group)).map(asInGroup), newestFirst, filters);
-    return { group: groupId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    return { group: groupId, ...answer(found, shape(found.all.filter((c) => found.groupShows(c, group)).map(asInGroup), newestFirst, filters), limit) };
   }
   function searchConversations(config2, db2, mailbox2, text, limit, now = Date.now(), filters = {}) {
     const q = parseQuery(text, now);
     const self = mailbox2.address;
     const accountId = mailbox2.account.id;
-    const { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now);
-    const named = q.group ? groups3.filter((g) => g.name.toLowerCase() === q.group).length ? groups3.filter((g) => g.name.toLowerCase() === q.group) : groups3.filter((g) => g.name.toLowerCase().includes(q.group)) : null;
+    const found = summaries(config2, db2, mailbox2, now);
+    const { all, groups: groups2, groupShows } = found;
+    const named = q.group ? groups2.filter((g) => g.name.toLowerCase() === q.group).length ? groups2.filter((g) => g.name.toLowerCase() === q.group) : groups2.filter((g) => g.name.toLowerCase().includes(q.group)) : null;
     const tagIds = q.tag ? db2.tags(accountId).filter((t2) => t2.name.toLowerCase().includes(q.tag)).map((t2) => t2.id) : null;
     let candidates = null;
     if (db2.conversationsMatching) {
@@ -1263,7 +1293,15 @@
     const person2 = (m, needle) => needle === "me" ? m.mine : has(m.from, needle) || has(m.fromName, needle);
     const byHeaders = q.words.length || q.from || q.to || q.subject || q.before || q.after;
     const inRange = (m) => (q.after === void 0 || m.receivedAt >= q.after) && (q.before === void 0 || m.receivedAt < q.before);
-    const items = [];
+    const fits = (c, ms) => {
+      const hay = ms.flatMap((m) => [m.subject, m.from, m.fromName, ...m.recipients.flatMap((p) => [p.address, p.name])]).join("\n").toLowerCase();
+      if (!q.words.every((w) => hay.includes(w))) return false;
+      if (q.from && !ms.some((m) => person2(m, q.from))) return false;
+      if (q.to && !ms.some((m) => m.recipients.some((p) => q.to === "me" ? p.address === self : has(p.address, q.to) || has(p.name, q.to)))) return false;
+      if (q.subject && !ms.some((m) => has(m.subject, q.subject))) return false;
+      return !(q.after || q.before) || ms.some(inRange);
+    };
+    let items = [];
     for (const c of all) {
       if (candidates && !candidates.has(c.id)) continue;
       if (q.attachment && !c.hasAttachments) continue;
@@ -1273,19 +1311,14 @@
       if (tagIds && !c.tags.some((t2) => tagIds.includes(t2))) continue;
       if (named && !named.some((g) => groupShows(c, g))) continue;
       if (q.in && q.in !== "all" && c.status !== q.in) continue;
-      if (byHeaders) {
-        const ms = db2.conversation(accountId, c.id)?.messages ?? [];
-        const hay = ms.flatMap((m) => [m.subject, m.from, m.fromName, ...m.recipients.flatMap((p) => [p.address, p.name])]).join("\n").toLowerCase();
-        if (!q.words.every((w) => hay.includes(w))) continue;
-        if (q.from && !ms.some((m) => person2(m, q.from))) continue;
-        if (q.to && !ms.some((m) => m.recipients.some((p) => q.to === "me" ? p.address === self : has(p.address, q.to) || has(p.name, q.to)))) continue;
-        if (q.subject && !ms.some((m) => has(m.subject, q.subject))) continue;
-        if ((q.after || q.before) && !ms.some(inRange)) continue;
-      }
       items.push(c);
     }
+    if (byHeaders) {
+      const headers = db2.headersOf?.(accountId, items.map((c) => c.id)) ?? new Map(items.map((c) => [c.id, db2.conversation(accountId, c.id)?.messages ?? []]));
+      items = items.filter((c) => fits(c, headers.get(c.id)));
+    }
     const shown = shape(named ? items.map(asInGroup) : items, newestFirst, filters);
-    return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), counts, tagCounts, folderCounts, groupCounts, total: shown.length, items: forPage(shown.slice(0, limit)) };
+    return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), ...answer(found, shown, limit) };
   }
   function showConversation(config2, db2, mailbox2, id, now = Date.now()) {
     const conversation = db2.conversation(mailbox2.account.id, id);
@@ -1350,17 +1383,17 @@
     });
   }
   function mailList(value) {
-    let list2 = value;
+    let list = value;
     if (typeof value === "string") {
       try {
-        list2 = JSON.parse(value);
+        list = JSON.parse(value);
       } catch {
         return [];
       }
     }
-    if (!Array.isArray(list2)) return [];
+    if (!Array.isArray(list)) return [];
     const text = (v, max) => String(v ?? "").slice(0, max);
-    return list2.filter((m) => m && typeof m.folder === "string" && Number.isInteger(m.uid) && m.uid > 0).map((m) => ({
+    return list.filter((m) => m && typeof m.folder === "string" && Number.isInteger(m.uid) && m.uid > 0).map((m) => ({
       folder: text(m.folder, 500),
       uid: m.uid,
       subject: text(m.subject, 1e3),
@@ -1372,7 +1405,7 @@
 
   // src/mail/recipients.js
   function replyRecipients(message, self) {
-    const others = (list2) => [...new Set(list2)].filter((a) => a && a !== self);
+    const others = (list) => [...new Set(list)].filter((a) => a && a !== self);
     if (message.mine) return { to: others(message.to), all: { to: others(message.to), cc: others(message.cc) } };
     const to = others(message.replyTo.length ? message.replyTo : [message.from]);
     return { to, all: { to, cc: others([...message.to, ...message.cc]).filter((a) => !to.includes(a)) } };
@@ -1528,9 +1561,9 @@
   var wakeText = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   function snoozeChoices(now = /* @__PURE__ */ new Date()) {
     const choices = [];
-    const later = new Date(now.getTime() + 3 * 36e5);
-    later.setMinutes(0, 0, 0);
-    if (later.getDate() === now.getDate() && later.getHours() <= 20) choices.push([t("Later today"), later]);
+    const later2 = new Date(now.getTime() + 3 * 36e5);
+    later2.setMinutes(0, 0, 0);
+    if (later2.getDate() === now.getDate() && later2.getHours() <= 20) choices.push([t("Later today"), later2]);
     choices.push([t("Tomorrow"), at(addDays(now, 1), 9)]);
     const monday = at(addDays(now, (8 - now.getDay()) % 7 || 7), 9);
     if (monday.getTime() - now.getTime() > 2 * 864e5) choices.push([t("Next week"), monday]);
@@ -1662,7 +1695,7 @@
 
   // demo/server.js
   var HOUR2 = 36e5;
-  var DAY5 = 24 * HOUR2;
+  var DAY4 = 24 * HOUR2;
   var MAX_BYTES = 25 * 1024 * 1024;
   var config = { teamDomains: [TEAM], autoDoneDays: 14 };
   var mailbox = { address: SELF, account: { id: 1, since: 0 } };
@@ -1802,8 +1835,8 @@
     const closed = () => showAll().filter((c) => c.reason === "auto-closed").length;
     const showAll = () => listConversations(config, db, mailbox, "done", 1e3).items;
     const before = closed();
-    for (const { m } of everything()) m.receivedAt -= days * DAY5;
-    for (const c of conversations) if (c.manual) c.manual.at -= days * DAY5;
+    for (const { m } of everything()) m.receivedAt -= days * DAY4;
+    for (const c of conversations) if (c.manual) c.manual.at -= days * DAY4;
     changed();
     return closed() - before;
   }
@@ -1945,7 +1978,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (n.length > 40) throw new Refusal(400, "Tag names can be up to 40 characters.");
       return n;
     };
-    const filterOf2 = (f, was = { awaiting: false, answered: false }) => f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was;
     const taken = (name, except) => tags.some((t2) => t2.id !== except && t2.name.toLowerCase() === name.toLowerCase());
     if (path === "tags" && method === "GET") return { items: [...tags].sort(byName), colors: COLORS };
     if (path === "tags" && method === "POST") {
@@ -1977,12 +2009,13 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (n.length > 40) throw new Refusal(400, "Group names can be up to 40 characters.");
       return n;
     };
-    const members = (list2 = []) => [...new Set(list2.map((text) => {
+    const members = (list = []) => [...new Set(list.map((text) => {
       const m = normalizeMember(text);
       if (!m) throw new Refusal(400, `“${String(text).trim()}” is not a domain like @abc.com or an email address like john@abc.com.`);
       if (isTeamMember(m, config.teamDomains)) throw new Refusal(400, `${m} is your team’s own address, so it would match almost every conversation.`);
       return m;
     }))].sort();
+    const filterOf = (f, was = { awaiting: false, answered: false }) => f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was;
     const taken = (name, except) => groups.some((g) => g.id !== except && g.name.toLowerCase() === name.toLowerCase());
     if (path === "groups" && method === "GET") return { items: [...groups].sort(byName) };
     if (path === "groups" && method === "POST") {
@@ -2003,7 +2036,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     changed();
     return method === "DELETE" ? { ok: true } : group;
   }
-  function answer(method, url, body) {
+  function answer2(method, url, body) {
     const path = url.pathname.replace(/^.*?\/api\//, "");
     const params = url.searchParams;
     if (path === "remember") return { available: false };
@@ -2020,6 +2053,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (!signedIn) throw new Refusal(401, "Sign in to continue.");
       return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now() };
     }
+    if (path === "arrivals") return listArrivals(config, db, mailbox, Date.now(), params.get("plain") === "true");
     if (path === "conversations") {
       const limit = Number(params.get("limit")) || 100;
       const filters = { unread: params.get("unread") === "true", attachments: params.get("attachments") === "true", reverse: params.get("reverse") === "true" };
@@ -2063,7 +2097,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         m.seen = true;
         setTimeout(changed);
       }
-      const plain = (list2) => list2.map((p) => p.address);
+      const plain = (list) => list.map((p) => p.address);
       return {
         folder: m.folder,
         uid: m.uid,
@@ -2146,6 +2180,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       return method === "GET" ? { items: replies } : method === "DELETE" ? { ok: true } : replies.find((r) => r.id === id2) ?? replies.at(-1);
     }
     if (path === "sync") return { lastSync: Date.now() };
+    if (path === "mailbox") {
+      const [sent2, inbox] = [true, false].map((mine) => everything().filter(({ m }) => m.mine === mine).length);
+      const folder = (name, n, isSent) => ({ path: name, sent: isSent, exists: n, onServer: n, loaded: n, loadingOlder: false });
+      return { folders: [folder("INBOX", inbox, false), folder("Sent", sent2, true)], conversations: conversations.length, loadingOlder: false };
+    }
     if (path === "signature") {
       if (method === "PUT") signature = body.html;
       return { html: signature };
@@ -2156,7 +2195,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
     await new Promise((r) => setTimeout(r, method === "GET" ? 60 : 250));
     try {
-      return json(200, answer(method, new URL(input, "https://demo.example"), typeof body === "string" ? JSON.parse(body) : body));
+      return json(200, answer2(method, new URL(input, "https://demo.example"), typeof body === "string" ? JSON.parse(body) : body));
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       return json(error.status, { error: error.message });
@@ -2251,30 +2290,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var MOVED_LABELS = { done: "Marked done", waiting: "Moved to Waiting", other: "Moved to Other", snoozed: "Snoozed" };
   var MOVES = new Proxy(MOVE_LABELS, { get: (all, key) => all[key]?.map(([to, label]) => [to, t(label)]) });
   var MOVED = words(MOVED_LABELS);
-
-  // public/js/order.js
-  var keyFor = (account) => `eunite-inbox-order:${String(account ?? "").toLowerCase()}`;
-  var listKey = ({ category, tag, group, filed }) => category === "tag" ? `tag/${tag}` : category === "group" ? `group/${group}` : category === "filed" ? `filed/${filed}` : category;
-  var usual = (key) => key === "snoozed" ? "oldest" : "newest";
-  function load(account) {
-    try {
-      const kept = JSON.parse(localStorage.getItem(keyFor(account)) ?? "{}");
-      return kept && typeof kept === "object" && !Array.isArray(kept) ? kept : {};
-    } catch {
-      return {};
-    }
-  }
-  function orderOf(account, key) {
-    const kept = load(account)[key];
-    return kept === "oldest" || kept === "newest" ? kept : usual(key);
-  }
-  var isReversed = (account, key) => orderOf(account, key) !== usual(key);
-  function keepOrder(account, key, order) {
-    try {
-      localStorage.setItem(keyFor(account), JSON.stringify({ ...load(account), [key]: order }));
-    } catch {
-    }
-  }
+  var unanswered = (status) => status === "new" || status === "waiting";
 
   // public/js/replies.js
   var cache = null;
@@ -2311,16 +2327,16 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
   }
   function repliesList() {
-    const list2 = h("ul", { class: "reply-list" });
+    const list = h("ul", { class: "reply-list" });
     async function draw() {
       let items;
       try {
         items = await loadReplies();
       } catch (error) {
-        list2.replaceChildren(h("li", { class: "problem" }, error.message));
+        list.replaceChildren(h("li", { class: "problem" }, error.message));
         return;
       }
-      list2.replaceChildren(...items.length ? items.map((r) => h(
+      list.replaceChildren(...items.length ? items.map((r) => h(
         "li",
         {},
         h("span", { class: "reply-name" }, r.name, h("small", {}, r.body.replace(/\s+/g, " ").slice(0, 70))),
@@ -2340,8 +2356,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     draw();
     return [
-      h("p", { class: "hint" }, t("Texts for answers you write often. In a mail, choose Reply Templates to put one in.")),
-      list2,
+      h("p", { class: "hint" }, `${t("Texts for answers you write often. In a mail, choose Reply Templates to put one in.")} ${t("Changes here are saved at once.")}`),
+      list,
       h("button", { type: "button", onclick: async () => {
         if (await editReply()) draw();
       } }, icon("plus"), t("New reply template"))
@@ -2371,6 +2387,34 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       entry(t("Manage reply templates…"), manageReplies)
     ), { label: t("Reply Templates"), className: "menu-popover" });
     popover.element.querySelector("button")?.focus();
+  }
+
+  // public/js/signature.js
+  var cached = null;
+  function loadSignature() {
+    cached ??= api("GET", "signature").then((r) => r.html, (error) => {
+      cached = null;
+      throw error;
+    });
+    return cached;
+  }
+  async function saveSignature(html) {
+    const result = await api("PUT", "signature", { html });
+    cached = Promise.resolve(result.html);
+    return result.html;
+  }
+  var forgetSignature = () => {
+    cached = null;
+  };
+  async function loadSignatureSurely() {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await loadSignature();
+      } catch (error) {
+        if (attempt === 3) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 300 * 2 ** attempt));
+      }
+    }
   }
 
   // public/js/tags.js
@@ -2404,7 +2448,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const fresh = ["blue", "green", "orange", "purple", "teal", "pink", "red", "gray"].find((c) => !used.includes(c)) ?? "blue";
       const colours = colorPicker(tag?.color ?? fresh);
       const input = h("input", { id: "tag-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: tag?.name ?? name });
-      const dialog = openDialog({
+      openDialog({
         title: tag ? t("Edit tag") : t("New tag"),
         submit: tag ? t("Save") : t("Create tag"),
         body: [
@@ -2441,20 +2485,20 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   function pickTags(anchor, o) {
     const selected2 = new Set(o.selected);
     const filter = h("input", { type: "search", placeholder: t("Find or create a tag"), "aria-label": t("Find or create a tag"), autocomplete: "off" });
-    const list2 = h("ul", { class: "picker-list" });
+    const list = h("ul", { class: "picker-list" });
     const create = h("button", { type: "button", class: "menu-item picker-create" });
     const typed = () => filter.value.replace(/\s+/g, " ").trim();
     function draw() {
       const q = typed().toLowerCase();
       const shown = o.tags.filter((tg) => tg.name.toLowerCase().includes(q));
-      list2.replaceChildren(...shown.map((tg) => h("li", {}, h(
+      list.replaceChildren(...shown.map((tg) => h("li", {}, h(
         "label",
         { class: "menu-item picker-item" },
         h("input", { type: "checkbox", checked: selected2.has(tg.id), onchange: (e) => toggle(tg, e.target.checked) }),
         tagDot(tg),
         h("span", { class: "chip-name" }, tg.name)
       ))));
-      if (!shown.length) list2.append(h("li", { class: "picker-empty" }, o.tags.length ? t("No tag has that name.") : t("You have no tags yet.")));
+      if (!shown.length) list.append(h("li", { class: "picker-empty" }, o.tags.length ? t("No tag has that name.") : t("You have no tags yet.")));
       create.hidden = o.tags.some((tg) => tg.name.toLowerCase() === q);
       create.replaceChildren(icon("plus"), q ? t("Create “{name}”", { name: typed() }) : t("Create a new tag"));
     }
@@ -2488,12 +2532,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       else if (q) create.click();
     });
     draw();
-    const picker = openPopover(anchor, h("div", { class: "picker" }, h("p", { class: "picker-title" }, t("Tag this conversation")), filter, list2, create), { label: t("Tags"), className: "picker-popover" });
+    const picker = openPopover(anchor, h("div", { class: "picker" }, h("p", { class: "picker-title" }, t("Tag this conversation")), filter, list, create), { label: t("Tags"), className: "picker-popover" });
     filter.focus();
     return picker;
   }
 
-  // public/js/signature.js
+  // public/js/mail-html.js
   var TAGS = /* @__PURE__ */ new Set(["A", "B", "BLOCKQUOTE", "BR", "DIV", "EM", "FONT", "I", "IMG", "LI", "OL", "P", "SPAN", "STRONG", "U", "UL", "TABLE", "TBODY", "TR", "TD"]);
   var ATTRIBUTES = {
     A: ["href"],
@@ -2507,9 +2551,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var DROP = /* @__PURE__ */ new Set(["SCRIPT", "STYLE", "TITLE", "HEAD", "META", "TEMPLATE", "NOSCRIPT"]);
   var IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,/i;
   var LINK = /^(https?:|mailto:|tel:)/i;
-  var MAX_IMAGE_PX = 600;
-  var SHOWN_PX = 240;
-  var SIZES = [["Small", 120], ["Medium", 200], ["Large", 320]];
   var SIZE_LIST = [];
   var STANDARD_SIZE = 0;
   var sizeSheet = null;
@@ -2599,32 +2640,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const box = copy(root2, document.createElement("div"), sizes);
     return box.textContent.trim() || box.querySelector("img") ? box.innerHTML.trim() : "";
   }
-  var cached = null;
-  function loadSignature() {
-    cached ??= api("GET", "signature").then((r) => r.html, (error) => {
-      cached = null;
-      throw error;
-    });
-    return cached;
-  }
-  async function saveSignature(html) {
-    const result = await api("PUT", "signature", { html });
-    cached = Promise.resolve(result.html);
-    return result.html;
-  }
-  var forgetSignature = () => {
-    cached = null;
-  };
-  async function loadSignatureSurely() {
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        return await loadSignature();
-      } catch (error) {
-        if (attempt === 3) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 300 * 2 ** attempt));
-      }
-    }
-  }
+
+  // public/js/editor.js
+  var MAX_IMAGE_PX = 600;
+  var SHOWN_PX = 240;
+  var SIZES = [["Small", 120], ["Medium", 200], ["Large", 320]];
   async function imageFrom(file, { keep = false, shown = SHOWN_PX } = {}) {
     const url = await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -3174,557 +3194,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     };
   }
 
-  // public/js/update.js
-  var CHECK_AFTER_MS = 1e4;
-  var CHECK_EVERY_MS = 30 * 60 * 1e3;
-  async function checkUpdate(force = false) {
-    try {
-      return await api("GET", `update${force ? "?check=1" : ""}`);
-    } catch {
-      return { available: false };
-    }
-  }
-  async function updateNow(version, button) {
-    const label = [...button.childNodes];
-    button.disabled = true;
-    button.setAttribute("aria-busy", "true");
-    button.replaceChildren(spinner(), t("Downloading version {version}…", { version }));
-    try {
-      await flushDrafts();
-      const answer3 = await api("POST", "update");
-      document.getElementById("app").replaceChildren(h(
-        "main",
-        { class: "sign-in" },
-        h("p", { class: "resuming", role: "status" }, spinner(), t("Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.", { version: answer3.version ?? version }))
-      ));
-    } catch (error) {
-      toast(error.message);
-      button.replaceChildren(...label);
-      button.disabled = false;
-      button.removeAttribute("aria-busy");
-    }
-  }
-  function updateButton() {
-    const button = h("button", { type: "button", class: "link update-button", hidden: true });
-    const show = (info) => {
-      if (!info.available || !info.newer) {
-        button.hidden = true;
-        return;
-      }
-      button.replaceChildren(t("Update to {version}", { version: info.latest }));
-      button.title = t("Install version {version} now. eUnite Inbox restarts and you stay signed in.", { version: info.latest });
-      button.onclick = () => updateNow(info.latest, button);
-      button.hidden = false;
-    };
-    const check = async () => {
-      if (button.isConnected && !button.disabled) show(await checkUpdate());
-    };
-    setTimeout(check, CHECK_AFTER_MS);
-    const every = setInterval(() => {
-      if (button.isConnected) check();
-      else clearInterval(every);
-    }, CHECK_EVERY_MS);
-    return button;
-  }
-  async function versionSection() {
-    let info = await checkUpdate(true);
-    if (!info.available) return "";
-    const status = h("p", { class: "hint update-status", role: "status" });
-    const install = h("button", { type: "button", class: "primary", hidden: true });
-    const notes = h("a", { href: info.page ?? "#", target: "_blank", rel: "noopener", hidden: true }, t("What’s new"));
-    const draw = () => {
-      status.textContent = info.error ? serverText(info.error) : info.newer ? t("Version {version} is out.", { version: info.latest }) : t("You have the newest version.");
-      install.hidden = !info.newer;
-      install.replaceChildren(t("Update now"));
-      install.onclick = () => updateNow(info.latest, install);
-      notes.hidden = !info.newer || !info.page;
-      if (info.page) notes.href = info.page;
-    };
-    const checkButton = h("button", { type: "button", onclick: async () => {
-      checkButton.disabled = true;
-      status.replaceChildren(spinner(), t("Checking for a new version…"));
-      info = await checkUpdate(true);
-      checkButton.disabled = false;
-      if (!info.available) info = { error: t("The update server is not reachable. Try again later.") };
-      draw();
-    } }, t("Check for update"));
-    draw();
-    return h(
-      "fieldset",
-      { class: "notify-settings version-settings" },
-      h("legend", {}, t("Version")),
-      h("p", {}, t("eUnite Inbox {version}", { version: info.current })),
-      status,
-      h("div", { class: "backup-row" }, install, checkButton, notes),
-      h("p", { class: "hint" }, t("New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in."))
-    );
-  }
-
-  // public/js/notify.js
-  var PREFS = {
-    enabled: ["eunite-inbox-notify", ["on", "off"], "on"],
-    about: ["eunite-inbox-notify-about", ["all", "new"], "all"],
-    // support mode: New and Waiting for Respond, or New only
-    detail: ["eunite-inbox-notify-detail", ["full", "sender", "none"], "full"],
-    sound: ["eunite-inbox-notify-sound", ["on", "off"], "on"],
-    focused: ["eunite-inbox-notify-focused", ["on", "off"], "off"],
-    // also while the app is in front
-    badge: ["eunite-inbox-notify-badge", ["on", "off"], "on"]
-  };
-  function notifyPref(name) {
-    const [key, values, fallback] = PREFS[name];
-    let value = null;
-    try {
-      value = localStorage.getItem(key);
-    } catch {
-    }
-    return values.includes(value) ? value : fallback;
-  }
-  function setNotifyPref(name, value) {
-    try {
-      localStorage.setItem(PREFS[name][0], value);
-    } catch {
-    }
-  }
-  function words2(fresh, detail) {
-    const one = fresh.length === 1;
-    const many = t("{n} new mails are waiting", { n: fresh.length });
-    if (detail === "none") return { title: "eUnite Inbox", body: one ? t("A new mail is waiting") : many };
-    const senders = fresh.slice(0, 3).map((c) => personName(c.people[0]));
-    const title = one ? senders[0] : many;
-    if (detail === "sender") return { title, body: one ? t("A new mail is waiting") : senders.join("\n") };
-    return { title, body: fresh.slice(0, 3).map((c) => subjectOf(c.subject)).join("\n") };
-  }
-  function showNotice(fresh, { detail = notifyPref("detail"), sound = notifyPref("sound") } = {}, onClick = () => {
-  }) {
-    try {
-      if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
-      const { title, body } = words2(fresh, detail);
-      const note = new Notification(title, { body, silent: sound === "off", tag: "eunite-inbox-waiting" });
-      note.onclick = () => {
-        window.focus();
-        onClick();
-        note.close();
-      };
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  // public/js/settings.js
-  var THEME = "eunite-inbox-theme";
-  var NAV = "eunite-inbox-nav";
-  var read2 = (key) => {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  };
-  var write2 = (key, value) => {
-    try {
-      localStorage.setItem(key, value);
-    } catch {
-    }
-  };
-  var APPEARANCE = {
-    theme: [THEME, ["light", "dark", "system"], "light"],
-    density: ["eunite-inbox-density", ["comfortable", "compact"], "compact"],
-    text: ["eunite-inbox-text", ["xsmall", "small", "normal", "large", "larger"], "small"],
-    highContrast: ["eunite-inbox-contrast", ["on", "off"], "off"],
-    // on top of the light or the dark theme
-    layout: ["eunite-inbox-layout", ["two", "one"], "two"],
-    sidebar: ["eunite-inbox-sidebar", ["compact", "tightest"], "tightest"],
-    showGroups: ["eunite-inbox-show-groups", ["on", "off"], "on"],
-    // the sidebar sections
-    showFolders: ["eunite-inbox-show-folders", ["on", "off"], "on"],
-    showTags: ["eunite-inbox-show-tags", ["on", "off"], "on"],
-    groupCount: ["eunite-inbox-group-count", ["all", "waiting"], "all"]
-  };
-  var appearance = (name) => {
-    const [key, values, fallback] = APPEARANCE[name];
-    const v = read2(key);
-    return values.includes(v) ? v : fallback;
-  };
-  function setAppearance(name, value) {
-    write2(APPEARANCE[name][0], value);
-    window.euniteAppearance?.();
-    window.dispatchEvent(new Event("eunite-appearance"));
-  }
-  var SUPPORT = "eunite-inbox-support";
-  var supportMode = () => read2(SUPPORT) !== "off";
-  var theme = () => appearance("theme");
-  var setTheme = (value) => setAppearance("theme", value);
-  var savedWidth = (key) => Number(read2(`eunite-inbox-${key}-width`)) || null;
-  function saveWidth(key, width) {
-    if (width) write2(`eunite-inbox-${key}-width`, String(width));
-    else try {
-      localStorage.removeItem(`eunite-inbox-${key}-width`);
-    } catch {
-    }
-  }
-  var SEND_DELAY = "eunite-inbox-send-delay";
-  var DELAYS = [0, 5, 10, 20];
-  var sendDelay = () => {
-    const v = Number(read2(SEND_DELAY) ?? 5);
-    return DELAYS.includes(v) ? v : 5;
-  };
-  var navCollapsed = () => read2(NAV) === "collapsed";
-  var setNavCollapsed = (collapsed) => write2(NAV, collapsed ? "collapsed" : "expanded");
-  var choice = (value, label, hint) => h(
-    "label",
-    { class: `theme-choice theme-${value}` },
-    h("input", { type: "radio", name: "theme", value, checked: theme() === value, onchange: () => setTheme(value) }),
-    h("span", { class: "theme-preview", "aria-hidden": "true" }, h("span", {}), h("span", {}), h("span", {})),
-    h("span", { class: "theme-text" }, h("strong", {}, label), h("small", {}, hint))
-  );
-  var select = (id, name, options2) => h(
-    "select",
-    { id, onchange: (e) => setAppearance(name, e.target.value) },
-    options2.map(([value, label]) => h("option", { value, selected: appearance(name) === value }, label))
-  );
-  var onOff = (name, label) => h(
-    "label",
-    { class: "check-line", for: name },
-    h("input", { type: "checkbox", id: name, checked: appearance(name) === "on", onchange: (e) => setAppearance(name, e.target.checked ? "on" : "off") }),
-    label
-  );
-  var restorePicker = h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: restore });
-  var restoreButton = () => h("button", { type: "button", onclick: () => restorePicker.click() }, t("Restore from a file…"));
-  async function restore() {
-    const [file] = restorePicker.files;
-    restorePicker.value = "";
-    if (!file) return;
-    let data;
-    try {
-      data = JSON.parse(await file.text());
-    } catch {
-      toast(t("This is not an eUnite Inbox backup file."));
-      return;
-    }
-    if (data?.app !== "eUnite Inbox") {
-      toast(t("This is not an eUnite Inbox backup file."));
-      return;
-    }
-    try {
-      const r = await api("POST", "backup", data);
-      forgetSignature();
-      const parts = [t("{n} conversations", { n: r.conversations }), t("{n} new tags", { n: r.tags }), t("{n} new folders", { n: r.folders ?? 0 }), t("{n} reply templates", { n: r.replies })];
-      if (r.signature) parts.push(t("your signature"));
-      toast(`${t("Restored {parts}.", { parts: parts.join(", ") })}${r.unmatched ? ` ${t("{n} conversations are not in this mailbox.", { n: r.unmatched })}` : ""}`, void 0, 1e4);
-    } catch (error) {
-      toast(error.message);
-    }
-  }
-  function rulesSection({ autoDoneDays, historyDays } = {}) {
-    const r = sortingRules(autoDoneDays, historyDays);
-    return h(
-      "fieldset",
-      { class: "rules-settings" },
-      h("legend", {}, t("How mail is sorted")),
-      h("p", { class: "hint" }, r.turn),
-      h("ol", { class: "rules" }, r.order.map((key) => h("li", {}, h("strong", {}, CATEGORIES2[key].name), h("span", {}, r.rules[key])))),
-      h("p", { class: "rule-exception" }, h("strong", {}, t("Exception: ")), r.exception),
-      h("ul", { class: "rules-also hint" }, r.also.map((text) => h("li", {}, text)))
-    );
-  }
-  async function rememberSection() {
-    let status;
-    try {
-      status = await api("GET", "remember");
-    } catch {
-      status = { available: false };
-    }
-    if (!status.available) return { element: "", save: async () => {
-    } };
-    const line = h("p", { class: "hint remember-status" });
-    const forgetButton = h("button", { type: "button", hidden: !status.saved, onclick: async () => {
-      try {
-        status = await api("DELETE", "remember");
-        draw();
-        toast(t("Your password is no longer kept on this PC."));
-      } catch (error) {
-        toast(error.message);
-      }
-    } }, t("Forget my password now"));
-    const draw = () => {
-      line.textContent = status.saved ? t("Your password is remembered for {email}, so the app signs in by itself.", { email: status.address }) : t("Your password is not kept on this PC. Tick Sign me in automatically when you sign in to keep it.");
-      forgetButton.hidden = !status.saved;
-    };
-    draw();
-    return {
-      element: h("fieldset", { class: "notify-settings remember-settings" }, h("legend", {}, t("Sign-in on this PC")), line, forgetButton),
-      async save() {
-      }
-    };
-  }
-  async function mailboxSection() {
-    let info;
-    try {
-      info = await api("GET", "mailbox");
-    } catch {
-      return "";
-    }
-    const n = (value) => (value ?? 0).toLocaleString(lang());
-    const name = (f) => f.sent ? t("Sent") : f.path.toUpperCase() === "INBOX" ? t("Inbox") : f.path;
-    const lines = info.folders.map((f) => h(
-      "li",
-      {},
-      `${name(f)}: `,
-      f.onServer === null ? t("{app} mails in the app; the mail server has not been read yet.", { app: n(f.loaded) }) : t("{app} of {server} mails are in the app.", { app: n(f.loaded), server: n(f.onServer) }),
-      f.exists !== null && f.onServer !== null && f.exists !== f.onServer ? ` ${t("(The mail server reports {n} in this folder.)", { n: n(f.exists) })}` : ""
-    ));
-    return h(
-      "fieldset",
-      { class: "replies-settings mailbox-settings" },
-      h("legend", {}, t("Mailbox")),
-      h("ul", { class: "mailbox-counts" }, lines),
-      h(
-        "p",
-        { class: "hint" },
-        `${t("{n} conversations", { n: info.conversations })}. `,
-        info.loadingOlder ? t("Older mail is still loading.") : t("Every mail of these folders is loaded."),
-        " ",
-        t("A conversation holds a mail and its replies, so there are fewer conversations than mails. Other folders are read from the mail server when you open them.")
-      )
-    );
-  }
-  function notificationsSection(plain) {
-    const fields = {};
-    const box = (name, label) => {
-      fields[name] = h("input", { type: "checkbox", id: `notify-${name}`, checked: notifyPref(name) === "on" });
-      return h("label", { class: "check-line", for: `notify-${name}` }, fields[name], label);
-    };
-    const pick = (name, label, options2) => {
-      fields[name] = h("select", { id: `notify-${name}` }, options2.map(([value, text]) => h("option", { value, selected: notifyPref(name) === value }, text)));
-      return h("div", {}, h("label", { for: `notify-${name}` }, label), fields[name]);
-    };
-    const enabled = box("enabled", plain ? t("Tell me when new mail arrives") : t("Tell me when new mail is waiting for a reply"));
-    const problem = h("p", { class: "problem", role: "status" });
-    const test = h("button", { type: "button", onclick: async () => {
-      if (typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission();
-      const sample = { people: [{ name: t("Test sender") }], subject: t("This is a test notification") };
-      const shown = showNotice([sample], { detail: fields.detail.value, sound: fields.sound.checked ? "on" : "off" });
-      problem.textContent = shown ? "" : t("Notifications are blocked. Allow them for eUnite Inbox in the {system} settings.", { system: SYSTEM });
-    } }, t("Send a test notification"));
-    const details = h(
-      "fieldset",
-      { class: "notify-options" },
-      h(
-        "div",
-        { class: "appearance-row" },
-        !plain && pick("about", t("Notify me about"), [["all", t("New and Waiting for Respond")], ["new", t("New only")]]),
-        pick("detail", t("A notice shows"), [["full", t("Sender and subject")], ["sender", t("Sender only")], ["none", t("No details")]])
-      ),
-      box("sound", t("Play a sound")),
-      box("focused", t("Also when this window is in front")),
-      h("div", {}, test),
-      problem
-    );
-    const enable = () => {
-      details.disabled = !fields.enabled.checked;
-    };
-    fields.enabled.addEventListener("change", enable);
-    enable();
-    return {
-      content: [
-        h("fieldset", { class: "notify-settings" }, h("legend", {}, t("Notifications")), enabled, details),
-        h(
-          "fieldset",
-          { class: "notify-settings" },
-          h("legend", {}, MAC ? t("Dock icon") : t("Taskbar icon")),
-          box("badge", plain ? t("Show the number of unread conversations") : t("Show the number of conversations waiting for a reply")),
-          h("p", { class: "hint" }, t("Saved on this computer only."))
-        )
-      ],
-      save() {
-        for (const [name, field] of Object.entries(fields)) setNotifyPref(name, field.type === "checkbox" ? field.checked ? "on" : "off" : field.value);
-        if (fields.enabled.checked && typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
-        window.dispatchEvent(new Event("eunite-appearance"));
-      }
-    };
-  }
-  var lastSection = "general";
-  function sectioned(sections) {
-    const tabs = [];
-    const panels = [];
-    const show = (index, focus = false) => {
-      tabs.forEach((tab, i) => {
-        tab.setAttribute("aria-selected", String(i === index));
-        tab.tabIndex = i === index ? 0 : -1;
-        panels[i].hidden = i !== index;
-      });
-      panels[index].scrollTop = 0;
-      lastSection = sections[index].id;
-      if (focus) tabs[index].focus();
-    };
-    const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
-    const onkeydown = (event) => {
-      const at2 = tabs.indexOf(document.activeElement);
-      if (at2 < 0) return;
-      const to = event.key in keys ? (at2 + keys[event.key] + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
-      if (to < 0) return;
-      event.preventDefault();
-      show(to, true);
-    };
-    for (const [i, { id, label, icon: name, content }] of sections.entries()) {
-      tabs.push(h("button", { type: "button", role: "tab", id: `settings-tab-${id}`, class: "settings-tab", "aria-controls": `settings-panel-${id}`, onclick: () => show(i) }, icon(name), h("span", {}, label)));
-      panels.push(h("div", { role: "tabpanel", id: `settings-panel-${id}`, class: "settings-panel", "aria-labelledby": `settings-tab-${id}`, tabindex: "0" }, content.filter(Boolean)));
-    }
-    show(Math.max(0, sections.findIndex((s) => s.id === lastSection)));
-    return h(
-      "div",
-      { class: "settings-layout" },
-      h("div", { class: "settings-nav", role: "tablist", "aria-orientation": "vertical", "aria-label": t("Settings"), onkeydown }, tabs),
-      panels
-    );
-  }
-  async function openSettings(session = {}) {
-    const before = Object.fromEntries(Object.keys(APPEARANCE).map((name) => [name, appearance(name)]));
-    let editor = null;
-    let unavailable = "";
-    try {
-      editor = signatureEditor(await loadSignature());
-    } catch (error) {
-      unavailable = `${t("The signature cannot be loaded right now.")} ${error.message}`;
-    }
-    let saved = false;
-    const language = h("select", { id: "language" }, LANGUAGES.map(([value, label]) => h("option", { value, lang: value, selected: lang() === value }, label)));
-    let yearsChosen = false;
-    const years = h("select", { id: "calendar", onchange: () => {
-      yearsChosen = true;
-    } }, [["gregory", t("Gregorian (2026)")], ["buddhist", t("Buddhist (2569)")]].map(([value, label]) => h("option", { value, selected: calendar() === value }, label)));
-    const [signIn, version, mailbox2] = await Promise.all([rememberSection(), versionSection(), mailboxSection()]);
-    const delay = h("select", { id: "send-delay" }, DELAYS.map((v) => h("option", { value: String(v), selected: v === sendDelay() }, v ? t("{n} seconds", { n: v }) : t("Off: send at once"))));
-    const support = h("input", { type: "checkbox", id: "support-mode", checked: supportMode() });
-    const plain = !supportMode();
-    const notifications = notificationsSection(plain);
-    openDialog({
-      title: t("Settings"),
-      kind: "settings",
-      submit: t("Save"),
-      body: sectioned([
-        { id: "general", label: t("General"), icon: "settings", content: [
-          h(
-            "fieldset",
-            { class: "notify-settings language-settings" },
-            h("legend", {}, t("Language and dates")),
-            h(
-              "div",
-              { class: "appearance-row" },
-              h("div", {}, h("label", { for: "language" }, t("Language")), language),
-              h("div", {}, h("label", { for: "calendar" }, t("Years in dates")), years)
-            ),
-            h("p", { class: "hint" }, t("Mail you send stays as you write it; only the app’s own words change. Saved on this computer only."))
-          ),
-          h(
-            "fieldset",
-            { class: "notify-settings" },
-            h("legend", {}, t("Customer support")),
-            h("label", { class: "check-line", for: "support-mode" }, support, t("Customer-support mode: sort mail into New, Waiting for Respond, Responded, Done and Other")),
-            h("p", { class: "hint" }, t("Turn it off to use eUnite Inbox as a normal mail client: All mail is the main view, and the sorting, Mark done, Move to and Snooze tools are hidden. Groups and Tags stay. Saved on this computer only. The page reloads when you save."))
-          )
-        ] },
-        { id: "notifications", label: t("Notifications"), icon: "bell", content: notifications.content },
-        { id: "appearance", label: t("Appearance"), icon: "image", content: [
-          h(
-            "fieldset",
-            { class: "themes" },
-            h("legend", {}, t("Appearance")),
-            choice("light", t("Light"), t("White and pale blue surfaces")),
-            choice("dark", t("Dark"), t("Deep navy, easier on the eyes at night")),
-            choice("system", t("Same as {system}", { system: SYSTEM }), t("Light or dark, following the {system} setting", { system: SYSTEM })),
-            onOff("highContrast", t("High contrast")),
-            h("p", { class: "hint" }, t("Stronger text, lines and colors, in the light and the dark theme. Mails keep their own colors.")),
-            h(
-              "div",
-              { class: "appearance-row" },
-              h("div", {}, h("label", { for: "density" }, t("List density")), select("density", "density", [["comfortable", t("Comfortable")], ["compact", t("Compact: more on screen")]])),
-              h("div", {}, h("label", { for: "text-size" }, t("Text size")), select("text-size", "text", [["xsmall", t("Extra small")], ["small", t("Small")], ["normal", t("Normal")], ["large", t("Large")], ["larger", t("Larger")]]))
-            ),
-            h(
-              "div",
-              { class: "appearance-row" },
-              h("div", {}, h("label", { for: "sidebar-spacing" }, t("Sidebar spacing")), select("sidebar-spacing", "sidebar", [["compact", t("Compact")], ["tightest", t("Tightest")]])),
-              h("div", {}, h("label", { for: "list-layout" }, t("List layout")), select("list-layout", "layout", [["two", t("Two lines")], ["one", t("One line")]]))
-            ),
-            h("p", { class: "hint" }, t("Saved on this computer only."))
-          ),
-          h(
-            "fieldset",
-            { class: "notify-settings" },
-            h("legend", {}, t("Sidebar sections")),
-            onOff("showGroups", t("Groups")),
-            onOff("showFolders", t("Folders")),
-            onOff("showTags", t("Tags")),
-            h("p", { class: "hint" }, t("A section you hide keeps everything in it. Saved on this computer only."))
-          ),
-          h(
-            "fieldset",
-            { class: "notify-settings" },
-            h("legend", {}, t("Groups")),
-            !plain && h("label", { for: "group-count" }, t("Number next to each group")),
-            !plain && select("group-count", "groupCount", [["all", t("All conversations")], ["waiting", t("Waiting for a reply (New and Waiting for Respond)")]]),
-            h("p", { class: "hint" }, t("Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only."))
-          )
-        ] },
-        !plain && { id: "sorting", label: t("Sorting"), icon: "inbox", content: [rulesSection(session)] },
-        { id: "writing", label: t("Writing"), icon: "compose", content: [
-          h(
-            "fieldset",
-            { class: "signature-settings" },
-            h("legend", {}, t("Signature")),
-            h("p", { class: "hint" }, t("Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.")),
-            editor ? editor.element : h("p", { class: "problem" }, unavailable)
-          ),
-          h(
-            "fieldset",
-            { class: "notify-settings" },
-            h("legend", {}, t("Undo send")),
-            h("label", { for: "send-delay" }, t("Wait before sending")),
-            delay,
-            h("p", { class: "hint" }, t("Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only."))
-          )
-        ] },
-        { id: "replies", label: t("Reply Templates"), icon: "reply", content: [h("fieldset", { class: "replies-settings" }, h("legend", {}, t("Reply Templates")), repliesList())] },
-        { id: "account", label: t("Account and data"), icon: "archive", content: [
-          signIn.element,
-          mailbox2,
-          h(
-            "fieldset",
-            { class: "replies-settings" },
-            h("legend", {}, t("Backup")),
-            h("p", { class: "hint" }, t("Tags, conversations you moved or snoozed, reply templates and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.")),
-            h("div", { class: "backup-row" }, h("a", { class: "button-link", href: "/api/backup", download: "" }, t("Export to a file")), restoreButton(), restorePicker)
-          )
-        ] },
-        version && { id: "version", label: t("Version"), icon: "refresh", content: [version] }
-      ].filter(Boolean)),
-      onSubmit: async () => {
-        if (editor) await saveSignature(editor.html());
-        await signIn.save();
-        notifications.save();
-        write2(SEND_DELAY, delay.value);
-        saved = true;
-        if (support.checked !== supportMode()) {
-          write2(SUPPORT, support.checked ? "on" : "off");
-          location.hash = support.checked ? "#/new" : "#/all";
-          location.reload();
-          return;
-        }
-        if (language.value !== lang() || yearsChosen && years.value !== calendar()) {
-          setLang(language.value);
-          if (yearsChosen) setCalendar(years.value);
-          location.reload();
-        }
-      },
-      onClose: () => {
-        if (!saved) for (const [name, value] of Object.entries(before)) setAppearance(name, value);
-      }
-    });
-  }
-
   // public/js/contacts.js
   function suggestRecipients(input) {
     const box = h("ul", { class: "suggest", role: "listbox", hidden: true, "aria-label": t("Suggested people") });
@@ -3823,7 +3292,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     video: ["mp4", "mov", "avi", "mkv", "webm", "wmv"],
     calendar: ["ics", "vcs"]
   };
-  var KIND_OF_EXT = new Map(Object.entries(BY_EXT).flatMap(([kind, list2]) => list2.map((ext) => [ext, kind])));
+  var KIND_OF_EXT = new Map(Object.entries(BY_EXT).flatMap(([kind, list]) => list.map((ext) => [ext, kind])));
   var BY_TYPE = [
     [/spreadsheet|ms-excel|text\/csv/, "sheet"],
     [/wordprocessing|msword|rtf/, "doc"],
@@ -4351,12 +3820,1265 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
   }
   var forwarded = (subject) => /^\s*(fwd?|ส่งต่อ)\s*:/i.test(subject) ? subject : `Fwd: ${subject}`;
-  function answer2(kind, mail, rest) {
+  function answer3(kind, mail, rest) {
     const prefixed = (prefix, test) => test.test(mail.subject) ? mail.subject : `${prefix}: ${mail.subject}`;
     const common = { ...rest, source: mail, draft: `${kind === "forward" ? "forward" : "reply"}:${mailRef(mail)}` };
     if (kind === "forward") return composer({ ...common, mode: "forward", subject: forwarded(mail.subject), canFinish: false });
     const { to, cc } = kind === "all" ? mail.reply.all : { to: mail.reply.to, cc: [] };
     return composer({ ...common, mode: "reply", to, cc, subject: prefixed("Re", /^\s*(re|ตอบ)\s*:/i) });
+  }
+
+  // public/js/update.js
+  var CHECK_AFTER_MS = 1e4;
+  var CHECK_EVERY_MS = 30 * 60 * 1e3;
+  async function checkUpdate(force = false) {
+    try {
+      return await api("GET", `update${force ? "?check=1" : ""}`);
+    } catch {
+      return { available: false };
+    }
+  }
+  async function updateNow(version, button) {
+    const label = [...button.childNodes];
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.replaceChildren(spinner(), t("Downloading version {version}…", { version }));
+    try {
+      await flushDrafts();
+      const answer4 = await api("POST", "update");
+      document.getElementById("app").replaceChildren(h(
+        "main",
+        { class: "sign-in" },
+        h("p", { class: "resuming", role: "status" }, spinner(), t("Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.", { version: answer4.version ?? version }))
+      ));
+    } catch (error) {
+      toast(error.message);
+      button.replaceChildren(...label);
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+  }
+  function updateButton() {
+    const button = h("button", { type: "button", class: "link update-button", hidden: true });
+    const show = (info) => {
+      if (!info.available || !info.newer) {
+        button.hidden = true;
+        return;
+      }
+      button.replaceChildren(t("Update to {version}", { version: info.latest }));
+      button.title = t("Install version {version} now. eUnite Inbox restarts and you stay signed in.", { version: info.latest });
+      button.onclick = () => updateNow(info.latest, button);
+      button.hidden = false;
+    };
+    const check = async () => {
+      if (button.isConnected && !button.disabled) show(await checkUpdate());
+    };
+    setTimeout(check, CHECK_AFTER_MS);
+    const every = setInterval(() => {
+      if (button.isConnected) check();
+      else clearInterval(every);
+    }, CHECK_EVERY_MS);
+    return button;
+  }
+  function versionSection(current) {
+    let info = {};
+    const status = h("p", { class: "hint update-status", role: "status" });
+    const install = h("button", { type: "button", class: "primary", hidden: true });
+    const notes = h("a", { href: info.page ?? "#", target: "_blank", rel: "noopener", hidden: true }, t("What’s new"));
+    const draw = () => {
+      status.textContent = info.error ? serverText(info.error) : info.newer ? t("Version {version} is out.", { version: info.latest }) : t("You have the newest version.");
+      install.hidden = !info.newer;
+      install.replaceChildren(t("Update now"));
+      install.onclick = () => updateNow(info.latest, install);
+      notes.hidden = !info.newer || !info.page;
+      if (info.page) notes.href = info.page;
+    };
+    const check = async () => {
+      checkButton.disabled = true;
+      status.replaceChildren(spinner(), t("Checking for a new version…"));
+      info = await checkUpdate(true);
+      checkButton.disabled = false;
+      if (!info.available) info = { error: t("The update server is not reachable. Try again later.") };
+      draw();
+    };
+    const checkButton = h("button", { type: "button", onclick: check }, t("Check for update"));
+    check();
+    return h(
+      "fieldset",
+      { class: "notify-settings version-settings" },
+      h("legend", {}, t("Version")),
+      h("p", {}, t("eUnite Inbox {version}", { version: current })),
+      status,
+      h("div", { class: "backup-row" }, install, checkButton, notes),
+      h("p", { class: "hint" }, t("New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in."))
+    );
+  }
+
+  // public/js/notify.js
+  var PREFS = {
+    enabled: ["eunite-inbox-notify", ["on", "off"], "on"],
+    about: ["eunite-inbox-notify-about", ["all", "new"], "all"],
+    // support mode: New and Waiting for Respond, or New only
+    detail: ["eunite-inbox-notify-detail", ["full", "sender", "none"], "full"],
+    sound: ["eunite-inbox-notify-sound", ["on", "off"], "on"],
+    focused: ["eunite-inbox-notify-focused", ["on", "off"], "off"],
+    // also while the app is in front
+    badge: ["eunite-inbox-notify-badge", ["on", "off"], "on"]
+  };
+  function notifyPref(name) {
+    const [key, values, fallback] = PREFS[name];
+    let value = null;
+    try {
+      value = localStorage.getItem(key);
+    } catch {
+    }
+    return values.includes(value) ? value : fallback;
+  }
+  function setNotifyPref(name, value) {
+    try {
+      localStorage.setItem(PREFS[name][0], value);
+    } catch {
+    }
+  }
+  function words2(fresh, detail) {
+    const one = fresh.length === 1;
+    const many = t("{n} new mails are waiting", { n: fresh.length });
+    if (detail === "none") return { title: "eUnite Inbox", body: one ? t("A new mail is waiting") : many };
+    const senders = fresh.slice(0, 3).map((c) => personName(c.people[0]));
+    const title = one ? senders[0] : many;
+    if (detail === "sender") return { title, body: one ? t("A new mail is waiting") : senders.join("\n") };
+    return { title, body: fresh.slice(0, 3).map((c) => subjectOf(c.subject)).join("\n") };
+  }
+  function showNotice(fresh, { detail = notifyPref("detail"), sound = notifyPref("sound") } = {}, onClick = () => {
+  }) {
+    try {
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
+      const { title, body } = words2(fresh, detail);
+      const note = new Notification(title, { body, silent: sound === "off", tag: "eunite-inbox-waiting" });
+      note.onclick = () => {
+        window.focus();
+        onClick();
+        note.close();
+      };
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // public/js/settings.js
+  var THEME = "eunite-inbox-theme";
+  var NAV = "eunite-inbox-nav";
+  var read2 = (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+  var write2 = (key, value) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+    }
+  };
+  var APPEARANCE = {
+    theme: [THEME, ["light", "dark", "system"], "light"],
+    density: ["eunite-inbox-density", ["comfortable", "compact"], "compact"],
+    text: ["eunite-inbox-text", ["xsmall", "small", "normal", "large", "larger"], "small"],
+    highContrast: ["eunite-inbox-contrast", ["on", "off"], "off"],
+    // on top of the light or the dark theme
+    layout: ["eunite-inbox-layout", ["two", "one"], "two"],
+    sidebar: ["eunite-inbox-sidebar", ["compact", "tightest"], "tightest"],
+    showGroups: ["eunite-inbox-show-groups", ["on", "off"], "on"],
+    // the sidebar sections
+    showFolders: ["eunite-inbox-show-folders", ["on", "off"], "on"],
+    showTags: ["eunite-inbox-show-tags", ["on", "off"], "on"],
+    groupCount: ["eunite-inbox-group-count", ["all", "waiting"], "all"]
+  };
+  var appearance = (name) => {
+    const [key, values, fallback] = APPEARANCE[name];
+    const v = read2(key);
+    return values.includes(v) ? v : fallback;
+  };
+  function setAppearance(name, value) {
+    write2(APPEARANCE[name][0], value);
+    window.euniteAppearance?.();
+    window.dispatchEvent(new Event("eunite-appearance"));
+  }
+  var SUPPORT = "eunite-inbox-support";
+  var supportMode = () => read2(SUPPORT) !== "off";
+  var theme = () => appearance("theme");
+  var setTheme = (value) => setAppearance("theme", value);
+  var savedWidth = (key) => Number(read2(`eunite-inbox-${key}-width`)) || null;
+  function saveWidth(key, width) {
+    if (width) write2(`eunite-inbox-${key}-width`, String(width));
+    else try {
+      localStorage.removeItem(`eunite-inbox-${key}-width`);
+    } catch {
+    }
+  }
+  var SEND_DELAY = "eunite-inbox-send-delay";
+  var DELAYS = [0, 5, 10, 20];
+  var sendDelay = () => {
+    const v = Number(read2(SEND_DELAY) ?? 5);
+    return DELAYS.includes(v) ? v : 5;
+  };
+  var navCollapsed = () => read2(NAV) === "collapsed";
+  var setNavCollapsed = (collapsed) => write2(NAV, collapsed ? "collapsed" : "expanded");
+  var choice = (value, label, hint) => h(
+    "label",
+    { class: `theme-choice theme-${value}` },
+    h("input", { type: "radio", name: "theme", value, checked: theme() === value, onchange: () => setTheme(value) }),
+    h("span", { class: "theme-preview", "aria-hidden": "true" }, h("span", {}), h("span", {}), h("span", {})),
+    h("span", { class: "theme-text" }, h("strong", {}, label), h("small", {}, hint))
+  );
+  var select = (id, name, options2) => h(
+    "select",
+    { id, onchange: (e) => setAppearance(name, e.target.value) },
+    options2.map(([value, label]) => h("option", { value, selected: appearance(name) === value }, label))
+  );
+  var onOff = (name, label) => h(
+    "label",
+    { class: "check-line", for: name },
+    h("input", { type: "checkbox", id: name, checked: appearance(name) === "on", onchange: (e) => setAppearance(name, e.target.checked ? "on" : "off") }),
+    label
+  );
+  function later(legend, load3) {
+    const waiting = h("fieldset", { class: "notify-settings" }, h("legend", {}, legend), h("p", { class: "hint loading-line", role: "status" }, spinner(), t("Loading…")));
+    load3().then(
+      (element) => element ? waiting.replaceWith(element) : waiting.remove(),
+      (error) => waiting.querySelector("p").replaceWith(h("p", { class: "problem", role: "status" }, error.message))
+    );
+    return waiting;
+  }
+  var restorePicker = h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: restore });
+  var restoreButton = () => h("button", { type: "button", onclick: () => restorePicker.click() }, t("Restore from a file…"));
+  async function restore() {
+    const [file] = restorePicker.files;
+    restorePicker.value = "";
+    if (!file) return;
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      toast(t("This is not an eUnite Inbox backup file."));
+      return;
+    }
+    if (data?.app !== "eUnite Inbox") {
+      toast(t("This is not an eUnite Inbox backup file."));
+      return;
+    }
+    try {
+      const r = await api("POST", "backup", data);
+      forgetSignature();
+      const parts = [t("{n} conversations", { n: r.conversations }), t("{n} new tags", { n: r.tags }), t("{n} new folders", { n: r.folders ?? 0 }), t("{n} reply templates", { n: r.replies })];
+      if (r.signature) parts.push(t("your signature"));
+      toast(`${t("Restored {parts}.", { parts: parts.join(", ") })}${r.unmatched ? ` ${t("{n} conversations are not in this mailbox.", { n: r.unmatched })}` : ""}`, void 0, 1e4);
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+  function rulesSection({ autoDoneDays, historyDays } = {}) {
+    const r = sortingRules(autoDoneDays, historyDays);
+    return h(
+      "fieldset",
+      { class: "rules-settings" },
+      h("legend", {}, t("How mail is sorted")),
+      h("p", { class: "hint" }, r.turn),
+      h("ol", { class: "rules" }, r.order.map((key) => h("li", {}, h("strong", {}, CATEGORIES2[key].name), h("span", {}, r.rules[key])))),
+      h("p", { class: "rule-exception" }, h("strong", {}, t("Exception: ")), r.exception),
+      h("ul", { class: "rules-also hint" }, r.also.map((text) => h("li", {}, text)))
+    );
+  }
+  async function rememberSection() {
+    let status;
+    try {
+      status = await api("GET", "remember");
+    } catch {
+      status = { available: false };
+    }
+    if (!status.available) return "";
+    const line = h("p", { class: "hint remember-status" });
+    const forgetButton = h("button", { type: "button", hidden: !status.saved, onclick: async () => {
+      try {
+        status = await api("DELETE", "remember");
+        draw();
+        toast(t("Your password is no longer kept on this PC."));
+      } catch (error) {
+        toast(error.message);
+      }
+    } }, t("Forget my password now"));
+    const draw = () => {
+      line.textContent = status.saved ? t("Your password is remembered for {email}, so the app signs in by itself.", { email: status.address }) : t("Your password is not kept on this PC. Tick Sign me in automatically when you sign in to keep it.");
+      forgetButton.hidden = !status.saved;
+    };
+    draw();
+    return h("fieldset", { class: "notify-settings remember-settings" }, h("legend", {}, t("Sign-in on this PC")), line, forgetButton);
+  }
+  async function mailboxSection() {
+    const info = await api("GET", "mailbox");
+    const n = (value) => (value ?? 0).toLocaleString(lang());
+    const name = (f) => f.sent ? t("Sent") : f.path.toUpperCase() === "INBOX" ? t("Inbox") : f.path;
+    const lines = info.folders.map((f) => h(
+      "li",
+      {},
+      `${name(f)}: `,
+      f.onServer === null ? t("{app} mails in the app; the mail server has not been read yet.", { app: n(f.loaded) }) : t("{app} of {server} mails are in the app.", { app: n(f.loaded), server: n(f.onServer) }),
+      f.exists !== null && f.onServer !== null && f.exists !== f.onServer ? ` ${t("(The mail server reports {n} in this folder.)", { n: n(f.exists) })}` : ""
+    ));
+    return h(
+      "fieldset",
+      { class: "replies-settings mailbox-settings" },
+      h("legend", {}, t("Mailbox")),
+      h("ul", { class: "mailbox-counts" }, lines),
+      h(
+        "p",
+        { class: "hint" },
+        `${t("{n} conversations", { n: info.conversations })}. `,
+        info.loadingOlder ? t("Older mail is still loading.") : t("Every mail of these folders is loaded."),
+        " ",
+        t("A conversation holds a mail and its replies, so there are fewer conversations than mails. Other folders are read from the mail server when you open them.")
+      )
+    );
+  }
+  function notificationsSection(plain) {
+    const fields = {};
+    const box = (name, label) => {
+      fields[name] = h("input", { type: "checkbox", id: `notify-${name}`, checked: notifyPref(name) === "on" });
+      return h("label", { class: "check-line", for: `notify-${name}` }, fields[name], label);
+    };
+    const pick = (name, label, options2) => {
+      fields[name] = h("select", { id: `notify-${name}` }, options2.map(([value, text]) => h("option", { value, selected: notifyPref(name) === value }, text)));
+      return h("div", {}, h("label", { for: `notify-${name}` }, label), fields[name]);
+    };
+    const enabled = box("enabled", plain ? t("Tell me when new mail arrives") : t("Tell me when new mail is waiting for a reply"));
+    const problem = h("p", { class: "problem", role: "status" });
+    const test = h("button", { type: "button", onclick: async () => {
+      if (typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission();
+      const sample = { people: [{ name: t("Test sender") }], subject: t("This is a test notification") };
+      const shown = showNotice([sample], { detail: fields.detail.value, sound: fields.sound.checked ? "on" : "off" });
+      problem.textContent = shown ? "" : t("Notifications are blocked. Allow them for eUnite Inbox in the {system} settings.", { system: SYSTEM });
+    } }, t("Send a test notification"));
+    const details = h(
+      "fieldset",
+      { class: "notify-options" },
+      h(
+        "div",
+        { class: "appearance-row" },
+        !plain && pick("about", t("Notify me about"), [["all", t("New and Waiting for Respond")], ["new", t("New only")]]),
+        pick("detail", t("A notice shows"), [["full", t("Sender and subject")], ["sender", t("Sender only")], ["none", t("No details")]])
+      ),
+      box("sound", t("Play a sound")),
+      box("focused", t("Also when this window is in front")),
+      h("div", {}, test),
+      problem
+    );
+    const enable = () => {
+      details.disabled = !fields.enabled.checked;
+    };
+    fields.enabled.addEventListener("change", enable);
+    enable();
+    return {
+      content: [
+        h("fieldset", { class: "notify-settings" }, h("legend", {}, t("Notifications")), enabled, details),
+        h(
+          "fieldset",
+          { class: "notify-settings" },
+          h("legend", {}, MAC ? t("Dock icon") : t("Taskbar icon")),
+          box("badge", plain ? t("Show the number of unread conversations") : t("Show the number of conversations waiting for a reply")),
+          h("p", { class: "hint" }, t("Saved on this computer only."))
+        )
+      ],
+      save() {
+        for (const [name, field] of Object.entries(fields)) setNotifyPref(name, field.type === "checkbox" ? field.checked ? "on" : "off" : field.value);
+        if (fields.enabled.checked && typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
+        window.dispatchEvent(new Event("eunite-appearance"));
+      }
+    };
+  }
+  var lastSection = "general";
+  function sectioned(sections) {
+    const tabs = [];
+    const panels = [];
+    const show = (index, focus = false) => {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute("aria-selected", String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+        panels[i].hidden = i !== index;
+      });
+      panels[index].scrollTop = 0;
+      lastSection = sections[index].id;
+      if (focus) tabs[index].focus();
+    };
+    const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+    const onkeydown = (event) => {
+      const at2 = tabs.indexOf(document.activeElement);
+      if (at2 < 0) return;
+      const to = event.key in keys ? (at2 + keys[event.key] + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+      if (to < 0) return;
+      event.preventDefault();
+      show(to, true);
+    };
+    for (const [i, { id, label, icon: name, content }] of sections.entries()) {
+      tabs.push(h("button", { type: "button", role: "tab", id: `settings-tab-${id}`, class: "settings-tab", "aria-controls": `settings-panel-${id}`, onclick: () => show(i) }, icon(name), h("span", {}, label)));
+      panels.push(h("div", { role: "tabpanel", id: `settings-panel-${id}`, class: "settings-panel", "aria-labelledby": `settings-tab-${id}`, tabindex: "0" }, content.filter(Boolean)));
+    }
+    show(Math.max(0, sections.findIndex((s) => s.id === lastSection)));
+    return h(
+      "div",
+      { class: "settings-layout" },
+      h("div", { class: "settings-nav", role: "tablist", "aria-orientation": "vertical", "aria-label": t("Settings"), onkeydown }, tabs),
+      panels
+    );
+  }
+  function openSettings(session = {}) {
+    const before = Object.fromEntries(Object.keys(APPEARANCE).map((name) => [name, appearance(name)]));
+    let editor = null;
+    const signature2 = h("div", { class: "signature-slot" }, h("p", { class: "hint loading-line", role: "status" }, spinner(), t("Loading…")));
+    loadSignature().then(
+      (html) => {
+        editor = signatureEditor(html);
+        signature2.replaceChildren(editor.element);
+      },
+      (error) => signature2.replaceChildren(h("p", { class: "problem" }, `${t("The signature cannot be loaded right now.")} ${error.message}`))
+    );
+    let saved = false;
+    const language = h("select", { id: "language" }, LANGUAGES.map(([value, label]) => h("option", { value, lang: value, selected: lang() === value }, label)));
+    let yearsChosen = false;
+    const years = h("select", { id: "calendar", onchange: () => {
+      yearsChosen = true;
+    } }, [["gregory", t("Gregorian (2026)")], ["buddhist", t("Buddhist (2569)")]].map(([value, label]) => h("option", { value, selected: calendar() === value }, label)));
+    const delay = h("select", { id: "send-delay" }, DELAYS.map((v) => h("option", { value: String(v), selected: v === sendDelay() }, v ? t("{n} seconds", { n: v }) : t("Off: send at once"))));
+    const support = h("input", { type: "checkbox", id: "support-mode", checked: supportMode() });
+    const plain = !supportMode();
+    const notifications = notificationsSection(plain);
+    openDialog({
+      title: t("Settings"),
+      kind: "settings",
+      submit: t("Save"),
+      body: sectioned([
+        { id: "general", label: t("General"), icon: "settings", content: [
+          h(
+            "fieldset",
+            { class: "notify-settings language-settings" },
+            h("legend", {}, t("Language and dates")),
+            h(
+              "div",
+              { class: "appearance-row" },
+              h("div", {}, h("label", { for: "language" }, t("Language")), language),
+              h("div", {}, h("label", { for: "calendar" }, t("Years in dates")), years)
+            ),
+            h("p", { class: "hint" }, t("Mail you send stays as you write it; only the app’s own words change. Saved on this computer only."))
+          ),
+          h(
+            "fieldset",
+            { class: "notify-settings" },
+            h("legend", {}, t("Customer support")),
+            h("label", { class: "check-line", for: "support-mode" }, support, t("Customer-support mode: sort mail into New, Waiting for Respond, Responded, Done and Other")),
+            h("p", { class: "hint" }, t("Turn it off to use eUnite Inbox as a normal mail client: All mail is the main view, and the sorting, Mark done, Move to and Snooze tools are hidden. Groups and Tags stay. Saved on this computer only. The page reloads when you save."))
+          )
+        ] },
+        { id: "notifications", label: t("Notifications"), icon: "bell", content: notifications.content },
+        { id: "appearance", label: t("Appearance"), icon: "image", content: [
+          h("p", { class: "hint" }, t("You see changes on this page at once. Save keeps them, Cancel undoes them.")),
+          h(
+            "fieldset",
+            { class: "themes" },
+            h("legend", {}, t("Appearance")),
+            choice("light", t("Light"), t("White and pale blue surfaces")),
+            choice("dark", t("Dark"), t("Deep navy, easier on the eyes at night")),
+            choice("system", t("Same as {system}", { system: SYSTEM }), t("Light or dark, following the {system} setting", { system: SYSTEM })),
+            onOff("highContrast", t("High contrast")),
+            h("p", { class: "hint" }, t("Stronger text, lines and colors, in the light and the dark theme. Mails keep their own colors.")),
+            h(
+              "div",
+              { class: "appearance-row" },
+              h("div", {}, h("label", { for: "density" }, t("List density")), select("density", "density", [["comfortable", t("Comfortable")], ["compact", t("Compact: more on screen")]])),
+              h("div", {}, h("label", { for: "text-size" }, t("Text size")), select("text-size", "text", [["xsmall", t("Extra small")], ["small", t("Small")], ["normal", t("Normal")], ["large", t("Large")], ["larger", t("Larger")]]))
+            ),
+            h(
+              "div",
+              { class: "appearance-row" },
+              h("div", {}, h("label", { for: "sidebar-spacing" }, t("Sidebar spacing")), select("sidebar-spacing", "sidebar", [["compact", t("Compact")], ["tightest", t("Tightest")]])),
+              h("div", {}, h("label", { for: "list-layout" }, t("List layout")), select("list-layout", "layout", [["two", t("Two lines")], ["one", t("One line")]]))
+            ),
+            h("p", { class: "hint" }, t("Saved on this computer only."))
+          ),
+          h(
+            "fieldset",
+            { class: "notify-settings" },
+            h("legend", {}, t("Sidebar sections")),
+            onOff("showGroups", t("Groups")),
+            onOff("showFolders", t("Folders")),
+            onOff("showTags", t("Tags")),
+            h("p", { class: "hint" }, t("A section you hide keeps everything in it. Saved on this computer only."))
+          ),
+          h(
+            "fieldset",
+            { class: "notify-settings" },
+            h("legend", {}, t("Groups")),
+            !plain && h("label", { for: "group-count" }, t("Number next to each group")),
+            !plain && select("group-count", "groupCount", [["all", t("All conversations")], ["waiting", t("Waiting for a reply (New and Waiting for Respond)")]]),
+            h("p", { class: "hint" }, t("Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only."))
+          )
+        ] },
+        !plain && { id: "sorting", label: t("Sorting"), icon: "inbox", content: [rulesSection(session)] },
+        { id: "writing", label: t("Writing"), icon: "compose", content: [
+          h(
+            "fieldset",
+            { class: "signature-settings" },
+            h("legend", {}, t("Signature")),
+            h("p", { class: "hint" }, t("Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.")),
+            signature2
+          ),
+          h(
+            "fieldset",
+            { class: "notify-settings" },
+            h("legend", {}, t("Undo send")),
+            h("label", { for: "send-delay" }, t("Wait before sending")),
+            delay,
+            h("p", { class: "hint" }, t("Time to click Undo after Send, e.g. for a wrong recipient. Saved on this computer only."))
+          )
+        ] },
+        { id: "replies", label: t("Reply Templates"), icon: "reply", content: [h("fieldset", { class: "replies-settings" }, h("legend", {}, t("Reply Templates")), repliesList())] },
+        { id: "account", label: t("Account and data"), icon: "archive", content: [
+          later(t("Sign-in on this PC"), rememberSection),
+          later(t("Mailbox"), mailboxSection),
+          h(
+            "fieldset",
+            { class: "replies-settings" },
+            h("legend", {}, t("Backup")),
+            h("p", { class: "hint" }, t("Tags, conversations you moved or snoozed, reply templates and your signature are kept on this PC only. Save them to a file to take them to another PC. The file holds no mail, but keep it private.")),
+            h("div", { class: "backup-row" }, h("a", { class: "button-link", href: "/api/backup", download: "" }, t("Export to a file")), restoreButton(), restorePicker)
+          )
+        ] },
+        session.version && { id: "version", label: t("Version"), icon: "refresh", content: [versionSection(session.version)] }
+      ].filter(Boolean)),
+      onSubmit: async () => {
+        if (editor) await saveSignature(editor.html());
+        notifications.save();
+        write2(SEND_DELAY, delay.value);
+        saved = true;
+        if (support.checked !== supportMode()) {
+          write2(SUPPORT, support.checked ? "on" : "off");
+          location.hash = support.checked ? "#/new" : "#/all";
+          location.reload();
+          return;
+        }
+        if (language.value !== lang() || yearsChosen && years.value !== calendar()) {
+          setLang(language.value);
+          if (yearsChosen) setCalendar(years.value);
+          location.reload();
+        }
+      },
+      onClose: () => {
+        if (!saved) for (const [name, value] of Object.entries(before)) setAppearance(name, value);
+      }
+    });
+  }
+
+  // public/js/resize.js
+  var STEP = 16;
+  function resizer({ shell, pane, variable, key, label, min, max }) {
+    const clamp = (width2) => Math.round(Math.min(Math.max(width2, min), Math.max(min, max())));
+    const handle = h("div", {
+      class: `resizer resizer-${key}`,
+      role: "separator",
+      tabindex: "0",
+      "aria-orientation": "vertical",
+      "aria-label": label,
+      "aria-controls": pane.id,
+      "aria-valuemin": String(min),
+      title: `${label}. Double-click to reset.`
+    });
+    const set = (width2) => {
+      const value = clamp(width2);
+      shell.style.setProperty(variable, `${value}px`);
+      handle.setAttribute("aria-valuenow", String(value));
+      handle.setAttribute("aria-valuemax", String(Math.max(min, Math.round(max()))));
+      return value;
+    };
+    const width = () => pane.getBoundingClientRect().width;
+    let start2 = null;
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      start2 = { x: e.clientX, width: width() };
+      shell.classList.add("resizing");
+      handle.classList.add("active");
+    });
+    handle.addEventListener("pointermove", (e) => {
+      if (start2) set(start2.width + e.clientX - start2.x);
+    });
+    const stop = () => {
+      if (!start2) return;
+      start2 = null;
+      shell.classList.remove("resizing");
+      handle.classList.remove("active");
+      saveWidth(key, Math.round(width()));
+    };
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+    handle.addEventListener("lostpointercapture", stop);
+    handle.addEventListener("dblclick", () => {
+      shell.style.removeProperty(variable);
+      saveWidth(key, null);
+      handle.setAttribute("aria-valuenow", String(Math.round(width())));
+    });
+    handle.addEventListener("keydown", (e) => {
+      const step2 = e.shiftKey ? STEP * 4 : STEP;
+      const to = { ArrowLeft: width() - step2, ArrowRight: width() + step2, Home: min, End: max() }[e.key];
+      if (to === void 0) return;
+      e.preventDefault();
+      saveWidth(key, set(to));
+    });
+    const saved = savedWidth(key);
+    if (saved) {
+      shell.style.setProperty(variable, `${saved}px`);
+      handle.setAttribute("aria-valuenow", String(saved));
+    }
+    return handle;
+  }
+
+  // public/js/shortcuts.js
+  var SHORTCUTS = [
+    ["d / e", "Open the next / previous conversation"],
+    ["x", "Select the open conversation, for batch actions"],
+    ["g", "Mark done (the selected conversations, or the open one)"],
+    ["w", "Mark unread, and return to the list"],
+    ["r", "Reply"],
+    ["a", "Reply all"],
+    ["f", "Forward (the selected conversations, or the open mail)"],
+    ["c", "Compose mail"],
+    ["v", "Move to a folder (the selected conversations, or the open one)"],
+    ["s", "Search"],
+    [`${MOD} + S`, "Send the mail you are writing"],
+    ["Tab", "Indent in the mail you are writing (Shift + Tab: back; Esc, then Tab: leave the box)"],
+    ["q", "Show this list"]
+  ];
+  function showShortcuts() {
+    openDialog({
+      title: t("Keyboard shortcuts"),
+      cancel: t("Close"),
+      body: [
+        h("p", { class: "hint" }, t("They work when you are not typing in a field.")),
+        h("dl", { class: "shortcuts" }, SHORTCUTS.filter(([keys]) => keys !== "g" || supportMode()).flatMap(([keys, what]) => [h("dt", {}, keys.split(" / ").map((k) => h("kbd", {}, k))), h("dd", {}, t(what, { mod: MOD }))]))
+      ]
+    });
+  }
+  function installShortcuts(actions, active) {
+    document.addEventListener("keydown", (e) => {
+      if (!active() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      if (document.querySelector("dialog[open], .popover:not([data-leaving])")) return;
+      const run = actions[e.key];
+      if (run && run(e) !== false) e.preventDefault();
+    });
+  }
+
+  // public/js/search-options.js
+  var ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+  var TOKENS = /(?:(\w+):)?(?:"([^"]*)"|(\S+))/g;
+  var SCOPES = ["in", "group", "tag"];
+  var quoteValue = (value) => /\s/.test(value) ? `"${value.replace(/"/g, "")}"` : value.replace(/"/g, "");
+  function readQuery(text) {
+    const fields = { words: [], from: "", to: "", subject: "", since: "", until: "", in: "", group: "", tag: "", attachment: false, unread: false };
+    for (const [whole, key, quoted, plain] of String(text ?? "").matchAll(TOKENS)) {
+      const value = quoted ?? plain ?? "";
+      const name = key?.toLowerCase();
+      const [since, until] = value.includes("..") ? value.split("..") : [value, value];
+      if (["from", "to", "subject", ...SCOPES].includes(name)) fields[name] = value;
+      else if (name === "has" && /^attach/i.test(value)) fields.attachment = true;
+      else if (name === "is" && value.toLowerCase() === "unread") fields.unread = true;
+      else if (name === "date" && (!since || ISO_DAY.test(since)) && (!until || ISO_DAY.test(until)) && (since || until)) Object.assign(fields, { since, until });
+      else fields.words.push(whole);
+    }
+    return { ...fields, words: fields.words.join(" ") };
+  }
+  function writeQuery({ words: words3 = "", from = "", to = "", subject = "", since = "", until = "", attachment = false, unread = false, ...scope }) {
+    if (since && until && since > until) [since, until] = [until, since];
+    return [
+      ...SCOPES.map((key) => scope[key]?.trim() && `${key}:${quoteValue(scope[key].trim())}`),
+      words3.trim(),
+      from.trim() && `from:${quoteValue(from.trim())}`,
+      to.trim() && `to:${quoteValue(to.trim())}`,
+      subject.trim() && `subject:${quoteValue(subject.trim())}`,
+      (since || until) && `date:${since === until ? since : `${since}..${until}`}`,
+      attachment && "has:attachment",
+      unread && "is:unread"
+    ].filter(Boolean).join(" ");
+  }
+  function scopeOf(text) {
+    const { in: category, group, tag } = readQuery(text);
+    return category || group || tag ? { in: category, group, tag } : null;
+  }
+  var withoutScope = (text) => [...String(text ?? "").matchAll(TOKENS)].filter(([, key]) => !SCOPES.includes(key?.toLowerCase())).map(([whole]) => whole).join(" ");
+  function openSearchOptions(anchor, alignTo, current, lists, search) {
+    const fields = readQuery(current);
+    const field = (id, label, value, type = "text") => {
+      const input = h("input", { id: `search-${id}`, type, value, autocomplete: "off", spellcheck: "false" });
+      return { input, element: h("div", { class: "search-field" }, h("label", { for: input.id }, label), input) };
+    };
+    const menu = (id, label, value, options2) => {
+      const known = options2.some(([v]) => v.toLowerCase() === value.toLowerCase());
+      const input = h(
+        "select",
+        { id: `search-${id}` },
+        [["", t("Any")], ...options2, ...value && !known ? [[value, value]] : []].map(([v, text]) => h("option", { value: v, selected: v.toLowerCase() === value.toLowerCase() }, text))
+      );
+      return { input, element: h("div", { class: "search-field" }, h("label", { for: input.id }, label), input) };
+    };
+    const box = (id, label, checked) => {
+      const input = h("input", { type: "checkbox", id: `search-${id}`, checked });
+      return { input, element: h("label", { class: "check-line", for: input.id }, input, label) };
+    };
+    const from = field("from", t("From"), fields.from);
+    const to = field("to", t("To"), fields.to);
+    const subject = field("subject", t("Subject"), fields.subject);
+    const words3 = field("words", t("Has the words"), fields.words);
+    const category = menu("in", t("Category"), fields.in, lists.categories);
+    const group = menu("group", t("Group"), fields.group, lists.groups.map((name) => [name, name]));
+    const tag = menu("tag", t("Tag"), fields.tag, lists.tags.map((name) => [name, name]));
+    const since = field("since", t("From date"), fields.since, "date");
+    const until = field("until", t("To date"), fields.until, "date");
+    const attachment = box("attachment", t("Has attachment"), fields.attachment);
+    const unread = box("unread", t("Unread only"), fields.unread);
+    const all = [from, to, subject, words3, category, group, tag, since, until];
+    let panel;
+    const form = h(
+      "form",
+      { class: "search-options", onsubmit: (event) => {
+        event.preventDefault();
+        const text = writeQuery({
+          words: words3.input.value,
+          from: from.input.value,
+          to: to.input.value,
+          subject: subject.input.value,
+          in: category.input.value,
+          group: group.input.value,
+          tag: tag.input.value,
+          since: since.input.value,
+          until: until.input.value,
+          attachment: attachment.input.checked,
+          unread: unread.input.checked
+        });
+        panel.close();
+        search(text);
+      } },
+      from.element,
+      to.element,
+      subject.element,
+      words3.element,
+      h("div", { class: "search-scope-fields" }, category.element, group.element, tag.element),
+      h("fieldset", { class: "search-dates" }, h("legend", {}, t("Date")), since.element, until.element),
+      h("div", { class: "search-checks" }, attachment.element, unread.element),
+      h(
+        "div",
+        { class: "search-actions" },
+        h("button", { type: "button", onclick: () => {
+          for (const f of all) f.input.value = "";
+          attachment.input.checked = false;
+          unread.input.checked = false;
+          from.input.focus();
+        } }, t("Clear")),
+        h("button", { type: "submit", class: "primary" }, t("Search"))
+      )
+    );
+    panel = openPopover(anchor, form, { label: t("Search options"), className: "search-options-popover", alignTo });
+    from.input.focus();
+    return panel;
+  }
+
+  // public/js/recent-searches.js
+  var KEEP = 5;
+  var keyFor = (account) => `eunite-inbox-recent-searches:${String(account ?? "").toLowerCase()}`;
+  function load(account) {
+    try {
+      const list = JSON.parse(localStorage.getItem(keyFor(account)) ?? "[]");
+      return Array.isArray(list) ? list.filter((q) => typeof q === "string" && q.trim()).slice(0, KEEP) : [];
+    } catch {
+      return [];
+    }
+  }
+  function save(account, list) {
+    try {
+      localStorage.setItem(keyFor(account), JSON.stringify(list.slice(0, KEEP)));
+    } catch {
+    }
+  }
+  function rememberSearch(account, query) {
+    const text = String(query ?? "").trim();
+    if (text.length < 2) return;
+    save(account, [text, ...load(account).filter((q) => q.toLowerCase() !== text.toLowerCase())]);
+  }
+  function recentSearches(input, account, search, people = async () => []) {
+    const box = h("ul", { class: "suggest recent-searches", id: "recent-searches", role: "listbox", hidden: true, "aria-label": t("Search suggestions") });
+    input.after(box);
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-controls", box.id);
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-autocomplete", "list");
+    let items = [];
+    let found = [];
+    let active = -1;
+    let ticket = 0;
+    let timer2 = 0;
+    const close = () => {
+      ++ticket;
+      clearTimeout(timer2);
+      items = [];
+      found = [];
+      active = -1;
+      box.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    };
+    const option = (item, i, content) => h("li", {
+      role: "option",
+      id: `recent-search-${i}`,
+      "aria-selected": String(i === active),
+      onmousedown: (e) => {
+        e.preventDefault();
+        if (!e.target.closest(".recent-remove")) pick(item);
+      }
+    }, content);
+    const draw = () => {
+      const rows = [];
+      items.forEach((item, i) => {
+        if (item.person && (i === 0 || !items[i - 1].person)) rows.push(h("li", { class: "suggest-head", role: "presentation" }, t("People")));
+        if (item.query !== void 0) {
+          rows.push(option(item, i, [
+            icon("waiting"),
+            h("span", { class: "recent-text" }, item.query),
+            h("button", {
+              type: "button",
+              class: "icon-button small recent-remove",
+              tabindex: "-1",
+              title: t("Remove"),
+              "aria-label": t("Remove “{query}” from recent searches", { query: item.query }),
+              onclick: () => remove(item.query)
+            }, icon("close"))
+          ]));
+        } else {
+          rows.push(option(item, i, [icon("group"), h(
+            "span",
+            { class: "recent-text" },
+            item.person.name && h("span", { class: "suggest-name" }, item.person.name),
+            " ",
+            h("span", { class: "suggest-address" }, item.person.address)
+          ), h("span", { class: "suggest-hint" }, t("Their mail"))]));
+        }
+      });
+      box.replaceChildren(...rows);
+      box.hidden = !items.length;
+      input.setAttribute("aria-expanded", String(items.length > 0));
+      if (active >= 0) input.setAttribute("aria-activedescendant", `recent-search-${active}`);
+      else input.removeAttribute("aria-activedescendant");
+    };
+    function open() {
+      const typed = input.value.trim().toLowerCase();
+      const recent = load(account).filter((q) => !typed || q.toLowerCase().includes(typed) && q.toLowerCase() !== typed).map((query) => ({ query }));
+      items = [...recent, ...found.map((person2) => ({ person: person2 }))];
+      active = Math.min(active, items.length - 1);
+      draw();
+    }
+    function lookUp() {
+      clearTimeout(timer2);
+      const typed = input.value.trim();
+      const mine = ++ticket;
+      found = [];
+      if (typed.length < 2 || /\s|:/.test(typed)) return;
+      timer2 = setTimeout(async () => {
+        try {
+          const matches = (await people(typed)).slice(0, 5);
+          if (mine !== ticket || document.activeElement !== input) return;
+          found = matches;
+          open();
+        } catch {
+        }
+      }, 150);
+    }
+    function remove(query) {
+      save(account, load(account).filter((q) => q !== query));
+      open();
+    }
+    function pick(item) {
+      const query = item.person ? `from:${item.person.address}` : item.query;
+      input.value = query;
+      close();
+      search(query);
+    }
+    input.addEventListener("focus", () => {
+      open();
+      lookUp();
+    });
+    input.addEventListener("input", () => {
+      active = -1;
+      lookUp();
+      open();
+    });
+    input.addEventListener("keydown", (e) => {
+      if (box.hidden) {
+        if (e.key === "ArrowDown") {
+          open();
+          if (items.length) e.preventDefault();
+        }
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        active = active < 0 ? e.key === "ArrowDown" ? 0 : items.length - 1 : (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        draw();
+      } else if (e.key === "Enter" && active >= 0) {
+        e.preventDefault();
+        pick(items[active]);
+      } else if (e.key === "Delete" && active >= 0 && items[active].query !== void 0) {
+        e.preventDefault();
+        remove(items[active].query);
+      } else if (e.key === "Enter") close();
+      else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    });
+    input.addEventListener("blur", close);
+    input.form?.addEventListener("submit", close);
+    return { close };
+  }
+
+  // public/js/scrollbars.js
+  var LINGER_MS = 900;
+  var timers = /* @__PURE__ */ new WeakMap();
+  document.addEventListener("scroll", (event) => {
+    const pane = event.target === document ? document.documentElement : event.target;
+    pane.setAttribute("data-scrolling", "");
+    clearTimeout(timers.get(pane));
+    timers.set(pane, setTimeout(() => pane.removeAttribute("data-scrolling"), LINGER_MS));
+  }, { capture: true, passive: true });
+
+  // public/js/state.js
+  var PAGE = 100;
+  var NO_FILTERS = { unread: false, attachments: false, reverse: false };
+  var SUPPORT2 = supportMode();
+  var HOME = SUPPORT2 ? "new" : "all";
+  var app = {
+    ui: null,
+    // elements of the signed-in screen
+    settings: null,
+    // from /api/session
+    events: null,
+    state: { category: HOME, tag: null, group: null, folder: null, filed: null, open: null, query: "", limit: PAGE, filters: NO_FILTERS },
+    folders: [],
+    // the mail server's folders, from /api/folders
+    foldersLoaded: false,
+    online: true,
+    // whether the app reaches the mail server
+    list: { items: [], counts: {}, tagCounts: {}, groupCounts: {}, total: 0 },
+    tags: [],
+    // the agent's own tags, from /api/tags
+    groups: [],
+    // the agent's groups (a client's domains and addresses), from /api/groups
+    userFolders: [],
+    // the agent's own folder tree, from /api/user-folders (`folders` above is the mail server's)
+    scheduled: { items: [], error: null },
+    // mails the mail server sends later, from /api/scheduled
+    thread: null,
+    request: 0,
+    // guards against answers arriving out of order
+    lastSync: null,
+    // when the mail server was last read, from the server
+    dragged: null,
+    // the conversation being dragged onto a category
+    lastTicked: null,
+    // index of the row ticked last, for Shift+click ranges
+    shownAddress: "#/",
+    // what is on the screen, also while the address already says something else
+    /** Compose mail is a window of its own (a modal dialog), never the reading pane. Closing it asks whether to save what was written. */
+    newMailDialog: null,
+    newMailForm: null
+  };
+  var selected = /* @__PURE__ */ new Set();
+  var openFrom = (part) => part === "new" ? { compose: true } : part ? { id: Number(part) } : null;
+  function readAddress() {
+    const [first = HOME, ...rest] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+    if (first === "search" && rest[0]) {
+      const open = rest.length === 2 ? { id: Number(rest[1]) } : rest.length > 2 ? { folder: rest.slice(1, -1).join("/"), uid: Number(rest.at(-1)) } : null;
+      return { category: "search", tag: null, group: null, query: rest[0], open };
+    }
+    if (first === "tag" && Number(rest[0])) return { category: "tag", tag: Number(rest[0]), group: null, folder: null, query: "", open: openFrom(rest[1]) };
+    if (first === "group" && Number(rest[0])) return { category: "group", tag: null, group: Number(rest[0]), folder: null, query: "", open: openFrom(rest[1]) };
+    if (first === "my-folder" && /^\d+$/.test(rest[0])) return { category: "filed", tag: null, group: null, folder: null, filed: Number(rest[0]), query: "", open: openFrom(rest[1]) };
+    if (first === "folder" && rest[0]) return { category: "folder", tag: null, group: null, folder: rest[0], query: "", open: rest[1] === "m" ? { folder: rest[0], uid: Number(rest[2]) } : openFrom(rest[1]) };
+    if (first === "scheduled" && app.settings?.canSchedule) return { category: "scheduled", tag: null, group: null, folder: null, query: "", open: rest[0] === "m" ? { folder: SCHEDULED_FOLDER, uid: Number(rest[1]) } : openFrom(rest[0]) };
+    const category = SUPPORT2 ? first in CATEGORIES2 || first === "all" || first === "snoozed" ? first : "new" : "all";
+    return { category, tag: null, group: null, folder: null, query: "", open: openFrom(rest[0]) };
+  }
+  var base = () => app.state.category === "search" ? `#/search/${encodeURIComponent(app.state.query)}` : app.state.category === "tag" ? `#/tag/${app.state.tag}` : app.state.category === "group" ? `#/group/${app.state.group}` : app.state.category === "filed" ? `#/my-folder/${app.state.filed}` : app.state.category === "folder" ? `#/folder/${encodeURIComponent(app.state.folder)}` : `#/${app.state.category}`;
+  var viewOf = (key) => CATEGORIES2[key] ?? (key === "snoozed" ? SNOOZED2 : key === "scheduled" ? SCHEDULED : ALL_MAIL);
+  var folderRole = () => app.folders.find((f) => f.path === app.state.folder)?.role ?? null;
+  var folderName = (f) => FOLDER_ROLES[f.role] ?? f.path.split(f.delimiter || "/").join(" / ");
+  var sameOpen = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  var tagById = (id) => app.tags.find((tg) => tg.id === id);
+  var groupById = (id) => app.groups.find((g) => g.id === id);
+  var groupFilterName = (group) => {
+    if (!SUPPORT2) return "";
+    const { awaiting, answered } = group.filter ?? {};
+    return awaiting === answered ? "" : awaiting ? t("Waiting for Respond") : t("Responded");
+  };
+  var filterQuery = () => Object.entries(app.state.filters).filter(([, on]) => on).map(([key]) => `&${key}=true`).join("");
+  var terms = () => app.state.category === "search" ? app.list.terms ?? [] : [];
+  var chosen = () => app.list.items.filter((c) => selected.has(c.id));
+
+  // public/js/order.js
+  var keyFor2 = (account) => `eunite-inbox-order:${String(account ?? "").toLowerCase()}`;
+  var listKey = ({ category, tag, group, filed }) => category === "tag" ? `tag/${tag}` : category === "group" ? `group/${group}` : category === "filed" ? `filed/${filed}` : category;
+  var usual = (key) => key === "snoozed" ? "oldest" : "newest";
+  function load2(account) {
+    try {
+      const kept = JSON.parse(localStorage.getItem(keyFor2(account)) ?? "{}");
+      return kept && typeof kept === "object" && !Array.isArray(kept) ? kept : {};
+    } catch {
+      return {};
+    }
+  }
+  function orderOf(account, key) {
+    const kept = load2(account)[key];
+    return kept === "oldest" || kept === "newest" ? kept : usual(key);
+  }
+  var isReversed = (account, key) => orderOf(account, key) !== usual(key);
+  function keepOrder(account, key, order) {
+    try {
+      localStorage.setItem(keyFor2(account), JSON.stringify({ ...load2(account), [key]: order }));
+    } catch {
+    }
+  }
+
+  // public/js/user-folders.js
+  var MAX_DEPTH = 8;
+  function folderTree(folders, open = null, parent = null, depth = 1) {
+    return folders.filter((f) => f.parent === parent).flatMap((f) => [
+      { folder: f, depth, children: folders.some((c) => c.parent === f.id) },
+      ...!open || open.has(f.id) ? folderTree(folders, open, f.id, depth + 1) : []
+    ]);
+  }
+  function folderPath(folders, id) {
+    const folder = folders.find((f) => f.id === id);
+    return folder ? [...folderPath(folders, folder.parent), folder] : [];
+  }
+  var folderTitle = (folders, id) => folderPath(folders, id).map((f) => f.name).join(" / ") || t("Unfiled");
+  function canMove(folders, id, parent) {
+    const folder = folders.find((f) => f.id === id);
+    if (!folder || folder.parent === parent || folderPath(folders, parent).some((f) => f.id === id)) return false;
+    const height = 1 + Math.max(0, ...folderTree(folders, null, id).map((x) => x.depth));
+    return folderPath(folders, parent).length + height <= MAX_DEPTH;
+  }
+  var folderIcon = (folder) => folder ? h("span", { class: `icon icon-folder folder-tint tag-${folder.color}`, "aria-hidden": "true" }) : icon("inbox");
+  var indent = (element, depth) => {
+    element.style.setProperty("--depth", depth);
+    return element;
+  };
+  function editFolder({ folder = null, parent = null, folders = [] } = {}) {
+    return new Promise((resolve) => {
+      let saved = null;
+      const input = h("input", { id: "folder-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: folder?.name ?? "" });
+      const colours = colorPicker(folder?.color ?? "gray");
+      openDialog({
+        title: folder ? t("Edit folder") : t("New folder"),
+        submit: folder ? t("Save") : t("Create folder"),
+        body: [
+          !folder && parent !== null && h("p", { class: "hint" }, t("Inside {where}", { where: folderTitle(folders, parent) })),
+          h("label", { for: "folder-name" }, t("Name")),
+          input,
+          colours.element
+        ],
+        async onSubmit() {
+          const body = { name: input.value, color: colours.value() };
+          saved = folder ? await api("PATCH", `user-folders/${folder.id}`, body) : await api("POST", "user-folders", { ...body, parent });
+        },
+        onClose: () => resolve(saved)
+      });
+      input.focus();
+      input.select();
+    });
+  }
+  function moveFolderDialog(folder, folders) {
+    return new Promise((resolve) => {
+      let done = false;
+      const places = [{ id: null, depth: 0, name: t("Top level") }, ...folderTree(folders).map((x) => ({ id: x.folder.id, depth: x.depth, name: x.folder.name, folder: x.folder }))].filter((p) => canMove(folders, folder.id, p.id));
+      const choices = places.map((p, i) => h("input", { type: "radio", name: "folder-place", value: String(p.id ?? 0), checked: i === 0 }));
+      openDialog({
+        title: t("Move the folder “{name}”", { name: folder.name }),
+        submit: places.length ? t("Move") : null,
+        cancel: places.length ? t("Cancel") : t("Close"),
+        body: places.length ? h("ul", { class: "folder-choices" }, places.map((p, i) => indent(h("li", {}, h("label", { class: "check-line" }, choices[i], folderIcon(p.folder), p.name)), p.depth))) : h("p", {}, t("There is no other place to move it to.")),
+        async onSubmit() {
+          const chosen2 = Number(choices.find((c) => c.checked).value);
+          await api("PATCH", `user-folders/${folder.id}`, { parent: chosen2 || null });
+          done = true;
+        },
+        onClose: () => resolve(done)
+      });
+    });
+  }
+  function deleteFolder(folder, folders) {
+    return new Promise((resolve) => {
+      let done = false;
+      openDialog({
+        title: t("Delete the folder “{name}”?", { name: folder.name }),
+        body: h("p", {}, t("Folders inside it are deleted too. Their conversations move to {where}. No mail is deleted.", { where: folderTitle(folders, folder.parent) })),
+        submit: t("Delete folder"),
+        danger: true,
+        async onSubmit() {
+          await api("DELETE", `user-folders/${folder.id}`);
+          done = true;
+        },
+        onClose: () => resolve(done)
+      });
+    });
+  }
+  function pickFolder(anchor, o) {
+    let picker;
+    const item = (folder, depth, id = folder?.id ?? null, name = folder?.name ?? t("Unfiled")) => indent(h("li", {}, h("button", {
+      type: "button",
+      class: "menu-item folder-choice",
+      "aria-current": o.current === void 0 ? null : (o.current ?? 0) === (id ?? 0) ? "true" : null,
+      onclick: () => {
+        picker.close();
+        o.onPick(id);
+      }
+    }, folderIcon(folder), h("span", { class: "chip-name" }, name))), depth);
+    const create = h("button", { type: "button", class: "menu-item picker-create", onclick: async () => {
+      picker.close();
+      const folder = await o.onCreate();
+      if (folder) o.onPick(folder.id);
+    } }, icon("plus"), t("New folder"));
+    picker = openPopover(anchor, h(
+      "div",
+      { class: "picker" },
+      h("p", { class: "picker-title" }, t("Move to a folder")),
+      h("ul", { class: "picker-list" }, item(null, 0), folderTree(o.folders).map((x) => item(x.folder, x.depth - 1))),
+      create
+    ), { label: t("Folders"), className: "picker-popover" });
+    (picker.element.querySelector("[aria-current]") ?? picker.element.querySelector("button"))?.focus();
+    return picker;
+  }
+
+  // public/js/groups.js
+  var tidy = (text) => {
+    const value = text.trim().toLowerCase();
+    return !value || value.includes("@") ? value : `@${value}`;
+  };
+  function editGroup({ group = null } = {}) {
+    return new Promise((resolve) => {
+      let saved = null;
+      const members = [...group?.members ?? []];
+      const name = h("input", { id: "group-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: group?.name ?? "", placeholder: t("e.g. @abc.com or ABC Company") });
+      const entry = h("input", { id: "group-member", type: "text", autocomplete: "off", spellcheck: "false", placeholder: t("@abc.com or john@abc.com"), "aria-describedby": "group-member-hint" });
+      const chips = h("ul", { class: "member-list", "aria-label": t("Members") });
+      const box = (id, checked, label, hint) => {
+        const input = h("input", { type: "checkbox", id, checked: Boolean(checked), "aria-describedby": `${id}-hint` });
+        return { input, element: [h("label", { class: "check-line", for: id }, input, label), h("p", { class: "hint", id: `${id}-hint` }, hint)] };
+      };
+      const awaiting = box("group-awaiting", group?.filter?.awaiting, t("Waiting for Respond"), t("The client wrote last and is waiting for your reply."));
+      const answered = box("group-answered", group?.filter?.answered, t("Responded"), t("You or a colleague wrote last, however long ago."));
+      const colours = colorPicker(group?.color ?? "gray");
+      const draw = () => chips.replaceChildren(...members.length ? members.map((m) => h(
+        "li",
+        { class: "chip member" },
+        h("span", { class: "chip-name" }, m),
+        h("button", { type: "button", class: "chip-remove", title: t("Remove"), "aria-label": t("Remove {name}", { name: m }), onclick: () => {
+          members.splice(members.indexOf(m), 1);
+          draw();
+          entry.focus();
+        } }, icon("close"))
+      )) : [h("li", { class: "hint" }, t("No members yet. Add a domain or an address below."))]);
+      const add = () => {
+        const member = tidy(entry.value);
+        if (!member) return false;
+        if (!members.includes(member)) members.push(member);
+        if (!name.value.trim()) name.value = member;
+        entry.value = "";
+        draw();
+        return true;
+      };
+      entry.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        add();
+      });
+      openDialog({
+        title: group ? t("Edit group") : t("New group"),
+        submit: group ? t("Save") : t("Create group"),
+        body: [
+          h("label", { for: "group-member" }, t("Domains and addresses")),
+          chips,
+          h("div", { class: "member-add" }, entry, h("button", { type: "button", onclick: () => {
+            add();
+            entry.focus();
+          } }, icon("plus"), t("Add"))),
+          h("p", { class: "hint member-hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.")),
+          h("label", { for: "group-name" }, t("Name")),
+          name,
+          colours.element,
+          supportMode() && h(
+            "fieldset",
+            { class: "group-filter" },
+            h("legend", {}, t("Filter")),
+            ...awaiting.element,
+            ...answered.element,
+            h("p", { class: "hint" }, t("Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected."))
+          )
+        ],
+        async onSubmit() {
+          add();
+          const body = { name: name.value, color: colours.value(), members, filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
+          saved = group ? await api("PATCH", `groups/${group.id}`, body) : await api("POST", "groups", body);
+        },
+        onClose: () => resolve(saved)
+      });
+      draw();
+      (group ? name : entry).focus();
+    });
+  }
+  function deleteGroup(group) {
+    return new Promise((resolve) => {
+      let done = false;
+      openDialog({
+        title: t("Delete the group “{name}”?", { name: group.name }),
+        body: h("p", {}, t("Only the group goes. The conversations and their mail stay as they are.")),
+        submit: t("Delete group"),
+        danger: true,
+        async onSubmit() {
+          await api("DELETE", `groups/${group.id}`);
+          done = true;
+        },
+        onClose: () => resolve(done)
+      });
+    });
+  }
+
+  // public/js/rows.js
+  var made = /* @__PURE__ */ new WeakMap();
+  function placeRows(list, fresh, held = null) {
+    const old = /* @__PURE__ */ new Map();
+    for (const row of list.children) if (made.has(row)) old.set(made.get(row), [...old.get(made.get(row)) ?? [], row]);
+    const rows = fresh.map((row) => {
+      const html = row.outerHTML;
+      const same = old.get(html)?.shift();
+      if (!same) made.set(row, html);
+      return same ?? row;
+    });
+    if (held && list.contains(held) && !rows.some((row) => row.contains(held))) return false;
+    const staying = new Set(rows);
+    for (const row of [...list.children]) if (!staying.has(row)) row.remove();
+    rows.forEach((row, at2) => {
+      if (list.children[at2] !== row) list.insertBefore(row, list.children[at2] ?? null);
+    });
+    return true;
   }
 
   // public/js/viewer.js
@@ -4598,7 +5320,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const [name, ...value] = pair.split("=");
       found[decode(name).toLowerCase()]?.push(decode(value.join("=")));
     }
-    const people = (list2) => list2.flatMap((text) => oneLine(text).split(/[,;]/)).map((address) => address.trim()).filter(Boolean);
+    const people = (list) => list.flatMap((text) => oneLine(text).split(/[,;]/)).map((address) => address.trim()).filter(Boolean);
     return {
       to: people(found.to),
       cc: people(found.cc),
@@ -4608,118 +5330,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     };
   }
 
-  // public/js/user-folders.js
-  var MAX_DEPTH = 8;
-  function folderTree(folders2, open = null, parent = null, depth = 1) {
-    return folders2.filter((f) => f.parent === parent).flatMap((f) => [
-      { folder: f, depth, children: folders2.some((c) => c.parent === f.id) },
-      ...!open || open.has(f.id) ? folderTree(folders2, open, f.id, depth + 1) : []
-    ]);
-  }
-  function folderPath(folders2, id) {
-    const folder = folders2.find((f) => f.id === id);
-    return folder ? [...folderPath(folders2, folder.parent), folder] : [];
-  }
-  var folderTitle = (folders2, id) => folderPath(folders2, id).map((f) => f.name).join(" / ") || t("Unfiled");
-  function canMove(folders2, id, parent) {
-    const folder = folders2.find((f) => f.id === id);
-    if (!folder || folder.parent === parent || folderPath(folders2, parent).some((f) => f.id === id)) return false;
-    const height = 1 + Math.max(0, ...folderTree(folders2, null, id).map((x) => x.depth));
-    return folderPath(folders2, parent).length + height <= MAX_DEPTH;
-  }
-  var folderIcon = (folder) => folder ? h("span", { class: `icon icon-folder folder-tint tag-${folder.color}`, "aria-hidden": "true" }) : icon("inbox");
-  var indent = (element, depth) => {
-    element.style.setProperty("--depth", depth);
-    return element;
-  };
-  function editFolder({ folder = null, parent = null, folders: folders2 = [] } = {}) {
-    return new Promise((resolve) => {
-      let saved = null;
-      const input = h("input", { id: "folder-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: folder?.name ?? "" });
-      const colours = colorPicker(folder?.color ?? "gray");
-      openDialog({
-        title: folder ? t("Edit folder") : t("New folder"),
-        submit: folder ? t("Save") : t("Create folder"),
-        body: [
-          !folder && parent !== null && h("p", { class: "hint" }, t("Inside {where}", { where: folderTitle(folders2, parent) })),
-          h("label", { for: "folder-name" }, t("Name")),
-          input,
-          colours.element
-        ],
-        async onSubmit() {
-          const body = { name: input.value, color: colours.value() };
-          saved = folder ? await api("PATCH", `user-folders/${folder.id}`, body) : await api("POST", "user-folders", { ...body, parent });
-        },
-        onClose: () => resolve(saved)
-      });
-      input.focus();
-      input.select();
-    });
-  }
-  function moveFolderDialog(folder, folders2) {
-    return new Promise((resolve) => {
-      let done = false;
-      const places = [{ id: null, depth: 0, name: t("Top level") }, ...folderTree(folders2).map((x) => ({ id: x.folder.id, depth: x.depth, name: x.folder.name, folder: x.folder }))].filter((p) => canMove(folders2, folder.id, p.id));
-      const choices = places.map((p, i) => h("input", { type: "radio", name: "folder-place", value: String(p.id ?? 0), checked: i === 0 }));
-      openDialog({
-        title: t("Move the folder “{name}”", { name: folder.name }),
-        submit: places.length ? t("Move") : null,
-        cancel: places.length ? t("Cancel") : t("Close"),
-        body: places.length ? h("ul", { class: "folder-choices" }, places.map((p, i) => indent(h("li", {}, h("label", { class: "check-line" }, choices[i], folderIcon(p.folder), p.name)), p.depth))) : h("p", {}, t("There is no other place to move it to.")),
-        async onSubmit() {
-          const chosen2 = Number(choices.find((c) => c.checked).value);
-          await api("PATCH", `user-folders/${folder.id}`, { parent: chosen2 || null });
-          done = true;
-        },
-        onClose: () => resolve(done)
-      });
-    });
-  }
-  function deleteFolder(folder, folders2) {
-    return new Promise((resolve) => {
-      let done = false;
-      openDialog({
-        title: t("Delete the folder “{name}”?", { name: folder.name }),
-        body: h("p", {}, t("Folders inside it are deleted too. Their conversations move to {where}. No mail is deleted.", { where: folderTitle(folders2, folder.parent) })),
-        submit: t("Delete folder"),
-        danger: true,
-        async onSubmit() {
-          await api("DELETE", `user-folders/${folder.id}`);
-          done = true;
-        },
-        onClose: () => resolve(done)
-      });
-    });
-  }
-  function pickFolder(anchor, o) {
-    let picker;
-    const item = (folder, depth, id = folder?.id ?? null, name = folder?.name ?? t("Unfiled")) => indent(h("li", {}, h("button", {
-      type: "button",
-      class: "menu-item folder-choice",
-      "aria-current": o.current === void 0 ? null : (o.current ?? 0) === (id ?? 0) ? "true" : null,
-      onclick: () => {
-        picker.close();
-        o.onPick(id);
-      }
-    }, folderIcon(folder), h("span", { class: "chip-name" }, name))), depth);
-    const create = h("button", { type: "button", class: "menu-item picker-create", onclick: async () => {
-      picker.close();
-      const folder = await o.onCreate();
-      if (folder) o.onPick(folder.id);
-    } }, icon("plus"), t("New folder"));
-    picker = openPopover(anchor, h(
-      "div",
-      { class: "picker" },
-      h("p", { class: "picker-title" }, t("Move to a folder")),
-      h("ul", { class: "picker-list" }, item(null, 0), folderTree(o.folders).map((x) => item(x.folder, x.depth - 1))),
-      create
-    ), { label: t("Folders"), className: "picker-popover" });
-    (picker.element.querySelector("[aria-current]") ?? picker.element.querySelector("button"))?.focus();
-    return picker;
-  }
-
   // public/js/thread.js
-  var DAY6 = 864e5;
+  var DAY5 = 864e5;
   var IMAGE_TYPE = /^data:(image\/(?:png|jpe?g|gif|webp));base64,/i;
   function pictureMenu(frame, event, img) {
     const src = img.getAttribute("src") || "";
@@ -4769,7 +5381,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (c.status === "waiting") return t("{who} has waited {time} for a reply.", { who, time });
     if (c.status === "snoozed") return t("Snoozed until {when}. It comes back to Waiting then, or sooner if {who} writes.", { when: wakeText(c.since), who });
     if (c.status === "responded") {
-      const left = Math.max(1, Math.ceil(autoDoneDays - ago / DAY6));
+      const left = Math.max(1, Math.ceil(autoDoneDays - ago / DAY5));
       return t("Answered {time} ago. Moves to Done in {n} days unless {who} writes again.", { time, n: left, who });
     }
     if (c.status === "done" && c.reason === "history") return t("Older mail from before you started using eUnite Inbox. Reopen it if it still needs a reply.");
@@ -4812,8 +5424,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var ThreadView = class {
     #messages = /* @__PURE__ */ new Map();
     #composer = null;
-    constructor({ settings: settings2, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, onSaved, onContinue, role = null }) {
-      Object.assign(this, { settings: settings2, onMove, onBack, onSent, onScheduled, onScheduledAction, onSaved, onContinue, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
+    constructor({ settings, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, onSaved, onContinue, role = null }) {
+      Object.assign(this, { settings, onMove, onBack, onSent, onScheduled, onScheduledAction, onSaved, onContinue, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
       this.title = h("h1", { tabindex: "-1" });
       this.chips = h("span", { class: "thread-tags" });
       this.standing = h("p", { class: "standing" });
@@ -4821,7 +5433,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       this.snoozeButton = h("button", { type: "button", "aria-haspopup": "true", onclick: () => snoozeMenu(this.snoozeButton, (until) => this.onMove(this.data, "snoozed", until)) }, icon("snooze"), t("Snooze"));
       this.tagButton = h("button", { type: "button", class: "tag-button", "aria-haspopup": "dialog", onclick: () => this.onPickTags(this.tagButton, this.data) }, icon("tag"), t("Tags"));
       this.folderButton = h("button", { type: "button", class: "tag-button folder-button", "aria-haspopup": "dialog", title: t("Move to a folder"), onclick: () => this.onPickFolder(this.folderButton, this.data) });
-      this.unreadButton = h("button", { type: "button", class: "tag-button", onclick: () => this.onUnread(this.data) });
       this.moreButton = h("button", { type: "button", class: "icon-button more-actions", title: t("More actions"), "aria-label": t("More actions"), "aria-haspopup": "true", onclick: () => this.#more() }, icon("more"));
       this.scheduled = h("div", { class: "scheduled-notes", role: "status", hidden: true });
       this.list = h("ol", { class: "turns" });
@@ -4836,7 +5447,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h("button", { type: "button", class: "back", onclick: onBack }, icon("back"), t("Back to list")),
           h("div", { class: "thread-title" }, this.title, this.chips),
           this.standing,
-          h("div", { class: "thread-actions" }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.unreadButton, this.moreButton)
+          h("div", { class: "thread-actions" }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.moreButton)
         ),
         this.scheduled,
         this.composeArea,
@@ -4851,12 +5462,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         openMenu(this.moreButton, t("More actions"), [{ label: t("Print"), icon: "print", run: () => this.print() }]);
         return;
       }
+      const { unread } = this.data;
       openMenu(this.moreButton, t("More actions"), [
+        this.data.status && { label: unread ? t("Mark read") : t("Mark unread"), icon: "new", run: () => this.onUnread({ ...this.data, unread }) },
         { label: t("Expand all"), icon: "expand", run: () => this.expandAll(true) },
         { label: t("Collapse all"), icon: "collapse", run: () => this.expandAll(false) },
         { label: t("Print"), icon: "print", run: () => this.print() },
         ...where
-      ]);
+      ].filter(Boolean));
     }
     /** Opens or collapses every mail; the newest one stays open. */
     expandAll(open) {
@@ -4878,9 +5491,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const folder = this.userFolder(conversation.userFolder);
       this.folderButton.replaceChildren(folder ? folderIcon(folder) : icon("folder"), h("span", { class: "chip-name" }, folder?.name ?? t("Folder")));
       this.tagButton.hidden = !conversation.status;
-      this.unreadButton.hidden = !conversation.status;
       this.snoozeButton.hidden = this.settings.support === false || !["new", "waiting", "responded", "other"].includes(conversation.status);
-      this.unreadButton.textContent = conversation.unread ? t("Mark read") : t("Mark unread");
       const focused = this.chips.contains(document.activeElement);
       this.chips.replaceChildren(...ids.map(this.tagById).filter(Boolean).map((tg) => tagChip(tg, () => this.onSetTags(conversation.id, ids.filter((x) => x !== tg.id)).then(() => this.tagButton.focus(), () => {
       }))));
@@ -4897,7 +5508,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         this.standing.textContent = this.settings.support === false ? "" : standing(conversation, this.settings.autoDoneDays);
         this.standing.hidden = this.settings.support === false;
         const focused = this.moves.contains(document.activeElement) && document.activeElement.value;
-        this.moves.replaceChildren(...(this.settings.support === false ? [] : MOVES[conversation.status]).map(([to, label], i) => h("button", { type: "button", value: to, class: i === 0 ? "primary" : "", onclick: () => this.onMove(this.data, to) }, label)));
+        this.moves.replaceChildren(...(this.settings.support === false ? [] : MOVES[conversation.status]).map(([to, label], i) => h("button", { type: "button", value: to, class: i === 0 && !unanswered(conversation.status) ? "primary" : "", onclick: () => this.onMove(this.data, to) }, label)));
         if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
       } else if (this.role === "scheduled") {
         this.standing.hidden = true;
@@ -4966,7 +5577,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const target = message ?? (kind === "forward" ? null : people.findLast((m) => m.label === "client")) ?? people.at(-1) ?? this.data.messages.at(-1);
       try {
         const mail = await api("GET", `mail?${mailRef(target)}`);
-        this.#composer = answer2(kind, mail, {
+        this.#composer = answer3(kind, mail, {
           lastId: this.data.lastId,
           maxBytes: this.settings.maxAttachmentBytes,
           canFinish: !!this.data.status,
@@ -5065,7 +5676,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             images.remove();
           } }, t("Show images"))
         );
-        const line = (label, list2) => list2.length > 0 && h("div", {}, h("dt", {}, label), h("dd", {}, list2.map((p) => p.name ? `${p.name} <${p.address}>` : p.address).join(", ")));
+        const line = (label, list) => list.length > 0 && h("div", {}, h("dt", {}, label), h("dd", {}, list.map((p) => p.name ? `${p.name} <${p.address}>` : p.address).join(", ")));
         const moment = (label, time, shown2) => h("div", {}, h("dt", {}, label), h("dd", {}, h("time", { datetime: new Date(time).toISOString() }, shown2(time))));
         const zipUrl = mail.attachments.length > 1 && source.zipUrl(ref);
         const files = mail.attachments.length > 0 && h(
@@ -5101,545 +5712,1637 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
   };
 
-  // public/js/groups.js
-  var tidy = (text) => {
-    const value = text.trim().toLowerCase();
-    return !value || value.includes("@") ? value : `@${value}`;
-  };
-  function editGroup({ group = null } = {}) {
-    return new Promise((resolve) => {
-      let saved = null;
-      const members = [...group?.members ?? []];
-      const name = h("input", { id: "group-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: group?.name ?? "", placeholder: t("e.g. @abc.com or ABC Company") });
-      const entry = h("input", { id: "group-member", type: "text", autocomplete: "off", spellcheck: "false", placeholder: t("@abc.com or john@abc.com"), "aria-describedby": "group-member-hint" });
-      const chips = h("ul", { class: "member-list", "aria-label": t("Members") });
-      const box = (id, checked, label, hint) => {
-        const input = h("input", { type: "checkbox", id, checked: Boolean(checked), "aria-describedby": `${id}-hint` });
-        return { input, element: [h("label", { class: "check-line", for: id }, input, label), h("p", { class: "hint", id: `${id}-hint` }, hint)] };
-      };
-      const awaiting = box("group-awaiting", group?.filter?.awaiting, t("Waiting for Respond"), t("The client wrote last and is waiting for your reply."));
-      const answered = box("group-answered", group?.filter?.answered, t("Responded"), t("You or a colleague wrote last, however long ago."));
-      const colours = colorPicker(group?.color ?? "gray");
-      const draw = () => chips.replaceChildren(...members.length ? members.map((m) => h(
-        "li",
-        { class: "chip member" },
-        h("span", { class: "chip-name" }, m),
-        h("button", { type: "button", class: "chip-remove", title: t("Remove"), "aria-label": t("Remove {name}", { name: m }), onclick: () => {
-          members.splice(members.indexOf(m), 1);
-          draw();
-          entry.focus();
-        } }, icon("close"))
-      )) : [h("li", { class: "hint" }, t("No members yet. Add a domain or an address below."))]);
-      const add = () => {
-        const member = tidy(entry.value);
-        if (!member) return false;
-        if (!members.includes(member)) members.push(member);
-        if (!name.value.trim()) name.value = member;
-        entry.value = "";
-        draw();
-        return true;
-      };
-      entry.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter") return;
-        event.preventDefault();
-        add();
-      });
-      openDialog({
-        title: group ? t("Edit group") : t("New group"),
-        submit: group ? t("Save") : t("Create group"),
-        body: [
-          h("label", { for: "group-member" }, t("Domains and addresses")),
-          chips,
-          h("div", { class: "member-add" }, entry, h("button", { type: "button", onclick: () => {
-            add();
-            entry.focus();
-          } }, icon("plus"), t("Add"))),
-          h("p", { class: "hint member-hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. Every conversation with mail from one of them shows in the group by itself.")),
-          h("label", { for: "group-name" }, t("Name")),
-          name,
-          colours.element,
-          supportMode() && h(
-            "fieldset",
-            { class: "group-filter" },
-            h("legend", {}, t("Filter")),
-            ...awaiting.element,
-            ...answered.element,
-            h("p", { class: "hint" }, t("Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected."))
-          )
-        ],
-        async onSubmit() {
-          add();
-          const body = { name: name.value, color: colours.value(), members, filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
-          saved = group ? await api("PATCH", `groups/${group.id}`, body) : await api("POST", "groups", body);
-        },
-        onClose: () => resolve(saved)
-      });
-      draw();
-      (group ? name : entry).focus();
-    });
-  }
-  function deleteGroup(group) {
-    return new Promise((resolve) => {
-      let done = false;
-      openDialog({
-        title: t("Delete the group “{name}”?", { name: group.name }),
-        body: h("p", {}, t("Only the group goes. The conversations and their mail stay as they are.")),
-        submit: t("Delete group"),
-        danger: true,
-        async onSubmit() {
-          await api("DELETE", `groups/${group.id}`);
-          done = true;
-        },
-        onClose: () => resolve(done)
-      });
-    });
-  }
-
-  // public/js/resize.js
-  var STEP = 16;
-  function resizer({ shell, pane, variable, key, label, min, max }) {
-    const clamp = (width2) => Math.round(Math.min(Math.max(width2, min), Math.max(min, max())));
-    const handle = h("div", {
-      class: `resizer resizer-${key}`,
-      role: "separator",
-      tabindex: "0",
-      "aria-orientation": "vertical",
-      "aria-label": label,
-      "aria-controls": pane.id,
-      "aria-valuemin": String(min),
-      title: `${label}. Double-click to reset.`
-    });
-    const set = (width2) => {
-      const value = clamp(width2);
-      shell.style.setProperty(variable, `${value}px`);
-      handle.setAttribute("aria-valuenow", String(value));
-      handle.setAttribute("aria-valuemax", String(Math.max(min, Math.round(max()))));
-      return value;
-    };
-    const width = () => pane.getBoundingClientRect().width;
-    let start2 = null;
-    handle.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      handle.setPointerCapture(e.pointerId);
-      start2 = { x: e.clientX, width: width() };
-      shell.classList.add("resizing");
-      handle.classList.add("active");
-    });
-    handle.addEventListener("pointermove", (e) => {
-      if (start2) set(start2.width + e.clientX - start2.x);
-    });
-    const stop = () => {
-      if (!start2) return;
-      start2 = null;
-      shell.classList.remove("resizing");
-      handle.classList.remove("active");
-      saveWidth(key, Math.round(width()));
-    };
-    handle.addEventListener("pointerup", stop);
-    handle.addEventListener("pointercancel", stop);
-    handle.addEventListener("lostpointercapture", stop);
-    handle.addEventListener("dblclick", () => {
-      shell.style.removeProperty(variable);
-      saveWidth(key, null);
-      handle.setAttribute("aria-valuenow", String(Math.round(width())));
-    });
-    handle.addEventListener("keydown", (e) => {
-      const step2 = e.shiftKey ? STEP * 4 : STEP;
-      const to = { ArrowLeft: width() - step2, ArrowRight: width() + step2, Home: min, End: max() }[e.key];
-      if (to === void 0) return;
-      e.preventDefault();
-      saveWidth(key, set(to));
-    });
-    const saved = savedWidth(key);
-    if (saved) {
-      shell.style.setProperty(variable, `${saved}px`);
-      handle.setAttribute("aria-valuenow", String(saved));
+  // public/js/live.js
+  var knownWaiting = null;
+  var appDown = false;
+  var downTimer = 0;
+  function appReachable(up) {
+    clearTimeout(downTimer);
+    if (up) {
+      appDown = false;
+      drawBanner();
+      return;
     }
-    return handle;
+    downTimer = setTimeout(() => {
+      appDown = true;
+      drawBanner();
+    }, 4e3);
   }
-
-  // public/js/shortcuts.js
-  var SHORTCUTS = [
-    ["d / e", "Open the next / previous conversation"],
-    ["x", "Select the open conversation, for batch actions"],
-    ["g", "Mark done (the selected conversations, or the open one)"],
-    ["w", "Mark unread, and return to the list"],
-    ["r", "Reply"],
-    ["a", "Reply all"],
-    ["f", "Forward (the selected conversations, or the open mail)"],
-    ["c", "Compose mail"],
-    ["v", "Move to a folder (the selected conversations, or the open one)"],
-    ["s", "Search"],
-    [`${MOD} + S`, "Send the mail you are writing"],
-    ["Tab", "Indent in the mail you are writing (Shift + Tab: back; Esc, then Tab: leave the box)"],
-    ["q", "Show this list"]
-  ];
-  function showShortcuts() {
-    openDialog({
-      title: t("Keyboard shortcuts"),
-      cancel: t("Close"),
-      body: [
-        h("p", { class: "hint" }, t("They work when you are not typing in a field.")),
-        h("dl", { class: "shortcuts" }, SHORTCUTS.filter(([keys]) => keys !== "g" || supportMode()).flatMap(([keys, what]) => [h("dt", {}, keys.split(" / ").map((k) => h("kbd", {}, k))), h("dd", {}, t(what, { mod: MOD }))]))
-      ]
-    });
+  function drawBanner() {
+    if (!app.ui) return;
+    app.ui.banner.hidden = app.online && !appDown;
+    app.ui.banner.textContent = appDown ? t("No connection to eUnite Inbox. Trying again…") : t("The mail server is not reachable. Reconnecting… New mail may be missing until then.");
   }
-  function installShortcuts(actions, active) {
-    document.addEventListener("keydown", (e) => {
-      if (!active() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target;
-      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-      if (document.querySelector("dialog[open], .popover:not([data-leaving])")) return;
-      const run = actions[e.key];
-      if (run && run(e) !== false) e.preventDefault();
-    });
-  }
-
-  // public/js/search-options.js
-  var ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-  var TOKENS = /(?:(\w+):)?(?:"([^"]*)"|(\S+))/g;
-  var SCOPES = ["in", "group", "tag"];
-  var quoteValue = (value) => /\s/.test(value) ? `"${value.replace(/"/g, "")}"` : value.replace(/"/g, "");
-  function readQuery(text) {
-    const fields = { words: [], from: "", to: "", subject: "", since: "", until: "", in: "", group: "", tag: "", attachment: false, unread: false };
-    for (const [whole, key, quoted, plain] of String(text ?? "").matchAll(TOKENS)) {
-      const value = quoted ?? plain ?? "";
-      const name = key?.toLowerCase();
-      const [since, until] = value.includes("..") ? value.split("..") : [value, value];
-      if (["from", "to", "subject", ...SCOPES].includes(name)) fields[name] = value;
-      else if (name === "has" && /^attach/i.test(value)) fields.attachment = true;
-      else if (name === "is" && value.toLowerCase() === "unread") fields.unread = true;
-      else if (name === "date" && (!since || ISO_DAY.test(since)) && (!until || ISO_DAY.test(until)) && (since || until)) Object.assign(fields, { since, until });
-      else fields.words.push(whole);
-    }
-    return { ...fields, words: fields.words.join(" ") };
-  }
-  function writeQuery({ words: words3 = "", from = "", to = "", subject = "", since = "", until = "", attachment = false, unread = false, ...scope }) {
-    if (since && until && since > until) [since, until] = [until, since];
-    return [
-      ...SCOPES.map((key) => scope[key]?.trim() && `${key}:${quoteValue(scope[key].trim())}`),
-      words3.trim(),
-      from.trim() && `from:${quoteValue(from.trim())}`,
-      to.trim() && `to:${quoteValue(to.trim())}`,
-      subject.trim() && `subject:${quoteValue(subject.trim())}`,
-      (since || until) && `date:${since === until ? since : `${since}..${until}`}`,
-      attachment && "has:attachment",
-      unread && "is:unread"
-    ].filter(Boolean).join(" ");
-  }
-  function scopeOf(text) {
-    const { in: category, group, tag } = readQuery(text);
-    return category || group || tag ? { in: category, group, tag } : null;
-  }
-  var withoutScope = (text) => [...String(text ?? "").matchAll(TOKENS)].filter(([, key]) => !SCOPES.includes(key?.toLowerCase())).map(([whole]) => whole).join(" ");
-  function openSearchOptions(anchor, alignTo, current, lists, search) {
-    const fields = readQuery(current);
-    const field = (id, label, value, type = "text") => {
-      const input = h("input", { id: `search-${id}`, type, value, autocomplete: "off", spellcheck: "false" });
-      return { input, element: h("div", { class: "search-field" }, h("label", { for: input.id }, label), input) };
-    };
-    const menu = (id, label, value, options2) => {
-      const known = options2.some(([v]) => v.toLowerCase() === value.toLowerCase());
-      const input = h(
-        "select",
-        { id: `search-${id}` },
-        [["", t("Any")], ...options2, ...value && !known ? [[value, value]] : []].map(([v, text]) => h("option", { value: v, selected: v.toLowerCase() === value.toLowerCase() }, text))
-      );
-      return { input, element: h("div", { class: "search-field" }, h("label", { for: input.id }, label), input) };
-    };
-    const box = (id, label, checked) => {
-      const input = h("input", { type: "checkbox", id: `search-${id}`, checked });
-      return { input, element: h("label", { class: "check-line", for: input.id }, input, label) };
-    };
-    const from = field("from", t("From"), fields.from);
-    const to = field("to", t("To"), fields.to);
-    const subject = field("subject", t("Subject"), fields.subject);
-    const words3 = field("words", t("Has the words"), fields.words);
-    const category = menu("in", t("Category"), fields.in, lists.categories);
-    const group = menu("group", t("Group"), fields.group, lists.groups.map((name) => [name, name]));
-    const tag = menu("tag", t("Tag"), fields.tag, lists.tags.map((name) => [name, name]));
-    const since = field("since", t("From date"), fields.since, "date");
-    const until = field("until", t("To date"), fields.until, "date");
-    const attachment = box("attachment", t("Has attachment"), fields.attachment);
-    const unread = box("unread", t("Unread only"), fields.unread);
-    const all = [from, to, subject, words3, category, group, tag, since, until];
-    let panel;
-    const form = h(
-      "form",
-      { class: "search-options", onsubmit: (event) => {
-        event.preventDefault();
-        const text = writeQuery({
-          words: words3.input.value,
-          from: from.input.value,
-          to: to.input.value,
-          subject: subject.input.value,
-          in: category.input.value,
-          group: group.input.value,
-          tag: tag.input.value,
-          since: since.input.value,
-          until: until.input.value,
-          attachment: attachment.input.checked,
-          unread: unread.input.checked
-        });
-        panel.close();
-        search(text);
-      } },
-      from.element,
-      to.element,
-      subject.element,
-      words3.element,
-      h("div", { class: "search-scope-fields" }, category.element, group.element, tag.element),
-      h("fieldset", { class: "search-dates" }, h("legend", {}, t("Date")), since.element, until.element),
-      h("div", { class: "search-checks" }, attachment.element, unread.element),
-      h(
-        "div",
-        { class: "search-actions" },
-        h("button", { type: "button", onclick: () => {
-          for (const f of all) f.input.value = "";
-          attachment.input.checked = false;
-          unread.input.checked = false;
-          from.input.focus();
-        } }, t("Clear")),
-        h("button", { type: "submit", class: "primary" }, t("Search"))
-      )
-    );
-    panel = openPopover(anchor, form, { label: t("Search options"), className: "search-options-popover", alignTo });
-    from.input.focus();
-    return panel;
-  }
-
-  // public/js/recent-searches.js
-  var KEEP = 5;
-  var keyFor2 = (account) => `eunite-inbox-recent-searches:${String(account ?? "").toLowerCase()}`;
-  function load2(account) {
+  async function checkArrivals() {
+    if (!app.ui) return;
+    let data;
     try {
-      const list2 = JSON.parse(localStorage.getItem(keyFor2(account)) ?? "[]");
-      return Array.isArray(list2) ? list2.filter((q) => typeof q === "string" && q.trim()).slice(0, KEEP) : [];
+      data = await api("GET", `arrivals${SUPPORT2 ? "" : "?plain=true"}`);
     } catch {
-      return [];
+      return;
     }
+    const before = knownWaiting;
+    knownWaiting = new Set(data.ids);
+    if (!before || data.loadingOlder || notifyPref("enabled") !== "on") return;
+    const newOnly = SUPPORT2 && notifyPref("about") === "new";
+    const fresh = data.items.filter((c) => !before.has(c.id) && (!newOnly || c.status === "new"));
+    if (!fresh.length) return;
+    if (notifyPref("focused") !== "on" && document.hasFocus() && document.visibilityState === "visible") return;
+    showNotice(fresh, {}, () => go(`#/${SUPPORT2 ? fresh[0].status : "all"}/${fresh[0].id}`));
   }
-  function save(account, list2) {
+  function drawLastFetch() {
+    if (!app.ui) return;
+    const ago = app.lastSync ? Date.now() - app.lastSync : null;
+    app.ui.lastFetch.textContent = ago === null ? t("Not fetched yet") : t("Last fetch: {when}", { when: ago < 6e4 ? t("just now") : shortSpan(ago) });
+    app.ui.lastFetch.title = app.lastSync ? new Date(app.lastSync).toLocaleString(dateLocale()) : "";
+  }
+  setInterval(drawLastFetch, 15e3);
+  async function fetchNow() {
+    const button = app.ui.fetch;
+    if (button.getAttribute("aria-busy")) return;
+    button.setAttribute("aria-busy", "true");
     try {
-      localStorage.setItem(keyFor2(account), JSON.stringify(list2.slice(0, KEEP)));
-    } catch {
+      const [result] = await Promise.all([api("POST", "sync"), new Promise((r) => setTimeout(r, 500))]);
+      app.lastSync = result.lastSync;
+      drawLastFetch();
+      await refresh();
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      button.removeAttribute("aria-busy");
     }
   }
-  function rememberSearch(account, query) {
-    const text = String(query ?? "").trim();
-    if (text.length < 2) return;
-    save(account, [text, ...load2(account).filter((q) => q.toLowerCase() !== text.toLowerCase())]);
-  }
-  function recentSearches(input, account, search, people = async () => []) {
-    const box = h("ul", { class: "suggest recent-searches", id: "recent-searches", role: "listbox", hidden: true, "aria-label": t("Search suggestions") });
-    input.after(box);
-    input.setAttribute("role", "combobox");
-    input.setAttribute("aria-controls", box.id);
-    input.setAttribute("aria-expanded", "false");
-    input.setAttribute("aria-autocomplete", "list");
-    let items = [];
-    let found = [];
-    let active = -1;
-    let ticket = 0;
-    let timer2 = 0;
-    const close = () => {
-      ++ticket;
-      clearTimeout(timer2);
-      items = [];
-      found = [];
-      active = -1;
-      box.hidden = true;
-      input.setAttribute("aria-expanded", "false");
-      input.removeAttribute("aria-activedescendant");
-    };
-    const option = (item, i, content) => h("li", {
-      role: "option",
-      id: `recent-search-${i}`,
-      "aria-selected": String(i === active),
-      onmousedown: (e) => {
-        e.preventDefault();
-        if (!e.target.closest(".recent-remove")) pick(item);
+  var refreshing = null;
+  var KINDS = ["mail", "tags", "groups", "folders"];
+  var changedKinds = /* @__PURE__ */ new Set();
+  function refresh(what = "all") {
+    if (!app.ui) return Promise.resolve();
+    for (const kind of what.split(",")) changedKinds.add(kind);
+    refreshing ??= (async () => {
+      try {
+        while (changedKinds.size && app.ui) {
+          const kinds = new Set(changedKinds);
+          changedKinds.clear();
+          const everything2 = [...kinds].some((kind) => !KINDS.includes(kind));
+          await refreshOnce((kind) => everything2 || kinds.has(kind));
+        }
+      } finally {
+        refreshing = null;
       }
-    }, content);
-    const draw = () => {
-      const rows = [];
-      items.forEach((item, i) => {
-        if (item.person && (i === 0 || !items[i - 1].person)) rows.push(h("li", { class: "suggest-head", role: "presentation" }, t("People")));
-        if (item.query !== void 0) {
-          rows.push(option(item, i, [
-            icon("waiting"),
-            h("span", { class: "recent-text" }, item.query),
-            h("button", {
-              type: "button",
-              class: "icon-button small recent-remove",
-              tabindex: "-1",
-              title: t("Remove"),
-              "aria-label": t("Remove “{query}” from recent searches", { query: item.query }),
-              onclick: () => remove(item.query)
-            }, icon("close"))
-          ]));
-        } else {
-          rows.push(option(item, i, [icon("group"), h(
-            "span",
-            { class: "recent-text" },
-            item.person.name && h("span", { class: "suggest-name" }, item.person.name),
-            " ",
-            h("span", { class: "suggest-address" }, item.person.address)
-          ), h("span", { class: "suggest-hint" }, t("Their mail"))]));
-        }
-      });
-      box.replaceChildren(...rows);
-      box.hidden = !items.length;
-      input.setAttribute("aria-expanded", String(items.length > 0));
-      if (active >= 0) input.setAttribute("aria-activedescendant", `recent-search-${active}`);
-      else input.removeAttribute("aria-activedescendant");
+    })();
+    return refreshing;
+  }
+  async function refreshOnce(changed2) {
+    if (!app.ui) return;
+    const work = [];
+    if (changed2("tags")) work.push(loadTags());
+    if (changed2("groups")) work.push(loadGroups());
+    if (changed2("folders")) work.push(loadUserFolders());
+    if (changed2("mail") && app.state.category !== "scheduled") work.push(loadScheduled());
+    if (app.state.category !== "search" && app.list.loaded) work.push(loadList({ background: true }));
+    if (app.state.category === "folder" || !app.foldersLoaded) work.push(loadFolders());
+    await Promise.all(work);
+    const view = app.thread;
+    if (!view?.data || !app.state.open?.id) return;
+    try {
+      const data = await api("GET", `conversations/${app.state.open.id}`);
+      if (app.thread === view) {
+        view.update(data);
+        view.showScheduled(app.scheduled.items);
+      }
+    } catch {
+    }
+  }
+
+  // public/js/reading.js
+  async function loadScheduled(fresh = false) {
+    if (!app.settings?.canSchedule) return;
+    try {
+      app.scheduled = { items: (await api("GET", `scheduled${fresh ? "?fresh=true" : ""}`)).items, error: null };
+    } catch (error) {
+      app.scheduled = { ...app.scheduled, error };
+    }
+    if (!app.ui) return;
+    const { count } = app.ui.links.scheduled;
+    count.textContent = app.scheduled.items.length || "";
+    count.classList.toggle("alert", app.scheduled.items.some((m) => isLate(m)));
+    app.thread?.showScheduled(app.scheduled.items);
+    closeGone();
+  }
+  function closeGone() {
+    const { open } = app.state;
+    if (app.scheduled.error || open?.folder !== SCHEDULED_FOLDER || app.scheduled.items.some((m) => m.id === String(open.uid))) return;
+    if (app.thread?.answers) {
+      go(`${base()}/${app.thread.answers}`);
+      return;
+    }
+    history.replaceState(null, "", base());
+    app.shownAddress = base();
+    app.state.open = null;
+    app.thread = null;
+    app.ui.shell.classList.remove("is-reading");
+    app.ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
+    drawSelection();
+  }
+  function scheduledNow({ id, at: at2, warnings, conversationId = null }) {
+    const undo = { label: t("Undo"), run: () => scheduledAction("cancel", { id, conversationId }) };
+    toast(warnings.length ? `${t("Scheduled for {time}", { time: wakeText(at2) })}. ${warnings.map(serverText).join(" ")}` : t("Scheduled for {time}", { time: wakeText(at2) }), undo);
+    refresh();
+  }
+  async function scheduledAction(kind, m, anchor) {
+    const path = `scheduled/${encodeURIComponent(m.id)}`;
+    const run = async (work) => {
+      try {
+        await work();
+      } catch (error) {
+        toast(error.message);
+      }
+      refresh();
     };
-    function open() {
-      const typed = input.value.trim().toLowerCase();
-      const recent = load2(account).filter((q) => !typed || q.toLowerCase().includes(typed) && q.toLowerCase() !== typed).map((query) => ({ query }));
-      items = [...recent, ...found.map((person2) => ({ person: person2 }))];
-      active = Math.min(active, items.length - 1);
-      draw();
-    }
-    function lookUp() {
-      clearTimeout(timer2);
-      const typed = input.value.trim();
-      const mine = ++ticket;
-      found = [];
-      if (typed.length < 2 || /\s|:/.test(typed)) return;
-      timer2 = setTimeout(async () => {
-        try {
-          const matches = (await people(typed)).slice(0, 5);
-          if (mine !== ticket || document.activeElement !== input) return;
-          found = matches;
-          open();
-        } catch {
-        }
-      }, 150);
-    }
-    function remove(query) {
-      save(account, load2(account).filter((q) => q !== query));
-      open();
-    }
-    function pick(item) {
-      const query = item.person ? `from:${item.person.address}` : item.query;
-      input.value = query;
-      close();
-      search(query);
-    }
-    input.addEventListener("focus", () => {
-      open();
-      lookUp();
+    if (kind === "time") {
+      pickSendTime((at2) => run(async () => {
+        await api("POST", `${path}/time`, { at: at2 });
+        toast(t("Scheduled for {time}", { time: wakeText(at2) }));
+      }), m.at);
+    } else if (kind === "now") run(async () => {
+      await api("POST", `${path}/time`, { now: true });
+      toast(t("Sending…"));
     });
-    input.addEventListener("input", () => {
-      active = -1;
-      lookUp();
-      open();
-    });
-    input.addEventListener("keydown", (e) => {
-      if (box.hidden) {
-        if (e.key === "ArrowDown") {
-          open();
-          if (items.length) e.preventDefault();
-        }
+    else run(async () => {
+      const { key, kept, files, saved } = await api("DELETE", path);
+      if (saved) {
+        toast(t("Cancelled. The mail is back in Drafts."), { label: t("Open"), run: () => go(draftAddress(saved)) });
         return;
       }
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      toast(kept ? files ? t("Cancelled. Your text is back; attach the files again.") : t("Cancelled. Your text is back.") : key ? t("Cancelled. You have another draft there already, so this mail is only in Trash.") : t("Cancelled. The mail is in Trash."));
+      if (kept) resumeDraft(key, m.conversationId);
+    });
+  }
+  var toResume = null;
+  function resumeDraft(key, conversationId) {
+    if (key === "new") {
+      go(`${base()}/new`);
+      return;
+    }
+    if (key.startsWith("mails:")) {
+      showNewMail({ to: [], draft: key });
+      return;
+    }
+    if (key.startsWith("new:")) {
+      showNewMail({ to: key.slice(4).split(",") });
+      return;
+    }
+    if (!conversationId) return;
+    if (app.thread?.data?.id === conversationId) {
+      app.thread.resumeReply(key);
+      return;
+    }
+    toResume = { key, conversationId };
+    go(`${base()}/${conversationId}`);
+  }
+  var placeholder = (text) => h("p", { class: "placeholder" }, text);
+  async function showOpen() {
+    app.thread = null;
+    const { open } = app.state;
+    if (!open) {
+      closeNewMail();
+      app.ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
+      return;
+    }
+    if (open.compose) {
+      app.ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
+      showNewMail();
+      return;
+    }
+    closeNewMail();
+    const view = new ThreadView({ settings: { ...app.settings, support: SUPPORT2 }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onSaved: draftSaved, onContinue: continueDraft, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => app.userFolders.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? "scheduled" : app.folders.find((f) => f.path === open.folder)?.role ?? null });
+    app.thread = view;
+    const slow = setTimeout(() => {
+      if (app.thread === view && app.ui) app.ui.reading.replaceChildren(placeholder(t("Loading…")));
+    }, 150);
+    try {
+      const data = open.id ? await api("GET", `conversations/${open.id}`) : await loadSingle(open);
+      if (app.thread !== view) return;
+      view.update(data);
+      view.showScheduled(app.scheduled.items);
+      app.ui.reading.replaceChildren(view.element);
+      app.ui.reading.scrollTop = 0;
+      view.title.focus({ preventScroll: true });
+      if (toResume && toResume.conversationId === open.id) view.resumeReply(toResume.key);
+      toResume = null;
+    } catch (error) {
+      if (app.thread === view && app.ui) app.ui.reading.replaceChildren(h("div", { class: "placeholder" }, h("p", {}, error.message), h("button", { type: "button", onclick: () => go(base()) }, t("Back to list"))));
+    } finally {
+      clearTimeout(slow);
+    }
+  }
+  async function loadSingle(ref) {
+    const mail = await api("GET", `mail?${mailRef(ref)}`);
+    const mine = mail.from.address === app.settings.email;
+    return { subject: mail.subject, people: [mail.from], messages: [{ ...ref, label: mine ? "reply" : "client", mine, seen: true, from: mail.from, to: mail.to, receivedAt: mail.date ?? Date.now() }] };
+  }
+  function closeNewMail() {
+    if (!app.newMailDialog) return;
+    const dialog = app.newMailDialog;
+    app.newMailDialog = null;
+    dialog.close();
+  }
+  function showNewMail(prefill = null) {
+    if (app.newMailDialog) return;
+    let leaving2 = false;
+    const finish = (hash) => {
+      leaving2 = true;
+      app.newMailDialog = null;
+      dialog.close();
+      if (hash) go(hash);
+    };
+    const form = composer({
+      mode: "new",
+      draft: "new",
+      maxBytes: app.settings.maxAttachmentBytes,
+      canFinish: false,
+      canSchedule: app.settings.canSchedule,
+      onScheduled: (result, here) => {
+        if (here) finish(prefill ? null : base());
+        prefill?.onGone?.();
+        scheduledNow(result);
+      },
+      onSaved: (result, here) => {
+        if (here) finish(prefill ? null : base());
+        prefill?.onGone?.();
+        draftSaved(result);
+      },
+      ...prefill && { ...prefill, draft: (prefill.draft ?? `new:${prefill.to.join(",").toLowerCase()}`).slice(0, 500), label: prefill.title },
+      onCancel: () => {
+        finish(prefill ? null : base());
+        prefill?.onDiscard?.();
+      },
+      onSent: (result) => {
+        report(t("Sent"), result.warnings);
+        prefill?.onGone?.();
+        if (prefill) {
+          finish(null);
+          refresh();
+        } else finish(result.conversationId ? `#/responded/${result.conversationId}` : base());
+      }
+    });
+    const titleId = "compose-title";
+    const dialog = h(
+      "dialog",
+      { class: "dialog compose-dialog", "aria-labelledby": titleId },
+      h(
+        "div",
+        { class: "dialog-form" },
+        h(
+          "header",
+          { class: "compose-head" },
+          h("h2", { id: titleId }, prefill?.title ?? t("Compose mail")),
+          h("button", { type: "button", class: "icon-button small", title: t("Close"), "aria-label": t("Close"), onclick: () => close() }, icon("close"))
+        ),
+        form.element
+      )
+    );
+    const close = async () => {
+      if (await form.leave() === "gone") dialog.close();
+    };
+    dialog.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || dialog.querySelector(".popover:not([data-leaving])")) return;
+      e.preventDefault();
+      close();
+    });
+    dialog.addEventListener("cancel", (e) => {
+      if (e.target === dialog) {
         e.preventDefault();
-        active = active < 0 ? e.key === "ArrowDown" ? 0 : items.length - 1 : (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-        draw();
-      } else if (e.key === "Enter" && active >= 0) {
-        e.preventDefault();
-        pick(items[active]);
-      } else if (e.key === "Delete" && active >= 0 && items[active].query !== void 0) {
-        e.preventDefault();
-        remove(items[active].query);
-      } else if (e.key === "Enter") close();
-      else if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
         close();
       }
     });
-    input.addEventListener("blur", close);
-    input.form?.addEventListener("submit", close);
-    return { close };
+    dialog.addEventListener("close", async () => {
+      leave(dialog);
+      if (app.newMailDialog === dialog) app.newMailDialog = null;
+      if (leaving2) return;
+      leaving2 = true;
+      await flushDrafts();
+      if (app.state.open?.compose) go(base());
+    });
+    app.newMailDialog = dialog;
+    app.newMailForm = form;
+    document.body.append(dialog);
+    dialog.showModal();
+    form.focus();
   }
-
-  // public/js/scrollbars.js
-  var LINGER_MS = 900;
-  var timers = /* @__PURE__ */ new WeakMap();
-  document.addEventListener("scroll", (event) => {
-    const pane = event.target === document ? document.documentElement : event.target;
-    pane.setAttribute("data-scrolling", "");
-    clearTimeout(timers.get(pane));
-    timers.set(pane, setTimeout(() => pane.removeAttribute("data-scrolling"), LINGER_MS));
-  }, { capture: true, passive: true });
-
-  // public/js/app.js
-  var root = document.getElementById("app");
-  var PAGE = 100;
-  var ui = null;
-  var settings = null;
-  var events = null;
-  var NO_FILTERS = { unread: false, attachments: false, reverse: false };
-  var SUPPORT2 = supportMode();
-  var HOME = SUPPORT2 ? "new" : "all";
-  var state = { category: HOME, tag: null, group: null, folder: null, filed: null, open: null, query: "", limit: PAGE, filters: NO_FILTERS };
-  var folders = [];
-  var foldersLoaded = false;
-  var online = true;
-  var list = { items: [], counts: {}, tagCounts: {}, groupCounts: {}, total: 0 };
-  var tags2 = [];
-  var groups2 = [];
-  var userFolders2 = [];
-  var scheduled2 = { items: [], error: null };
-  var thread = null;
-  var request = 0;
-  var lastSync = null;
-  var dragged = null;
-  var selected = /* @__PURE__ */ new Set();
-  var lastTicked = null;
-  var knownWaiting = null;
-  var unanswered = (status) => status === "new" || status === "waiting";
-  var openFrom = (part) => part === "new" ? { compose: true } : part ? { id: Number(part) } : null;
-  function readAddress() {
-    const [first = HOME, ...rest] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
-    if (first === "search" && rest[0]) {
-      const open = rest.length === 2 ? { id: Number(rest[1]) } : rest.length > 2 ? { folder: rest.slice(1, -1).join("/"), uid: Number(rest.at(-1)) } : null;
-      return { category: "search", tag: null, group: null, query: rest[0], open };
+  var draftAddress = ({ folder, uid }) => `#/folder/${encodeURIComponent(folder)}${uid ? `/m/${uid}` : ""}`;
+  function draftSaved(result) {
+    toast([t("Saved in Drafts"), ...result.warnings.map(serverText)].join(". "), { label: t("Open"), run: () => go(draftAddress(result)) });
+    loadFolders();
+    refresh();
+  }
+  function aboutDrafts() {
+    const rules = () => [
+      [t("Sent, changed or deleted somewhere else"), t("If a draft was already sent, changed or deleted in the webmail, in Outlook or on a phone, the app does not send it again and tells you why.")],
+      app.settings.canSchedule && [t("Scheduled mails"), t("The mail server keeps mails that wait for their time in this folder too. They do not open as drafts here. Change their time or cancel them under Scheduled.")],
+      app.settings.canSchedule && [t("Cancelled mails"), t("If you schedule a saved draft and then cancel it, the whole mail comes back to Drafts, with its files.")]
+    ].filter(Boolean);
+    const label = t("How drafts are kept from being sent twice");
+    return h("button", {
+      type: "button",
+      class: "icon-button small about-drafts",
+      title: label,
+      "aria-label": label,
+      "aria-haspopup": "dialog",
+      onclick: () => openDialog({ title: label, cancel: t("Close"), body: h("ul", { class: "facts" }, rules().map(([what, text]) => h("li", {}, h("strong", {}, what), h("span", {}, text)))) })
+    }, icon("info"));
+  }
+  async function continueDraft({ folder, uid }, button) {
+    const here = location.hash;
+    const away = () => {
+      if (location.hash === here) go(base());
+    };
+    button.disabled = true;
+    try {
+      const { to, cc, bcc, subject, ...draft } = await api("GET", `drafts?${mailRef({ folder, uid })}`);
+      if (location.hash !== here) return;
+      showNewMail({
+        to: [to],
+        cc: [cc],
+        bcc: [bcc],
+        subject,
+        title: t("Draft"),
+        draft: `saved:${mailRef({ folder, uid })}`,
+        saved: { folder, uid, ...draft },
+        onGone: away,
+        onDiscard: async () => {
+          if (await moveMail({ items: [{ folder, uid }] }, "trash")) {
+            away();
+            refresh();
+          }
+        }
+      });
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      button.disabled = false;
     }
-    if (first === "tag" && Number(rest[0])) return { category: "tag", tag: Number(rest[0]), group: null, folder: null, query: "", open: openFrom(rest[1]) };
-    if (first === "group" && Number(rest[0])) return { category: "group", tag: null, group: Number(rest[0]), folder: null, query: "", open: openFrom(rest[1]) };
-    if (first === "my-folder" && /^\d+$/.test(rest[0])) return { category: "filed", tag: null, group: null, folder: null, filed: Number(rest[0]), query: "", open: openFrom(rest[1]) };
-    if (first === "folder" && rest[0]) return { category: "folder", tag: null, group: null, folder: rest[0], query: "", open: rest[1] === "m" ? { folder: rest[0], uid: Number(rest[2]) } : openFrom(rest[1]) };
-    if (first === "scheduled" && settings?.canSchedule) return { category: "scheduled", tag: null, group: null, folder: null, query: "", open: rest[0] === "m" ? { folder: SCHEDULED_FOLDER, uid: Number(rest[1]) } : openFrom(rest[0]) };
-    const category = SUPPORT2 ? first in CATEGORIES2 || first === "all" || first === "snoozed" ? first : "new" : "all";
-    return { category, tag: null, group: null, folder: null, query: "", open: openFrom(rest[0]) };
   }
-  var base = () => state.category === "search" ? `#/search/${encodeURIComponent(state.query)}` : state.category === "tag" ? `#/tag/${state.tag}` : state.category === "group" ? `#/group/${state.group}` : state.category === "filed" ? `#/my-folder/${state.filed}` : state.category === "folder" ? `#/folder/${encodeURIComponent(state.folder)}` : `#/${state.category}`;
-  var viewOf = (key) => CATEGORIES2[key] ?? (key === "snoozed" ? SNOOZED2 : key === "scheduled" ? SCHEDULED : ALL_MAIL);
-  var folderRole = () => folders.find((f) => f.path === state.folder)?.role ?? null;
-  var folderName = (f) => FOLDER_ROLES[f.role] ?? f.path.split(f.delimiter || "/").join(" / ");
+  var report = (text, warnings) => toast(warnings.length ? warnings.map(serverText).join(" ") : text);
+  function sent(result, finished) {
+    report(finished ? t("Sent and marked done") : t("Sent"), result.warnings);
+    if (finished) openNext(result.conversationId);
+    else refresh();
+  }
+
+  // public/js/batch.js
+  function syncPicks() {
+    [...app.ui.rows.children].forEach((li) => {
+      const box = li.querySelector(".pick");
+      if (!box) return;
+      const on = selected.has(Number(li.dataset.id));
+      li.classList.toggle("is-picked", on);
+      box.checked = on;
+    });
+    drawTools();
+  }
+  function tick(event, c) {
+    const at2 = app.list.items.findIndex((x) => x.id === c.id);
+    const on = event.target.checked;
+    if (event.shiftKey && app.lastTicked !== null) {
+      const [from, to] = [app.lastTicked, at2].sort((a, b) => a - b);
+      for (const x of app.list.items.slice(from, to + 1)) {
+        if (on) selected.add(x.id);
+        else selected.delete(x.id);
+      }
+    } else if (on) selected.add(c.id);
+    else selected.delete(c.id);
+    app.lastTicked = at2;
+    syncPicks();
+  }
+  function drawTools() {
+    const filtered = app.state.filters.unread || app.state.filters.attachments;
+    const shown = app.state.category !== "folder" && app.state.category !== "scheduled" && app.list.loaded && (app.list.items.length > 0 || filtered || app.state.category === "search" && Array.isArray(app.list.server) && app.list.server.length > 0);
+    app.ui.tools.hidden = !shown;
+    if (!shown) return;
+    const n = selected.size;
+    const all = h("input", {
+      type: "checkbox",
+      "aria-label": t("Select all conversations in the list"),
+      checked: n > 0 && n === app.list.items.length,
+      onchange: (e) => {
+        selected.clear();
+        app.lastTicked = null;
+        if (e.target.checked) for (const c of app.list.items) selected.add(c.id);
+        syncPicks();
+      }
+    });
+    all.indeterminate = n > 0 && n < app.list.items.length;
+    const moveTargets = [["waiting", t("Move to Waiting")], ["other", t("Move to Other")]].filter(([to]) => to !== app.state.category);
+    app.ui.tools.replaceChildren(all, ...n ? [
+      h("span", { class: "picked-count" }, t("{n} selected", { n })),
+      SUPPORT2 && app.state.category !== "done" && h("button", { type: "button", class: "tool", onclick: () => bulkMove("done") }, t("Mark done")),
+      SUPPORT2 && h("button", { type: "button", class: "tool", "aria-haspopup": "true", onclick: (e) => openMenu(e.currentTarget, t("Move to"), moveTargets.map(([to, label]) => ({ label, run: () => bulkMove(to) }))) }, t("Move to…")),
+      h("button", { type: "button", class: "tool", "aria-haspopup": "dialog", onclick: (e) => bulkTags(e.currentTarget) }, t("Tags")),
+      h("button", { type: "button", class: "tool tool-folder", "aria-haspopup": "dialog", onclick: (e) => chooseFolder(e.currentTarget, chosen()) }, t("Folder")),
+      h("button", { type: "button", class: "tool", "aria-haspopup": "dialog", title: t("Forward the selected conversations in one mail"), onclick: bulkForward }, t("Forward")),
+      h("button", { type: "button", class: "tool tool-more", "aria-haspopup": "true", "aria-label": t("More actions"), title: t("More actions"), onclick: (e) => openMenu(e.currentTarget, t("More actions"), [
+        { label: t("Mark as read"), run: () => bulkRead(true) },
+        { label: t("Mark as unread"), run: () => bulkRead(false) },
+        SUPPORT2 && { label: t("Snooze…"), icon: "snooze", run: () => snoozeMenu(app.ui.tools.querySelector(".tool-more"), (until) => bulkMove("snoozed", until)) },
+        { label: t("Report spam"), icon: "spam", run: () => bulkMail("junk") },
+        { label: t("Delete"), icon: "trash", danger: true, run: () => bulkMail("trash") },
+        { label: t("Clear selection"), run: () => {
+          selected.clear();
+          syncPicks();
+        } }
+      ].filter(Boolean)) }, icon("more"))
+    ] : filterButtons());
+  }
+  var undoTo = (c) => c.reason === "manual" && c.status !== "responded" && !(c.status === "snoozed" && c.since <= Date.now()) ? c.status : "auto";
+  var undoUntil = (c) => c.status === "snoozed" ? c.since : void 0;
+  var MOVED_MANY = { done: "{n} conversations marked done", waiting: "{n} conversations moved to Waiting", other: "{n} conversations moved to Other", snoozed: "{n} conversations snoozed" };
+  async function bulkMove(to, until) {
+    const items = chosen().filter((c) => c.status !== to || to === "snoozed");
+    if (!items.length) return;
+    const results = await Promise.allSettled(items.map((c) => api("POST", `conversations/${c.id}/move`, { to, lastId: c.lastId, until })));
+    const moved = items.filter((_, i) => results[i].status === "fulfilled");
+    const failed = items.length - moved.length;
+    selected.clear();
+    const undo = async () => {
+      await Promise.allSettled(moved.map((c) => api("POST", `conversations/${c.id}/move`, { to: undoTo(c), lastId: c.lastId, until: undoUntil(c) })));
+      refresh("mail");
+    };
+    toast(`${t(MOVED_MANY[to], { n: moved.length })}${failed ? `. ${t("{n} could not be moved.", { n: failed })}` : ""}`, moved.length ? { label: t("Undo"), run: undo } : void 0);
+    if (app.state.open?.id && moved.some((c) => c.id === app.state.open.id) && app.state.category !== "all") go(base());
+    refresh("mail");
+  }
+  var MAIL_MOVED = { trash: "Moved to Trash", junk: "Reported as spam", inbox: "Moved to the inbox", delete: "Deleted for good" };
+  async function moveMail(target, to) {
+    try {
+      const { moved } = await api("POST", "mail/move", { ...target, to });
+      const back = moved.length && moved.every((m) => m.uid) ? async () => {
+        const groups2 = /* @__PURE__ */ new Map();
+        for (const m of moved) groups2.set(m.from, [...groups2.get(m.from) ?? [], { folder: m.folder, uid: m.uid }]);
+        try {
+          for (const [from, items] of groups2) await api("POST", "mail/move", { items, to: from });
+        } catch (error) {
+          toast(error.message);
+        }
+        refresh();
+      } : null;
+      toast(t(MAIL_MOVED[to] ?? "Moved"), back ? { label: t("Undo"), run: back } : void 0);
+      loadFolders();
+      return true;
+    } catch (error) {
+      toast(error.message);
+      return false;
+    }
+  }
+  var confirmForever = () => new Promise((resolve) => {
+    let yes = false;
+    openDialog({
+      title: t("Delete this mail for good?"),
+      body: h("p", {}, t("It is removed from the mail server and cannot be brought back.")),
+      submit: t("Delete for good"),
+      danger: true,
+      onSubmit: () => {
+        yes = true;
+      },
+      onClose: () => resolve(yes)
+    });
+  });
+  async function mailAction(kind, data) {
+    const to = { delete: "trash", spam: "junk", notspam: "inbox", restore: "inbox", forever: "delete" }[kind];
+    if (to === "delete" && !await confirmForever()) return;
+    const whole = !!data.status;
+    if (!await moveMail(whole ? { ids: [data.id] } : { items: data.messages.map((m) => ({ folder: m.folder, uid: m.uid })) }, to)) return;
+    if (whole && app.state.category !== "folder") openNext(data.id);
+    else {
+      go(base());
+      refresh();
+    }
+  }
+  async function bulkMail(to) {
+    const ids = chosen().map((c) => c.id);
+    selected.clear();
+    if (await moveMail({ ids }, to) && app.state.open?.id && ids.includes(app.state.open.id)) go(base());
+    refresh();
+  }
+  async function bulkForward() {
+    const items = chosen();
+    if (!items.length) return;
+    const ids = items.map((c) => c.id);
+    let mails;
+    try {
+      ({ items: mails } = await api("POST", "conversations/mails", { ids }));
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    showNewMail({
+      to: [],
+      mails,
+      title: t("Forward {n} mails", { n: mails.length }),
+      draft: `mails:${[...ids].sort((a, b) => a - b).join(",")}`,
+      subject: `${forwarded(items[0].subject)}${items.length > 1 ? ` (+${items.length - 1} more)` : ""}`,
+      // goes to clients, so English
+      onGone: () => {
+        selected.clear();
+        syncPicks();
+      }
+    });
+  }
+  async function bulkRead(seen) {
+    const ids = chosen().map((c) => c.id);
+    try {
+      await api("POST", "conversations/read", { ids, seen });
+      toast(seen ? t("{n} conversations marked read", { n: ids.length }) : t("{n} conversations marked unread", { n: ids.length }));
+    } catch (error) {
+      toast(error.message);
+    }
+    selected.clear();
+    refresh();
+  }
+  function bulkTags(anchor) {
+    const items = chosen();
+    const onAll = app.tags.filter((tg) => items.every((c) => c.tags.includes(tg.id))).map((tg) => tg.id);
+    let current = new Set(onAll);
+    pickTags(anchor, {
+      tags: app.tags,
+      selected: onAll,
+      onCreate: (name) => newTag(name),
+      async onChange(ids) {
+        const next = new Set(ids);
+        const added = [...next].filter((id) => !current.has(id));
+        const removed = [...current].filter((id) => !next.has(id));
+        try {
+          await Promise.all(chosen().map((c) => {
+            const set = new Set(c.tags);
+            for (const id of added) set.add(id);
+            for (const id of removed) set.delete(id);
+            return api("PUT", `conversations/${c.id}/tags`, { tags: [...set] });
+          }));
+          current = next;
+          await loadList();
+        } catch (error) {
+          toast(error.message);
+          throw error;
+        }
+      }
+    });
+  }
+  async function toggleUnread(c) {
+    const seen = !!c.unread;
+    try {
+      await api("POST", "conversations/read", { ids: [c.id], seen });
+      toast(seen ? t("Marked read") : t("Marked unread"));
+      if (!seen) go(base());
+      refresh("mail");
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+  async function move(conversation, to, until) {
+    const { id, lastId, status } = conversation;
+    const wasOpen = app.state.open?.id === id;
+    try {
+      await api("POST", `conversations/${id}/move`, { to, lastId, until });
+      const undo = async () => {
+        try {
+          await api("POST", `conversations/${id}/move`, { to: undoTo(conversation), lastId, until: undoUntil(conversation) });
+          if (wasOpen) go(`#/${status}/${id}`);
+          else refresh("mail");
+        } catch (error) {
+          toast(error.message);
+        }
+      };
+      toast(to === "snoozed" ? t("Snoozed until {time}", { time: wakeText(until) }) : MOVED[to], { label: t("Undo"), run: undo });
+      if (wasOpen) openNext(id);
+      else refresh("mail");
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  // public/js/list.js
+  var FOLDER_PAGE = 50;
+  var retryLater = 0;
+  var textSearch = null;
+  async function addExcerpts(query, current) {
+    const bare = Array.isArray(app.list.server) ? app.list.server.slice(0, 25).filter((m) => m.excerpt === void 0) : [];
+    if (!bare.length) return;
+    try {
+      const { items } = await api("POST", "search/excerpts", { q: query, items: bare.map(({ folder, uid }) => ({ folder, uid })) }, { signal: textSearch.signal });
+      if (!current()) return;
+      for (const m of bare) m.excerpt = items.find((x) => x.uid === m.uid && x.folder === m.folder)?.excerpt ?? "";
+      drawList();
+    } catch {
+    }
+  }
+  async function loadList({ background = false } = {}) {
+    const ticket = ++app.request;
+    textSearch?.abort();
+    const { category, query, limit, tag, group, folder, filed } = app.state;
+    const current = () => ticket === app.request && app.ui;
+    try {
+      if (category === "search") {
+        const kept = app.list.query === query && app.list.server && !(app.list.server instanceof Error) ? { server: app.list.server, serverLimited: app.list.serverLimited } : null;
+        const local = await api("GET", `search/local?q=${encodeURIComponent(query)}${filterQuery()}`);
+        if (!current()) return;
+        app.list = { ...local, server: null, loaded: true, ...kept };
+        drawList();
+        textSearch = new AbortController();
+        const { signal } = textSearch;
+        if (kept) {
+          addExcerpts(query, current);
+          return;
+        }
+        try {
+          const found = await api("GET", `search?q=${encodeURIComponent(query)}`, void 0, { signal });
+          if (!current()) return;
+          const known = new Set(app.list.matched ?? app.list.items.map((c) => c.id));
+          app.list.server = found.items.filter((m) => !m.conversationId || !known.has(m.conversationId));
+          app.list.serverLimited = found.limited;
+        } catch (error) {
+          if (!current()) return;
+          app.list.server = error;
+        }
+        drawList();
+        addExcerpts(query, current);
+        return;
+      }
+      if (category === "scheduled") {
+        await loadScheduled(!app.list.loaded);
+        if (!current()) return;
+        if (app.scheduled.error) throw app.scheduled.error;
+        app.list = { ...app.list, items: [], total: 0, loaded: true, loadingOlder: false };
+        drawList();
+        return;
+      }
+      if (category === "folder") {
+        const pages = Math.max(1, Math.ceil(limit / FOLDER_PAGE));
+        const items = [];
+        let total = 0;
+        for (let page = 0; page < pages; page += 1) {
+          const data2 = await api("GET", `folder?path=${encodeURIComponent(folder)}&page=${page}`);
+          items.push(...data2.items);
+          total = data2.total;
+          if ((page + 1) * FOLDER_PAGE >= total) break;
+        }
+        if (!current()) return;
+        app.list = { ...app.list, items, total, loaded: true, loadingOlder: false };
+        drawList();
+        return;
+      }
+      const from = category === "filed" ? `userFolder=${filed}` : category === "tag" ? `tag=${tag}` : category === "group" ? `group=${group}` : `category=${category}`;
+      const data = await api("GET", `conversations?${from}&limit=${limit}${filterQuery()}${SUPPORT2 ? "" : "&plain=true"}`);
+      if (!current()) return;
+      app.list = { ...data, total: data.total ?? data.items.length, loaded: true };
+      drawList();
+    } catch (error) {
+      if (!current()) return;
+      if (background && app.list.loaded && error.status !== 404) {
+        clearTimeout(retryLater);
+        retryLater = setTimeout(() => {
+          if (app.ui) refresh("mail");
+        }, 5e3);
+        return;
+      }
+      app.ui.rows.replaceChildren(h("li", { class: "empty" }, error.message, " ", h("button", { type: "button", class: "link", onclick: () => loadList() }, t("Try again"))));
+    } finally {
+      if (current() && (category === "search" || category === "folder" || category === "scheduled") && !Object.keys(app.list.counts ?? {}).length) {
+        api("GET", `conversations?category=${HOME}&limit=1${SUPPORT2 ? "" : "&plain=true"}`).then((d) => {
+          if (!app.ui) return;
+          app.list.counts = d.counts;
+          app.list.tagCounts = d.tagCounts;
+          app.list.folderCounts = d.folderCounts;
+          app.list.groupCounts = d.groupCounts;
+          drawCounts();
+        }, () => {
+        });
+      }
+    }
+  }
+  var waitRow = (searching) => h(
+    "li",
+    { class: "empty waiting-row", role: "status" },
+    spinner(),
+    searching ? t("Searching…") : t("Loading…"),
+    searching ? "" : h("span", { class: "slow" }, t("Getting your mail from the mail server. The first time can take a minute or two."))
+  );
+  function datesText(dates) {
+    if (!dates || !dates.after && !dates.before) return "";
+    const day = (time) => new Date(time).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
+    const first = dates.after && day(dates.after);
+    const last = dates.before && day(dates.before - 1);
+    if (first && last) return first === last ? first : `${first} – ${last}`;
+    return first ? t("from {date}", { date: first }) : t("until {date}", { date: last });
+  }
+  var drawLater = false;
+  function drawList() {
+    if (!app.ui) return;
+    drawCounts();
+    const { category } = app.state;
+    const searching = category === "search";
+    const inFolder = category === "folder";
+    const tag = category === "tag" ? tagById(app.state.tag) : null;
+    const group = category === "group" ? groupById(app.state.group) : null;
+    const folder = inFolder ? app.folders.find((f) => f.path === app.state.folder) : null;
+    if (tag) app.ui.heading.replaceChildren(tagDot(tag), tag.name);
+    else if (group) app.ui.heading.replaceChildren(icon("group"), group.name, groupFilterName(group) && h("span", { class: "heading-filter" }, ` · ${groupFilterName(group)}`));
+    else if (category === "filed") app.ui.heading.replaceChildren(folderIcon(app.userFolders.find((f) => f.id === app.state.filed)), folderTitle(app.userFolders, app.state.filed));
+    else if (searching) app.ui.heading.replaceChildren(h("span", {}, t("Results for “{query}”", { query: app.state.query })), app.list.query === app.state.query && datesText(app.list.dates) && h("span", { class: "heading-dates" }, datesText(app.list.dates)));
+    else if (folder?.role === "drafts") {
+      if (!app.ui.heading.querySelector(".about-drafts")) app.ui.heading.replaceChildren(folderName(folder), aboutDrafts());
+    } else app.ui.heading.textContent = category === "tag" ? t("Tag") : category === "group" ? t("Group") : inFolder ? folder ? folderName(folder) : app.state.folder : viewOf(category).name;
+    if (!app.list.loaded) {
+      app.ui.rows.replaceChildren(waitRow(searching));
+      app.ui.more.replaceChildren();
+      app.ui.tools.hidden = true;
+      return;
+    }
+    for (const id of [...selected]) if (!app.list.items.some((c) => c.id === id)) selected.delete(id);
+    const active = app.ui.rows.contains(document.activeElement) ? document.activeElement : null;
+    const focused = active?.getAttribute("href");
+    const focusedButton = active?.dataset.focus;
+    const filtered = app.state.filters.unread || app.state.filters.attachments;
+    const empty = category === "scheduled" ? SCHEDULED.empty : searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "filed" ? app.state.filed ? t("No conversation is in this folder yet. Open one and choose Folder, or drag it here.") : t("Every conversation is in a folder.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
+    const rows = category === "scheduled" ? app.scheduled.items.map((m) => scheduledRow(m, /^\d+$/.test(m.id) && `${base()}/m/${m.id}`, scheduledAction)) : app.list.items.map(inFolder ? folderRow : conversationRow);
+    if (searching) {
+      if (app.list.server === null) rows.push(h("li", { class: "section-head", role: "status" }, t("Searching the mail text on the mail server…")));
+      else if (app.list.server instanceof Error) rows.push(h("li", { class: "section-head problem" }, `${t("The mail server could not search the mail text.")} ${app.list.server.message}`));
+      else {
+        const found = serverShown();
+        if (found.length) rows.push(h("li", { class: "section-head" }, t("Also in the mail text")), ...found.map(resultRow));
+        if (app.list.serverLimited) rows.push(h("li", { class: "section-head search-limit", role: "note" }, t("The mail server found more: these are its newest 100. Add words, a sender or a date to find older mail.")));
+      }
+    }
+    const nothing = !rows.length || searching && !app.list.items.length && Array.isArray(app.list.server) && !serverShown().length && !app.list.serverLimited;
+    const scope = searching && scopeOf(app.state.query);
+    drawLater = !placeRows(app.ui.rows, [...scope ? [scopeRow(scope)] : [], ...nothing ? [h("li", { class: "empty" }, empty)] : rows], app.ui.rows.querySelector(".is-dragged"));
+    if (drawLater) return;
+    if (focused) [...app.ui.rows.querySelectorAll("a")].find((a) => a.getAttribute("href") === focused)?.focus();
+    if (focusedButton) app.ui.rows.querySelector(`[data-focus="${focusedButton}"]`)?.focus();
+    const more = inFolder ? () => {
+      app.state.limit = app.list.items.length + FOLDER_PAGE;
+      loadList();
+    } : () => {
+      app.state.limit += PAGE;
+      loadList();
+    };
+    app.ui.more.replaceChildren(
+      app.list.total > app.list.items.length ? h("button", { type: "button", onclick: more }, t("Show more ({n} left)", { n: app.list.total - app.list.items.length })) : "",
+      app.list.loadingOlder && !searching && !inFolder ? h("p", { class: "loading-older", role: "status" }, t("Loading older mail…")) : ""
+    );
+    drawSelection();
+    syncPicks();
+  }
+  var latest = (c) => app.list.items.find((x) => x.id === c.id) ?? c;
+  function conversationRow(c) {
+    const waited = Date.now() - c.since;
+    const lead = SUPPORT2 && unanswered(c.status) && h(
+      "span",
+      { class: "lead" },
+      h("time", { class: "sent", datetime: new Date(c.since).toISOString() }, sentDate(c.since)),
+      h("time", { class: "sent-short", "aria-hidden": "true", title: sentDate(c.since) }, sentShort(c.since)),
+      h("span", { class: `wait heat-${heat(waited)}` }, h("span", { "aria-hidden": "true" }, shortSpan(waited)), h("span", { class: "sr" }, t("Waiting {time}.", { time: longSpan(waited) })))
+    );
+    const chips = c.tags.filter((id) => !(app.state.category === "tag" && id === app.state.tag)).map(tagById).filter(Boolean).map((tg) => tagChip(tg));
+    const where = ["tag", "group", "all", "search"].includes(app.state.category) && c.status !== "waiting" && SUPPORT2 && h("span", { class: "badge" }, viewOf(c.status).short);
+    const pick = h("input", { type: "checkbox", class: "pick", "aria-label": t("Select {subject}", { subject: subjectOf(c.subject) }), onclick: (e) => tick(e, c) });
+    const when = !SUPPORT2 ? h("time", {}, shortDate(c.lastAt)) : c.status === "snoozed" ? h("time", { class: "wake", title: t("Comes back") }, wakeText(c.since)) : !unanswered(c.status) && h("time", {}, shortDate(c.lastAt));
+    return h("li", { "data-id": c.id }, pick, h(
+      "a",
+      { href: `${base()}/${c.id}`, class: `row${c.unread ? " unread" : ""}`, draggable: "true", ondragstart: (e) => startDrag(e, latest(c)), ondragend: endDrag },
+      h(
+        "span",
+        { class: "row-text" },
+        h("span", { class: "row-top" }, h("span", { class: "row-who" }, marked(peopleNames(c.people), terms())), h("span", { class: "row-count" }, c.count > 1 && [h("span", { "aria-hidden": "true" }, String(c.count)), h("span", { class: "sr" }, t("{n} mails", { n: c.count }))]), c.unread && h("span", { class: "sr" }, t("Unread.")), when),
+        h("span", { class: "row-subject" }, marked(subjectOf(c.subject), terms())),
+        h("span", { class: "row-meta" }, where, h("span", { class: "row-mails" }, t("{n} mails", { n: c.count })), c.hasAttachments && h("span", { class: "icon icon-attach", title: t("Has attachments"), "aria-label": t("with attachment"), role: "img" }), chips)
+      ),
+      lead
+    ));
+  }
+  function folderRow(m) {
+    const role = folderRole();
+    const target = m.conversationId ? String(m.conversationId) : `m/${m.uid}`;
+    const unread = !m.seen && !m.mine;
+    const who = m.mine || role === "sent" || role === "drafts" ? t("To {names}", { names: peopleNames(m.to) || t("(no recipient)") }) : personName(m.from);
+    return h("li", {}, h("a", { href: `${base()}/${target}`, class: `row folder-row${unread ? " unread" : ""}` }, h(
+      "span",
+      { class: "row-text" },
+      h("span", { class: "row-top" }, h("span", { class: "row-who" }, who), unread && h("span", { class: "sr" }, t("Unread.")), h("time", {}, shortDate(m.receivedAt))),
+      h("span", { class: "row-subject" }, subjectOf(m.subject)),
+      m.hasAttachments && h("span", { class: "row-meta" }, h("span", { class: "icon icon-attach", title: t("Has attachments"), "aria-label": t("with attachment"), role: "img" }))
+    )));
+  }
+  var DRAG_TYPE = "application/x-eunite-conversation";
+  var DROP_TARGETS = ["waiting", "done", "other"];
+  function startDrag(event, c) {
+    app.dragged = c;
+    const { dataTransfer } = event;
+    dataTransfer.clearData();
+    dataTransfer.setData(DRAG_TYPE, String(c.id));
+    dataTransfer.setData("text/plain", subjectOf(c.subject));
+    dataTransfer.effectAllowed = "move";
+    const ghost = h("div", { class: "drag-ghost" }, subjectOf(c.subject));
+    document.body.append(ghost);
+    dataTransfer.setDragImage(ghost, 16, 16);
+    setTimeout(() => ghost.remove());
+    event.currentTarget.classList.add("is-dragged");
+    app.ui.shell.classList.add("dragging");
+  }
+  function endDrag(event) {
+    app.dragged = null;
+    event.currentTarget.classList.remove("is-dragged");
+    app.ui?.shell.classList.remove("dragging");
+    for (const el of app.ui?.shell.querySelectorAll(".drop-over") ?? []) el.classList.remove("drop-over");
+    if (drawLater) drawList();
+  }
+  function acceptDrops(element, to) {
+    const accepts = (e) => app.dragged && app.dragged.status !== to && e.dataTransfer.types.includes(DRAG_TYPE);
+    element.addEventListener("dragover", (e) => {
+      if (!accepts(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      element.classList.add("drop-over");
+    });
+    element.addEventListener("dragleave", () => element.classList.remove("drop-over"));
+    element.addEventListener("drop", (e) => {
+      if (!accepts(e)) return;
+      e.preventDefault();
+      element.classList.remove("drop-over");
+      const c = app.dragged;
+      app.dragged = null;
+      move(c, to);
+    });
+  }
+  function filterButtons() {
+    const { filters } = app.state;
+    const shown = listKey(app.state);
+    const oldestFirst = usual(shown) === "oldest" !== filters.reverse;
+    const toggle = (key, label, extra = {}) => h("button", {
+      type: "button",
+      class: "tool filter",
+      "aria-pressed": String(!!filters[key]),
+      ...extra,
+      onclick: () => {
+        if (key === "reverse") keepOrder(app.settings.email, shown, oldestFirst ? "newest" : "oldest");
+        app.state.filters = { ...filters, [key]: !filters[key] };
+        app.state.limit = PAGE;
+        loadList();
+      }
+    }, label);
+    return [h(
+      "span",
+      { class: "filters", role: "group", "aria-label": t("Show and sort") },
+      toggle("unread", t("Unread")),
+      toggle("attachments", icon("attach"), { "aria-label": t("With attachments"), title: t("With attachments") }),
+      toggle("reverse", [icon(oldestFirst ? "sort-up" : "sort-down"), oldestFirst ? t("Oldest first") : t("Newest first")], { "aria-label": oldestFirst ? t("Sort: oldest first. Click to turn around.") : t("Sort: newest first. Click to turn around."), "aria-pressed": null })
+    )];
+  }
+  function step(delta) {
+    const items = app.state.category === "search" ? [] : app.list.items;
+    if (!items.length) return false;
+    const at2 = items.findIndex((c) => c.id === app.state.open?.id);
+    const next = items[at2 < 0 ? delta > 0 ? 0 : items.length - 1 : Math.min(items.length - 1, Math.max(0, at2 + delta))];
+    go(`${base()}/${next.id}`);
+    requestAnimationFrame(() => app.ui.rows.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }));
+  }
+  function focusRow(delta) {
+    const row = document.activeElement?.closest?.(".rows li");
+    if (!row || document.activeElement.tagName !== "A") return false;
+    const next = delta > 0 ? row.nextElementSibling : row.previousElementSibling;
+    next?.querySelector("a")?.focus();
+  }
+  function resultRow(m) {
+    const target = m.conversationId ? String(m.conversationId) : `${m.folder.split("/").map(encodeURIComponent).join("/")}/${m.uid}`;
+    return h("li", {}, h("a", { href: `${base()}/${target}`, class: "row" }, h(
+      "span",
+      { class: "row-text" },
+      h("span", { class: "row-top" }, h("span", { class: "row-who" }, marked(m.mine ? t("To {names}", { names: peopleNames(m.to) }) : personName(m.from), terms())), h("time", {}, shortDate(m.receivedAt))),
+      h("span", { class: "row-subject" }, marked(subjectOf(m.subject), terms())),
+      m.excerpt && h("span", { class: "row-excerpt" }, marked(m.excerpt, terms()))
+    )));
+  }
+  function scoped(text) {
+    if (!text || scopeOf(text)) return text;
+    const group = app.state.category === "group" && groupById(app.state.group);
+    const tag = app.state.category === "tag" && tagById(app.state.tag);
+    if (group) return `group:${quoteValue(group.name)} ${text}`;
+    if (tag) return `tag:${quoteValue(tag.name)} ${text}`;
+    return text;
+  }
+  var searchLists = () => ({
+    categories: SUPPORT2 ? [...Object.entries(CATEGORIES2).map(([key, c]) => [key, c.short]), ["snoozed", SNOOZED2.short]] : [],
+    groups: app.groups.map((g) => g.name),
+    tags: app.tags.map((tg) => tg.name)
+  });
+  function scopeRow(scope) {
+    const where = [
+      scope.group && t("the group “{name}”", { name: scope.group }),
+      scope.tag && t("the tag “{name}”", { name: scope.tag }),
+      scope.in && t("“{name}”", { name: viewOf(scope.in)?.name ?? scope.in })
+    ].filter(Boolean).join(", ");
+    const all = withoutScope(app.state.query).trim();
+    return h(
+      "li",
+      { class: "section-head search-scope" },
+      h("span", {}, t("Searching in {where} only.", { where })),
+      all.length >= 2 && h("button", { type: "button", class: "link", onclick: () => go(`#/search/${encodeURIComponent(all)}`) }, t("Search all mail"))
+    );
+  }
+  function serverShown() {
+    if (!Array.isArray(app.list.server)) return [];
+    const { unread, attachments, reverse } = app.state.filters;
+    const kept = app.list.server.filter((m) => (!unread || !m.seen && !m.mine) && (!attachments || m.hasAttachments));
+    return reverse ? [...kept].reverse() : kept;
+  }
+  function drawSelection() {
+    for (const a of app.ui.rows.querySelectorAll("a")) {
+      if (app.state.open && a.getAttribute("href") === location.hash) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    }
+  }
+
+  // public/js/sidebar.js
+  var wideScreen = () => matchMedia("(min-width: 1180px)").matches;
+  var phone = () => !matchMedia("(min-width: 900px)").matches;
+  function updateNav() {
+    if (!app.ui) return;
+    const { classList } = app.ui.shell;
+    const [from, to] = phone() ? [app.ui.end, app.ui.drawerEnd] : [app.ui.drawerEnd, app.ui.end];
+    to.append(...from.querySelectorAll(":scope > .fetch, :scope > .icon-button, :scope > .avatar"));
+    if (wideScreen()) {
+      drawerSlide?.cancel();
+      classList.remove("nav-open");
+    }
+    const slim = wideScreen() ? classList.contains("nav-collapsed") : !phone() && !classList.contains("nav-open");
+    classList.toggle("slim", slim);
+    app.ui.menu.setAttribute("aria-expanded", String(wideScreen() ? !slim : classList.contains("nav-open")));
+  }
+  function toggleNav() {
+    if (wideScreen()) {
+      const collapsed = !app.ui.shell.classList.contains("nav-collapsed");
+      app.ui.shell.classList.toggle("nav-collapsed", collapsed);
+      setNavCollapsed(collapsed);
+      updateNav();
+    } else if (drawerOpen()) closeDrawer();
+    else {
+      app.ui.shell.classList.add("nav-open");
+      app.ui.shell.classList.remove("nav-closing");
+      updateNav();
+      slideDrawer(true);
+    }
+  }
+  var drawerOpen = () => !!app.ui?.shell.classList.contains("nav-open") && !app.ui.shell.classList.contains("nav-closing");
+  function closeDrawer() {
+    if (!drawerOpen()) return;
+    if (slideDrawer(false)) {
+      app.ui.shell.classList.add("nav-closing");
+      app.ui.menu.setAttribute("aria-expanded", "false");
+      return;
+    }
+    app.ui.shell.classList.remove("nav-open");
+    updateNav();
+  }
+  var drawerSlide = null;
+  function slideDrawer(open) {
+    const { shell } = app.ui;
+    if (phone() || matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    const sidebar = shell.querySelector(".sidebar");
+    const rail = "-12.5rem 0";
+    const from = drawerSlide ? getComputedStyle(sidebar).translate : open ? rail : "0 0";
+    drawerSlide?.cancel();
+    const slide = sidebar.animate(
+      { translate: [from, open ? "0 0" : rail] },
+      { duration: open ? 360 : 260, easing: getComputedStyle(shell).getPropertyValue("--spring").trim() || "ease-out" }
+    );
+    drawerSlide = slide;
+    slide.oncancel = () => {
+      if (drawerSlide === slide) {
+        drawerSlide = null;
+        shell.classList.remove("nav-closing");
+      }
+    };
+    slide.onfinish = () => {
+      drawerSlide = null;
+      if (!open) {
+        shell.classList.remove("nav-open", "nav-closing");
+        updateNav();
+      }
+    };
+    return true;
+  }
+  var reordered = 0;
+  var savingOrder = Promise.resolve();
+  function putOrder(path, body) {
+    reordered += 1;
+    const put = api("PUT", path, body);
+    savingOrder = Promise.allSettled([savingOrder, put]);
+    return put;
+  }
+  async function sidebarItems(path) {
+    for (; ; ) {
+      await savingOrder;
+      const asked = reordered;
+      const { items } = await api("GET", path);
+      if (asked === reordered) return items;
+    }
+  }
+  async function loadGroups() {
+    try {
+      app.groups = await sidebarItems("groups");
+    } catch {
+      return;
+    }
+    drawGroups();
+  }
+  var groupCount = (id) => app.list.groupCounts?.[id]?.[SUPPORT2 ? appearance("groupCount") : "all"] || "";
+  function drawSection(listEl, kind, path, { title, count, options: options2, optionsFor, menu, edit, remove, empty, extraClass = "" }) {
+    const apply = (next) => {
+      app[path] = next;
+      draw();
+    };
+    const draw = path === "groups" ? drawGroups : drawTags;
+    const focused = listEl.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    listEl.replaceChildren(...app[path].map((item) => {
+      const link = h(
+        "a",
+        { href: `#/${kind}/${item.id}`, class: `nav-item tag-item${extraClass}`, title: title(item), "data-focus": `link-${item.id}`, onclick: closeDrawer },
+        h("span", { class: `icon icon-${kind} tag-${item.color}`, "aria-hidden": "true" }),
+        h("span", { class: "nav-label" }, item.name),
+        h("span", { class: "count" }, count(item.id))
+      );
+      if (app.state.category === kind && app.state[kind] === item.id) link.setAttribute("aria-current", "page");
+      const more = h("button", {
+        type: "button",
+        class: "icon-button small tag-more",
+        "data-focus": `more-${item.id}`,
+        title: options2(item),
+        "aria-label": optionsFor(item),
+        onclick: (e) => openMenu(e.currentTarget, menu(item), [
+          { ...edit, icon: "edit", run: () => edit.run(item) },
+          ...moveItems(item, () => app[path], apply, path),
+          { ...remove, icon: "trash", danger: true, run: () => remove.run(item) }
+        ])
+      }, icon("more"));
+      return h("li", { "data-id": item.id }, link, more);
+    }));
+    reorderable(listEl, kind, () => app[path], apply, path);
+    if (!app[path].length) listEl.append(h("li", { class: "tag-empty nav-label" }, empty));
+    if (focused) listEl.querySelector(`[data-focus="${focused}"]`)?.focus();
+  }
+  var drawGroups = () => app.ui && drawSection(app.ui.groupList, "group", "groups", {
+    title: (g) => [g.name, ...g.members].join("\n"),
+    count: groupCount,
+    extraClass: " group-item",
+    options: ({ name }) => t("Options for {name}", { name }),
+    optionsFor: ({ name }) => t("Options for group {name}", { name }),
+    menu: ({ name }) => t("Group {name}", { name }),
+    edit: { label: t("Edit group"), run: changeGroup },
+    remove: { label: t("Delete group"), run: removeGroup },
+    empty: t("Add a client’s domain to see all their mail together.")
+  });
+  async function newGroup() {
+    const group = await editGroup();
+    if (!group) return;
+    toast(t("Group “{name}” created", { name: group.name }));
+    await loadGroups();
+    go(`#/group/${group.id}`);
+  }
+  async function changeGroup(group) {
+    const saved = await editGroup({ group });
+    if (!saved) return;
+    await loadGroups();
+    if (app.state.category === "group" && app.state.group === saved.id) drawList();
+    refresh();
+  }
+  async function removeGroup(group) {
+    if (!await deleteGroup(group)) return;
+    toast(t("Group “{name}” deleted", { name: group.name }));
+    await loadGroups();
+    if (app.state.category === "group" && app.state.group === group.id) go(`#/${HOME}`);
+    else refresh();
+  }
+  window.addEventListener("eunite-appearance", () => {
+    if (app.ui) drawCounts();
+  });
+  async function loadTags() {
+    try {
+      app.tags = await sidebarItems("tags");
+    } catch {
+      return;
+    }
+    drawTags();
+  }
+  var drawTags = () => app.ui && drawSection(app.ui.tagList, "tag", "tags", {
+    title: (tg) => tg.name,
+    count: (id) => app.list.tagCounts?.[id] || "",
+    options: ({ name }) => t("Options for {name}", { name }),
+    optionsFor: ({ name }) => t("Options for tag {name}", { name }),
+    menu: ({ name }) => t("Tag {name}", { name }),
+    edit: { label: t("Edit tag"), run: changeTag },
+    remove: { label: t("Delete tag"), run: removeTag },
+    empty: t("Make tags to group conversations your way.")
+  });
+  async function newTag(name = "") {
+    const tag = await editTag({ name, used: app.tags.map((tg) => tg.color) });
+    if (tag) {
+      toast(t("Tag “{name}” created", { name: tag.name }));
+      await loadTags();
+    }
+    return tag;
+  }
+  async function changeTag(tag) {
+    const saved = await editTag({ tag });
+    if (saved) {
+      await loadTags();
+      refresh();
+    }
+  }
+  async function removeTag(tag) {
+    if (!await deleteTag(tag, app.list.tagCounts?.[tag.id] ?? 0)) return;
+    toast(t("Tag “{name}” deleted", { name: tag.name }));
+    await loadTags();
+    if (app.state.category === "tag" && app.state.tag === tag.id) go(`#/${HOME}`);
+    else refresh();
+  }
+  async function setTags(conversationId, ids) {
+    try {
+      await api("PUT", `conversations/${conversationId}/tags`, { tags: ids });
+      await refresh();
+    } catch (error) {
+      toast(error.message);
+      throw error;
+    }
+  }
+  function chooseTags(anchor, conversation) {
+    pickTags(anchor, {
+      tags: app.tags,
+      selected: conversation.tags ?? [],
+      onChange: (ids) => setTags(conversation.id, ids),
+      onCreate: (name) => newTag(name)
+    });
+  }
+  function drawCounts() {
+    for (const [key, { count }] of Object.entries(app.ui.links)) if (key !== "scheduled") count.textContent = app.list.counts?.[key] || (key in CATEGORIES2 ? app.list.counts?.[key] ?? "" : "");
+    if (SUPPORT2) for (const key of ["new", "waiting"]) app.ui.links[key].count.classList.toggle("alert", app.list.counts?.[key] > 0);
+    else app.ui.links.all.count.textContent = app.list.counts?.unread || "";
+    for (const tg of app.tags) {
+      const count = app.ui.tagList.querySelector(`a[href="#/tag/${tg.id}"] .count`);
+      if (count) count.textContent = app.list.tagCounts?.[tg.id] || "";
+    }
+    for (const g of app.groups) {
+      const count = app.ui.groupList.querySelector(`a[href="#/group/${g.id}"] .count`);
+      if (count) count.textContent = groupCount(g.id);
+    }
+    for (const a of app.ui.userFolderList.querySelectorAll("a[data-folder]")) a.querySelector(".count").textContent = app.list.folderCounts?.[a.dataset.folder] || "";
+    const waiting = SUPPORT2 ? (app.list.counts?.new ?? 0) + (app.list.counts?.waiting ?? 0) : app.list.counts?.unread ?? 0;
+    document.title = waiting && notifyPref("badge") === "on" ? `(${waiting}) eUnite Inbox` : "eUnite Inbox";
+  }
+  var FOLDERS_OPEN = "eunite-inbox-more-folders";
+  async function loadFolders() {
+    try {
+      app.folders = (await api("GET", "folders")).items;
+      app.foldersLoaded = true;
+    } catch {
+      return;
+    }
+    drawFolders();
+    loadInboxTotal();
+  }
+  var inboxTotal = null;
+  var inboxAsked = 0;
+  var showInboxTotal = () => {
+    for (const el of document.querySelectorAll(".inbox-total")) el.textContent = inboxTotal === null ? "" : inboxTotal.toLocaleString(lang());
+  };
+  var inboxLater = null;
+  async function loadInboxTotal() {
+    if (!app.ui || !app.folders.some((f) => f.role === "inbox")) return;
+    const wait = inboxAsked + 2e3 - Date.now();
+    if (wait > 0) {
+      inboxLater ??= setTimeout(() => {
+        inboxLater = null;
+        loadInboxTotal();
+      }, wait);
+      return;
+    }
+    inboxAsked = Date.now();
+    try {
+      inboxTotal = (await api("GET", "folders/counts")).inbox;
+    } catch {
+      return;
+    }
+    showInboxTotal();
+  }
+  function drawFolders() {
+    if (!app.ui) return;
+    const order = ["inbox", "sent", "drafts", "junk", "trash", "archive"];
+    const known = app.folders.filter((f) => f.role).sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+    const own = app.folders.filter((f) => !f.role).sort((a, b) => a.path.localeCompare(b.path));
+    const ICONS = { inbox: "inbox", sent: "send", drafts: "edit", junk: "spam", trash: "trash", archive: "archive" };
+    const item = (f) => {
+      const link = h(
+        "a",
+        { href: `#/folder/${encodeURIComponent(f.path)}`, class: "nav-item small-item folder-item", title: folderName(f), onclick: closeDrawer },
+        icon(ICONS[f.role] ?? "folder"),
+        h("span", { class: "nav-label" }, folderName(f)),
+        f.role === "inbox" && h("span", { class: "count inbox-total" })
+      );
+      if (app.state.category === "folder" && app.state.folder === f.path) link.setAttribute("aria-current", "page");
+      return h("li", {}, link);
+    };
+    let open = localStorage.getItem(FOLDERS_OPEN) === "open";
+    const ownList = h("ul", { class: "own-folders", id: "own-folders", hidden: !open }, own.map(item));
+    const toggle = own.length > 0 && h("button", { type: "button", class: "nav-item small-item more-folders", "aria-expanded": String(open), "aria-controls": "own-folders", onclick: () => {
+      open = !open;
+      ownList.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.querySelector(".nav-label").textContent = open ? t("Fewer folders") : t("More folders ({n})", { n: own.length });
+      try {
+        localStorage.setItem(FOLDERS_OPEN, open ? "open" : "closed");
+      } catch {
+      }
+    } }, icon("folder"), h("span", { class: "nav-label" }, open ? t("Fewer folders") : t("More folders ({n})", { n: own.length })));
+    app.ui.folderList.replaceChildren(...known.map(item), toggle ? h("li", {}, toggle, ownList) : "");
+    showInboxTotal();
+    if (app.state.category === "folder" && app.list.loaded) drawList();
+  }
+  var ORDER_TYPE = "application/x-eunite-order";
+  var moving = null;
+  async function saveOrder(path, next, reload) {
+    try {
+      await putOrder(`${path}/order`, { ids: next.map((x) => x.id) });
+    } catch (error) {
+      toast(error.message);
+      await reload();
+    }
+  }
+  function moveItems(item, items, apply, path) {
+    const all = items();
+    const at2 = all.findIndex((x) => x.id === item.id);
+    const to = (i) => () => {
+      const next = all.slice();
+      next.splice(i, 0, next.splice(at2, 1)[0]);
+      apply(next);
+      return saveOrder(path, next, path === "groups" ? loadGroups : loadTags);
+    };
+    return [
+      at2 > 0 && { label: t("Move up"), icon: "up", run: to(at2 - 1) },
+      at2 < all.length - 1 && { label: t("Move down"), icon: "down", run: to(at2 + 1) }
+    ].filter(Boolean);
+  }
+  function reorderable(listEl, kind, items, apply, path) {
+    const clear = () => {
+      for (const li of listEl.querySelectorAll(".drop-before, .drop-after")) li.classList.remove("drop-before", "drop-after");
+    };
+    for (const li of listEl.querySelectorAll("li[data-id]")) {
+      li.draggable = true;
+      li.addEventListener("dragstart", (e) => {
+        moving = { kind, id: Number(li.dataset.id) };
+        e.dataTransfer.setData(ORDER_TYPE, String(moving.id));
+        e.dataTransfer.effectAllowed = "move";
+        li.classList.add("is-moving");
+      });
+      li.addEventListener("dragend", () => {
+        moving = null;
+        li.classList.remove("is-moving");
+        clear();
+      });
+      li.addEventListener("dragover", (e) => {
+        if (!moving || moving.kind !== kind || moving.id === Number(li.dataset.id)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        const box = li.getBoundingClientRect();
+        const after = e.clientY > box.top + box.height / 2;
+        clear();
+        li.classList.add(after ? "drop-after" : "drop-before");
+      });
+      li.addEventListener("dragleave", (e) => {
+        if (!li.contains(e.relatedTarget)) li.classList.remove("drop-before", "drop-after");
+      });
+      li.addEventListener("drop", (e) => {
+        if (!moving || moving.kind !== kind) return;
+        e.preventDefault();
+        const after = li.classList.contains("drop-after");
+        const dragging = moving.id;
+        moving = null;
+        clear();
+        const target = Number(li.dataset.id);
+        if (dragging === target) return;
+        const rest = items().filter((x) => x.id !== dragging);
+        const moved = items().find((x) => x.id === dragging);
+        if (!moved) return;
+        rest.splice(rest.findIndex((x) => x.id === target) + (after ? 1 : 0), 0, moved);
+        apply(rest);
+        saveOrder(path, rest, path === "groups" ? loadGroups : loadTags);
+      });
+    }
+  }
+
+  // public/js/own-folders.js
+  var OPEN_FOLDERS = "eunite-inbox-open-folders";
+  var FOLDER_TYPE = "application/x-eunite-folder";
+  var movingFolder = null;
+  var openFolders = (() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(OPEN_FOLDERS)) ?? []);
+    } catch {
+      return /* @__PURE__ */ new Set();
+    }
+  })();
+  var keepOpen = () => {
+    try {
+      localStorage.setItem(OPEN_FOLDERS, JSON.stringify([...openFolders]));
+    } catch {
+    }
+  };
+  function revealFolder(id) {
+    const above = folderPath(app.userFolders, id).slice(0, -1).filter((f) => !openFolders.has(f.id));
+    if (!above.length) return;
+    for (const f of above) openFolders.add(f.id);
+    keepOpen();
+    drawUserFolders();
+  }
+  async function loadUserFolders() {
+    try {
+      app.userFolders = await sidebarItems("user-folders");
+    } catch {
+      return;
+    }
+    drawUserFolders();
+    if (app.state.category === "filed" && app.list.loaded) drawList();
+  }
+  function drawUserFolders() {
+    if (!app.ui) return;
+    const listEl = app.ui.userFolderList;
+    const focused = listEl.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    const row = (folder, depth, children) => {
+      const id = folder?.id ?? 0;
+      const name = folder?.name ?? t("Unfiled");
+      const link = h(
+        "a",
+        { href: `#/my-folder/${id}`, class: "nav-item tag-item folder-row-item", title: folder ? folderTitle(app.userFolders, id) : t("Conversations in no folder"), "data-focus": `link-${id}`, "data-folder": String(id), onclick: closeDrawer, draggable: "false" },
+        folderIcon(folder),
+        h("span", { class: "nav-label" }, name),
+        h("span", { class: "count" }, app.list.folderCounts?.[id] || "")
+      );
+      if (app.state.category === "filed" && app.state.filed === id) link.setAttribute("aria-current", "page");
+      const open = openFolders.has(id);
+      const toggle = children && h("button", {
+        type: "button",
+        class: "folder-toggle",
+        "data-focus": `toggle-${id}`,
+        "aria-expanded": String(open),
+        "aria-label": t("Folders inside {name}", { name }),
+        onclick: () => {
+          if (open) openFolders.delete(id);
+          else openFolders.add(id);
+          keepOpen();
+          drawUserFolders();
+        }
+      }, icon("chevron"));
+      const more = folder && h("button", {
+        type: "button",
+        class: "icon-button small tag-more",
+        "data-focus": `more-${id}`,
+        title: t("Options for {name}", { name }),
+        "aria-label": t("Options for folder {name}", { name }),
+        onclick: (e) => openMenu(e.currentTarget, t("Folder {name}", { name }), [
+          folderPath(app.userFolders, id).length < 8 && { label: t("New folder inside"), icon: "plus", run: () => newFolder(id) },
+          { label: t("Edit folder"), icon: "edit", run: () => changeFolder(folder) },
+          ...folderSteps(folder),
+          { label: t("Move to…"), icon: "folder", run: () => moveUserFolder(folder) },
+          { label: t("Delete folder"), icon: "trash", danger: true, run: () => removeFolder(folder) }
+        ].filter(Boolean))
+      }, icon("more"));
+      const li = indent(h("li", {}, toggle, link, more), depth);
+      acceptIntoFolder(li, folder);
+      if (folder) {
+        li.draggable = true;
+        li.addEventListener("dragstart", (e) => {
+          movingFolder = id;
+          e.dataTransfer.setData(FOLDER_TYPE, String(id));
+          e.dataTransfer.effectAllowed = "move";
+          li.classList.add("is-moving");
+        });
+        li.addEventListener("dragend", () => {
+          movingFolder = null;
+          li.classList.remove("is-moving");
+          for (const x of listEl.querySelectorAll(".drop-before, .drop-after")) x.classList.remove("drop-before", "drop-after");
+        });
+      }
+      return li;
+    };
+    listEl.replaceChildren(row(null, 0, false), ...folderTree(app.userFolders, openFolders).map((x) => row(x.folder, x.depth - 1, x.children)));
+    if (focused) listEl.querySelector(`[data-focus="${focused}"]`)?.focus();
+  }
+  var levelOf = (parent) => app.userFolders.filter((f) => f.parent === parent);
+  async function orderFolders(parent, level) {
+    let at2 = 0;
+    app.userFolders = app.userFolders.map((f) => f.parent === parent ? level[at2++] : f);
+    drawUserFolders();
+    try {
+      await putOrder("user-folders/order", { parent, ids: level.map((f) => f.id) });
+    } catch (error) {
+      toast(error.message);
+      await loadUserFolders();
+    }
+  }
+  function folderSteps(folder) {
+    const level = levelOf(folder.parent);
+    const at2 = level.findIndex((f) => f.id === folder.id);
+    const to = (i) => () => {
+      const next = level.slice();
+      next.splice(i, 0, next.splice(at2, 1)[0]);
+      return orderFolders(folder.parent, next);
+    };
+    return [
+      at2 > 0 && { label: t("Move up"), icon: "up", run: to(at2 - 1) },
+      at2 < level.length - 1 && { label: t("Move down"), icon: "down", run: to(at2 + 1) }
+    ].filter(Boolean);
+  }
+  function acceptIntoFolder(li, folder) {
+    const link = li.querySelector("a");
+    const folderId = folder?.id ?? null;
+    const clear = () => {
+      link.classList.remove("drop-over");
+      for (const x of app.ui.userFolderList.querySelectorAll(".drop-before, .drop-after")) x.classList.remove("drop-before", "drop-after");
+    };
+    const kind = (e) => {
+      if (app.dragged && e.dataTransfer.types.includes(DRAG_TYPE)) return "inside";
+      const moving2 = movingFolder && e.dataTransfer.types.includes(FOLDER_TYPE) && app.userFolders.find((f) => f.id === movingFolder);
+      if (!moving2 || moving2.id === folderId) return null;
+      if (folder && moving2.parent === folder.parent) {
+        const box = li.getBoundingClientRect();
+        const part = (e.clientY - box.top) / box.height;
+        if (part < 0.3) return "before";
+        if (part > 0.7) return "after";
+      }
+      return canMove(app.userFolders, moving2.id, folderId) ? "inside" : null;
+    };
+    const lastInside = () => {
+      let last = li;
+      while (last.nextElementSibling && Number(last.nextElementSibling.style.getPropertyValue("--depth")) > Number(li.style.getPropertyValue("--depth"))) last = last.nextElementSibling;
+      return last;
+    };
+    li.addEventListener("dragover", (e) => {
+      const what = kind(e);
+      clear();
+      if (!what) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      if (what === "inside") link.classList.add("drop-over");
+      else if (what === "before") li.classList.add("drop-before");
+      else lastInside().classList.add("drop-after");
+    });
+    li.addEventListener("dragleave", (e) => {
+      if (!li.contains(e.relatedTarget)) clear();
+    });
+    li.addEventListener("drop", async (e) => {
+      const what = kind(e);
+      clear();
+      if (!what) return;
+      e.preventDefault();
+      if (app.dragged) {
+        const c = app.dragged;
+        app.dragged = null;
+        fileConversations(selected.has(c.id) ? chosen() : [c], folderId);
+        return;
+      }
+      const moving2 = app.userFolders.find((f) => f.id === movingFolder);
+      movingFolder = null;
+      if (what !== "inside") {
+        const level = levelOf(folder.parent).filter((f) => f.id !== moving2.id);
+        level.splice(level.findIndex((f) => f.id === folder.id) + (what === "after" ? 1 : 0), 0, moving2);
+        await orderFolders(folder.parent, level);
+        return;
+      }
+      try {
+        await api("PATCH", `user-folders/${moving2.id}`, { parent: folderId });
+      } catch (error) {
+        toast(error.message);
+      }
+      if (folderId) openFolders.add(folderId);
+      keepOpen();
+      await loadUserFolders();
+    });
+  }
+  async function newFolder(parent) {
+    const folder = await editFolder({ parent, folders: app.userFolders });
+    if (!folder) return null;
+    if (parent) openFolders.add(parent);
+    keepOpen();
+    toast(t("Folder “{name}” created", { name: folder.name }));
+    await loadUserFolders();
+    return folder;
+  }
+  async function changeFolder(folder) {
+    if (await editFolder({ folder, folders: app.userFolders })) await loadUserFolders();
+  }
+  async function moveUserFolder(folder) {
+    if (!await moveFolderDialog(folder, app.userFolders)) return;
+    await loadUserFolders();
+    revealFolder(folder.id);
+  }
+  async function removeFolder(folder) {
+    const gone2 = app.state.category === "filed" && folderPath(app.userFolders, app.state.filed).some((f) => f.id === folder.id);
+    if (!await deleteFolder(folder, app.userFolders)) return;
+    toast(t("Folder “{name}” deleted", { name: folder.name }));
+    await loadUserFolders();
+    if (gone2) go(`#/my-folder/${folder.parent ?? 0}`);
+    else refresh();
+  }
+  async function fileConversations(items, folderId) {
+    const moved = items.filter((c) => (c.userFolder ?? null) !== folderId);
+    if (!moved.length) return;
+    const file = (ids, folder) => api("PUT", "conversations/folder", { ids, folder });
+    try {
+      await file(moved.map((c) => c.id), folderId);
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    selected.clear();
+    const undo = async () => {
+      const before = /* @__PURE__ */ new Map();
+      for (const c of moved) before.set(c.userFolder ?? null, [...before.get(c.userFolder ?? null) ?? [], c.id]);
+      try {
+        for (const [folder, ids] of before) await file(ids, folder);
+      } catch (error) {
+        toast(error.message);
+      }
+      refresh();
+    };
+    toast(t("{n} conversations moved to {where}", { n: moved.length, where: folderTitle(app.userFolders, folderId) }), { label: t("Undo"), run: undo });
+    if (app.state.category === "filed" && moved.some((c) => c.id === app.state.open?.id)) go(base());
+    refresh();
+  }
+  function chooseFolder(anchor, items) {
+    const places = new Set(items.map((c) => c.userFolder ?? 0));
+    pickFolder(anchor, {
+      folders: app.userFolders,
+      current: places.size === 1 ? [...places][0] : void 0,
+      onPick: (id) => fileConversations(items, id),
+      onCreate: () => newFolder(null)
+    });
+  }
+
+  // public/js/navigation.js
   var go = (address) => {
     if (location.hash === address) navigate();
     else location.hash = address;
   };
-  var sameOpen = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  var tagById = (id) => tags2.find((tg) => tg.id === id);
-  var groupById = (id) => groups2.find((g) => g.id === id);
-  var groupFilterName = (group) => {
-    if (!SUPPORT2) return "";
-    const { awaiting, answered } = group.filter ?? {};
-    return awaiting === answered ? "" : awaiting ? t("Waiting for Respond") : t("Responded");
-  };
+  async function navigate() {
+    if (!app.ui) return;
+    const next = readAddress();
+    const listChanged = next.category !== app.state.category || next.query !== app.state.query || next.tag !== app.state.tag || next.group !== app.state.group || next.folder !== app.state.folder || next.filed !== app.state.filed || !app.list.loaded;
+    const openChanged = !sameOpen(next.open, app.state.open) || !app.ui.reading.hasChildNodes();
+    const writing = openChanged && [app.newMailDialog && app.newMailForm, app.thread?.writing].find((form) => form?.asks());
+    if (writing) {
+      const wanted = location.hash;
+      history.replaceState(null, "", app.shownAddress);
+      if (await writing.leave()) go(wanted);
+      return;
+    }
+    app.shownAddress = location.hash || location.pathname;
+    if (next.category === "search" && next.query !== app.state.query) rememberSearch(app.settings.email, next.query);
+    app.state = { ...next, limit: listChanged ? PAGE : app.state.limit, filters: listChanged ? { ...NO_FILTERS, reverse: isReversed(app.settings.email, listKey(next)) } : app.state.filters };
+    app.ui.shell.classList.toggle("is-reading", !!app.state.open);
+    app.ui.search.value = app.state.query;
+    for (const [key, { element }] of Object.entries(app.ui.links)) {
+      if (key === app.state.category) element.setAttribute("aria-current", "page");
+      else element.removeAttribute("aria-current");
+    }
+    for (const items of [app.ui.folderList, app.ui.tagList, app.ui.groupList, app.ui.userFolderList]) {
+      for (const a of items.querySelectorAll("a")) if (a.getAttribute("href") === base()) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+    if (listChanged && next.category === "filed") revealFolder(next.filed);
+    if (listChanged) {
+      selected.clear();
+      app.lastTicked = null;
+      app.list = { ...app.list, items: [], total: 0, loaded: false };
+      drawList();
+    }
+    if (openChanged) showOpen();
+    drawSelection();
+    if (listChanged) await loadList();
+  }
+  var newMail = () => go(`${app.state.category === "search" ? `#/${HOME}` : base()}/new`);
+  function openNext(id) {
+    const at2 = app.list.items.findIndex((c) => c.id === id);
+    const next = at2 >= 0 && ["new", "waiting", "responded", "done", "other", "all", "group", "snoozed"].includes(app.state.category) && matchMedia("(min-width: 900px)").matches ? app.list.items[at2 + 1] ?? app.list.items[at2 - 1] : null;
+    go(next ? `${base()}/${next.id}` : base());
+    refresh();
+  }
+
+  // public/js/app.js
+  var root = document.getElementById("app");
   function showSignIn(message = "", { email: address = "" } = {}) {
-    events?.close();
-    events = null;
-    ui = null;
-    thread = null;
-    settings = null;
+    app.events?.close();
+    app.events = null;
+    app.ui = null;
+    app.thread = null;
+    app.settings = null;
     forgetSignature();
     const problem = h("p", { class: "problem", role: "alert" }, message);
     const button = h("button", { type: "submit", class: "primary" }, t("Sign in"));
@@ -5713,10 +7416,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   async function signedOut() {
     if (resuming) return;
     resuming = true;
-    events?.close();
-    events = null;
-    ui = null;
-    thread = null;
+    app.events?.close();
+    app.events = null;
+    app.ui = null;
+    app.thread = null;
     try {
       if (!await resume()) showSignIn(t("You were signed out. Sign in again to continue."));
     } finally {
@@ -5731,72 +7434,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     history.replaceState(null, "", location.pathname);
     showSignIn();
   }
-  var wideScreen = () => matchMedia("(min-width: 1180px)").matches;
-  var phone = () => !matchMedia("(min-width: 900px)").matches;
-  function updateNav() {
-    if (!ui) return;
-    const { classList } = ui.shell;
-    if (wideScreen()) {
-      drawerSlide?.cancel();
-      classList.remove("nav-open");
-    }
-    const slim = wideScreen() ? classList.contains("nav-collapsed") : !phone() && !classList.contains("nav-open");
-    classList.toggle("slim", slim);
-    ui.menu.setAttribute("aria-expanded", String(wideScreen() ? !slim : classList.contains("nav-open")));
-  }
-  function toggleNav() {
-    if (wideScreen()) {
-      const collapsed = !ui.shell.classList.contains("nav-collapsed");
-      ui.shell.classList.toggle("nav-collapsed", collapsed);
-      setNavCollapsed(collapsed);
-      updateNav();
-    } else if (drawerOpen()) closeDrawer();
-    else {
-      ui.shell.classList.add("nav-open");
-      ui.shell.classList.remove("nav-closing");
-      updateNav();
-      slideDrawer(true);
-    }
-  }
-  var drawerOpen = () => !!ui?.shell.classList.contains("nav-open") && !ui.shell.classList.contains("nav-closing");
-  function closeDrawer() {
-    if (!drawerOpen()) return;
-    if (slideDrawer(false)) {
-      ui.shell.classList.add("nav-closing");
-      ui.menu.setAttribute("aria-expanded", "false");
-      return;
-    }
-    ui.shell.classList.remove("nav-open");
-    updateNav();
-  }
-  var drawerSlide = null;
-  function slideDrawer(open) {
-    const { shell } = ui;
-    if (phone() || matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-    const sidebar = shell.querySelector(".sidebar");
-    const rail = "-12.5rem 0";
-    const from = drawerSlide ? getComputedStyle(sidebar).translate : open ? rail : "0 0";
-    drawerSlide?.cancel();
-    const slide = sidebar.animate(
-      { translate: [from, open ? "0 0" : rail] },
-      { duration: open ? 360 : 260, easing: getComputedStyle(shell).getPropertyValue("--spring").trim() || "ease-out" }
-    );
-    drawerSlide = slide;
-    slide.oncancel = () => {
-      if (drawerSlide === slide) {
-        drawerSlide = null;
-        shell.classList.remove("nav-closing");
-      }
-    };
-    slide.onfinish = () => {
-      drawerSlide = null;
-      if (!open) {
-        shell.classList.remove("nav-open", "nav-closing");
-        updateNav();
-      }
-    };
-    return true;
-  }
   for (const query of ["(min-width: 1180px)", "(min-width: 900px)"]) matchMedia(query).addEventListener("change", updateNav);
   function accountMenu(button) {
     openMenu(button, t("Account"), [
@@ -5805,10 +7442,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     ]);
   }
   async function start() {
-    settings = await api("GET", "session");
-    useTextSizes(settings.textSizes);
-    useTextColors(settings.textColors);
-    const rules = sortingRules(settings.autoDoneDays, settings.historyDays);
+    app.settings = await api("GET", "session");
+    useTextSizes(app.settings.textSizes);
+    useTextColors(app.settings.textColors);
+    const rules = sortingRules(app.settings.autoDoneDays, app.settings.historyDays);
     const links = Object.fromEntries((SUPPORT2 ? Object.entries(CATEGORIES2) : []).map(([key, c]) => {
       const count = h("span", { class: "count" });
       return [key, { count, element: h("a", { href: `#/${key}`, class: "nav-item category", title: [c.name, rules.rules[key], DROP_TARGETS.includes(key) && rules.byHand].filter(Boolean).join("\n"), onclick: closeDrawer }, icon(key), h("span", { class: "nav-label" }, c.name), count) }];
@@ -5818,12 +7455,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 ${rules.allMail}` : ALL_MAIL.name, onclick: closeDrawer }, icon("all"), h("span", { class: "nav-label" }, ALL_MAIL.name), SUPPORT2 ? "" : allCount) };
     if (SUPPORT2) links.snoozed = { count: h("span", { class: "count" }), element: h("a", { href: "#/snoozed", class: "nav-item small-item", title: `${SNOOZED2.name}
 ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "nav-label" }, SNOOZED2.name)) };
-    if (settings.canSchedule) links.scheduled = { count: h("span", { class: "count" }), element: null };
+    if (app.settings.canSchedule) links.scheduled = { count: h("span", { class: "count" }), element: null };
     if (links.scheduled) links.scheduled.element = h("a", { href: "#/scheduled", class: "nav-item small-item", title: `${SCHEDULED.name}
 ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawer }, icon("schedule"), h("span", { class: "nav-label" }, SCHEDULED.name), links.scheduled.count);
     const search = h("input", { type: "search", name: "q", placeholder: t("Search all mail"), "aria-label": t("Search all mail"), minlength: "2", title: t("Words, names, addresses or a date (17 Dec, 17/12/2026, 1/12/2026 - 17/12/2026), or filters: from: to: subject: date:2026-12-01..2026-12-17 has:attachment is:unread tag: in:waiting") });
-    const initial = (settings.name || settings.email).trim().charAt(0).toUpperCase();
-    ui = {
+    const initial = (app.settings.name || app.settings.email).trim().charAt(0).toUpperCase();
+    app.ui = {
       links,
       search,
       menu: h("button", { type: "button", class: "icon-button", "aria-label": t("Show or hide the menu"), "aria-controls": "sidebar", onclick: toggleNav }, icon("menu")),
@@ -5839,9 +7476,13 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       reading: h("main", { class: "reading" }),
       lastFetch: h("span", { class: "last-fetch" }),
       fetch: h("button", { type: "button", class: "icon-button fetch", title: t("Fetch new mail"), "aria-label": t("Fetch new mail"), onclick: fetchNow }, icon("refresh")),
+      end: h("div", { class: "topbar-end" }),
+      // fetch, Settings and the account: in the top bar,
+      drawerEnd: h("div", { class: "drawer-end" }),
+      // on a phone at the bottom of the drawer (updateNav), so the search has room
       shell: null
     };
-    lastSync = settings.lastSync;
+    app.lastSync = app.settings.lastSync;
     for (const [key, { element }] of Object.entries(links)) {
       if (DROP_TARGETS.includes(key)) acceptDrops(element, key);
       else element.classList.add("no-drop");
@@ -5855,13 +7496,13 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     const addTag = h("button", { type: "button", class: "icon-button small", title: t("New tag"), "aria-label": t("New tag"), onclick: () => newTag() }, icon("plus"));
     const addFolder = h("button", { type: "button", class: "icon-button small", title: t("New folder"), "aria-label": t("New folder"), onclick: () => newFolder(null) }, icon("plus"));
     let searchForm;
-    ui.shell = h(
+    app.ui.shell = h(
       "div",
       { class: `shell${navCollapsed() ? " nav-collapsed" : ""}` },
       h(
         "header",
         { class: "topbar" },
-        ui.menu,
+        app.ui.menu,
         h("p", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }), h("span", { class: "brand-name" }, "eUnite Inbox")),
         compose,
         searchForm = h(
@@ -5877,7 +7518,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
           h("button", { type: "button", class: "icon-button small clear-search", title: t("Clear search"), "aria-label": t("Clear search"), onclick: () => {
             search.value = "";
             search.focus();
-            if (state.category === "search") go(`#/${HOME}`);
+            if (app.state.category === "search") go(`#/${HOME}`);
           } }, icon("close")),
           h("button", {
             type: "button",
@@ -5892,1288 +7533,82 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
             })
           }, icon("filter"))
         ),
-        h(
-          "div",
-          { class: "topbar-end" },
-          updateButton(),
-          ui.lastFetch,
-          ui.fetch,
-          h("button", { type: "button", class: "icon-button", title: t("Settings"), "aria-label": t("Settings"), onclick: () => openSettings(settings) }, icon("settings")),
-          h("button", { type: "button", class: "avatar", title: settings.email, "aria-label": t("Account: {email}", { email: settings.email }), "aria-haspopup": "true", onclick: (e) => accountMenu(e.currentTarget) }, initial)
-        )
+        app.ui.end
       ),
       h(
         "nav",
         { class: "sidebar", id: "sidebar", "aria-label": t("Mail") },
         h("div", { class: "categories" }, Object.values(links).map((l) => l.element)),
-        ui.folderList,
+        app.ui.folderList,
         h("div", { class: "tags-head section-groups" }, h("h2", { class: "nav-label" }, t("Groups")), addGroup),
-        ui.groupList,
+        app.ui.groupList,
         h("div", { class: "tags-head section-folders" }, h("h2", { class: "nav-label" }, t("Folders")), addFolder),
-        ui.userFolderList,
+        app.ui.userFolderList,
         h("div", { class: "tags-head section-tags" }, h("h2", { class: "nav-label" }, t("Tags")), addTag),
-        ui.tagList,
-        h("p", { class: "account-line nav-label", title: settings.email }, settings.email)
+        app.ui.tagList,
+        h("p", { class: "account-line nav-label", title: app.settings.email }, app.settings.email),
+        app.ui.drawerEnd
       ),
       h("div", { class: "scrim", onclick: closeDrawer }),
-      h("section", { class: "queue", id: "list", "aria-label": t("Conversations") }, ui.heading, ui.tools, ui.rows, ui.more),
-      ui.reading,
-      ui.banner
+      h("section", { class: "queue", id: "list", "aria-label": t("Conversations") }, app.ui.heading, app.ui.tools, app.ui.rows, app.ui.more),
+      app.ui.reading,
+      app.ui.banner
     );
-    const { shell } = ui;
+    app.ui.end.append(
+      updateButton(),
+      app.ui.lastFetch,
+      app.ui.fetch,
+      h("button", { type: "button", class: "icon-button", title: t("Settings"), "aria-label": t("Settings"), onclick: () => {
+        if (phone() && drawerOpen()) {
+          closeDrawer();
+          app.ui.menu.focus();
+        }
+        openSettings(app.settings);
+      } }, icon("settings")),
+      // closing Settings gives the focus back to what is still there
+      h("button", { type: "button", class: "avatar", title: app.settings.email, "aria-label": t("Account: {email}", { email: app.settings.email }), "aria-haspopup": "true", onclick: (e) => accountMenu(e.currentTarget) }, initial)
+    );
+    const { shell } = app.ui;
     const [sidebar, queue] = [shell.querySelector(".sidebar"), shell.querySelector(".queue")];
     const room = () => shell.clientWidth - sidebar.getBoundingClientRect().width - 360;
     shell.append(
       resizer({ shell, pane: sidebar, variable: "--nav-chosen", key: "nav", label: t("Resize the sidebar"), min: 240, max: () => 400 }),
       resizer({ shell, pane: queue, variable: "--list-chosen", key: "list", label: t("Resize the conversation list"), min: 280, max: () => Math.min(720, room()) })
     );
-    recentSearches(search, settings.email, (q) => go(`#/search/${encodeURIComponent(q)}`), async (text) => (await api("GET", `contacts?q=${encodeURIComponent(text)}`)).items);
-    root.replaceChildren(ui.shell);
+    recentSearches(search, app.settings.email, (q) => go(`#/search/${encodeURIComponent(q)}`), async (text) => (await api("GET", `contacts?q=${encodeURIComponent(text)}`)).items);
+    root.replaceChildren(app.ui.shell);
     updateNav();
     drawLastFetch();
-    events = new EventSource("/api/events");
-    events.addEventListener("change", () => {
-      refresh();
-      checkArrivals();
+    app.events = new EventSource("/api/events");
+    app.events.addEventListener("change", (e) => {
+      const what = e.data || "all";
+      refresh(what);
+      if (/all|mail/.test(what)) checkArrivals();
     });
-    events.addEventListener("synced", (e) => {
-      lastSync = Number(e.data);
+    app.events.addEventListener("synced", (e) => {
+      app.lastSync = Number(e.data);
       drawLastFetch();
       loadInboxTotal();
     });
-    events.addEventListener("signed-out", signedOut);
-    events.addEventListener("open", () => {
+    app.events.addEventListener("signed-out", signedOut);
+    app.events.addEventListener("open", () => {
       appReachable(true);
       refresh();
     });
-    events.addEventListener("error", () => appReachable(false));
-    events.addEventListener("connection", (e) => {
-      online = e.data === "online";
+    app.events.addEventListener("error", () => appReachable(false));
+    app.events.addEventListener("connection", (e) => {
+      app.online = e.data === "online";
       drawBanner();
-      if (online) refresh();
+      if (app.online) refresh();
     });
-    online = settings.online !== false;
+    app.online = app.settings.online !== false;
     drawBanner();
     loadFolders();
-    scheduled2 = { items: [], error: null };
+    app.scheduled = { items: [], error: null };
     loadScheduled();
     await Promise.all([loadTags(), loadGroups(), loadUserFolders()]);
     navigate();
     checkArrivals();
-  }
-  var reordered = 0;
-  var savingOrder = Promise.resolve();
-  function putOrder(path, body) {
-    reordered += 1;
-    const put = api("PUT", path, body);
-    savingOrder = Promise.allSettled([savingOrder, put]);
-    return put;
-  }
-  async function sidebarItems(path) {
-    for (; ; ) {
-      await savingOrder;
-      const asked = reordered;
-      const { items } = await api("GET", path);
-      if (asked === reordered) return items;
-    }
-  }
-  async function loadGroups() {
-    try {
-      groups2 = await sidebarItems("groups");
-    } catch {
-      return;
-    }
-    drawGroups();
-  }
-  var groupCount = (id) => list.groupCounts?.[id]?.[SUPPORT2 ? appearance("groupCount") : "all"] || "";
-  function drawGroups() {
-    if (!ui) return;
-    const focused = ui.groupList.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-    ui.groupList.replaceChildren(...groups2.map((g) => {
-      const link = h(
-        "a",
-        { href: `#/group/${g.id}`, class: "nav-item tag-item group-item", title: [g.name, ...g.members].join("\n"), "data-focus": `link-${g.id}`, onclick: closeDrawer },
-        h("span", { class: `icon icon-group tag-${g.color}`, "aria-hidden": "true" }),
-        h("span", { class: "nav-label" }, g.name),
-        h("span", { class: "count" }, groupCount(g.id))
-      );
-      if (state.category === "group" && state.group === g.id) link.setAttribute("aria-current", "page");
-      const more = h("button", {
-        type: "button",
-        class: "icon-button small tag-more",
-        "data-focus": `more-${g.id}`,
-        title: t("Options for {name}", { name: g.name }),
-        "aria-label": t("Options for group {name}", { name: g.name }),
-        onclick: (e) => openMenu(e.currentTarget, t("Group {name}", { name: g.name }), [
-          { label: t("Edit group"), icon: "edit", run: () => changeGroup(g) },
-          ...moveItems(g, () => groups2, (next) => {
-            groups2 = next;
-            drawGroups();
-          }, "groups"),
-          { label: t("Delete group"), icon: "trash", danger: true, run: () => removeGroup(g) }
-        ])
-      }, icon("more"));
-      return h("li", { "data-id": g.id }, link, more);
-    }));
-    reorderable(ui.groupList, "group", () => groups2, (next) => {
-      groups2 = next;
-      drawGroups();
-    }, "groups");
-    if (!groups2.length) ui.groupList.append(h("li", { class: "tag-empty nav-label" }, t("Add a client’s domain to see all their mail together.")));
-    if (focused) ui.groupList.querySelector(`[data-focus="${focused}"]`)?.focus();
-  }
-  async function newGroup() {
-    const group = await editGroup();
-    if (!group) return;
-    toast(t("Group “{name}” created", { name: group.name }));
-    await loadGroups();
-    go(`#/group/${group.id}`);
-  }
-  async function changeGroup(group) {
-    const saved = await editGroup({ group });
-    if (!saved) return;
-    await loadGroups();
-    if (state.category === "group" && state.group === saved.id) drawList();
-    refresh();
-  }
-  async function removeGroup(group) {
-    if (!await deleteGroup(group)) return;
-    toast(t("Group “{name}” deleted", { name: group.name }));
-    await loadGroups();
-    if (state.category === "group" && state.group === group.id) go(`#/${HOME}`);
-    else refresh();
-  }
-  window.addEventListener("eunite-appearance", () => {
-    if (ui) drawCounts();
-  });
-  async function loadTags() {
-    try {
-      tags2 = await sidebarItems("tags");
-    } catch {
-      return;
-    }
-    drawTags();
-  }
-  function drawTags() {
-    if (!ui) return;
-    const focused = ui.tagList.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-    ui.tagList.replaceChildren(...tags2.map((tg) => {
-      const count = list.tagCounts?.[tg.id];
-      const link = h(
-        "a",
-        { href: `#/tag/${tg.id}`, class: "nav-item tag-item", title: tg.name, "data-focus": `link-${tg.id}`, onclick: closeDrawer },
-        h("span", { class: `icon icon-tag tag-${tg.color}`, "aria-hidden": "true" }),
-        h("span", { class: "nav-label" }, tg.name),
-        h("span", { class: "count" }, count || "")
-      );
-      if (state.category === "tag" && state.tag === tg.id) link.setAttribute("aria-current", "page");
-      const more = h("button", {
-        type: "button",
-        class: "icon-button small tag-more",
-        "data-focus": `more-${tg.id}`,
-        title: t("Options for {name}", { name: tg.name }),
-        "aria-label": t("Options for tag {name}", { name: tg.name }),
-        onclick: (e) => openMenu(e.currentTarget, t("Tag {name}", { name: tg.name }), [
-          { label: t("Edit tag"), icon: "edit", run: () => changeTag(tg) },
-          ...moveItems(tg, () => tags2, (next) => {
-            tags2 = next;
-            drawTags();
-          }, "tags"),
-          { label: t("Delete tag"), icon: "trash", danger: true, run: () => removeTag(tg) }
-        ])
-      }, icon("more"));
-      return h("li", { "data-id": tg.id }, link, more);
-    }));
-    reorderable(ui.tagList, "tag", () => tags2, (next) => {
-      tags2 = next;
-      drawTags();
-    }, "tags");
-    if (!tags2.length) ui.tagList.append(h("li", { class: "tag-empty nav-label" }, t("Make tags to group conversations your way.")));
-    if (focused) ui.tagList.querySelector(`[data-focus="${focused}"]`)?.focus();
-  }
-  async function newTag(name = "") {
-    const tag = await editTag({ name, used: tags2.map((tg) => tg.color) });
-    if (tag) {
-      toast(t("Tag “{name}” created", { name: tag.name }));
-      await loadTags();
-    }
-    return tag;
-  }
-  async function changeTag(tag) {
-    const saved = await editTag({ tag });
-    if (saved) {
-      await loadTags();
-      refresh();
-    }
-  }
-  async function removeTag(tag) {
-    if (!await deleteTag(tag, list.tagCounts?.[tag.id] ?? 0)) return;
-    toast(t("Tag “{name}” deleted", { name: tag.name }));
-    await loadTags();
-    if (state.category === "tag" && state.tag === tag.id) go(`#/${HOME}`);
-    else refresh();
-  }
-  async function setTags(conversationId, ids) {
-    try {
-      await api("PUT", `conversations/${conversationId}/tags`, { tags: ids });
-      await refresh();
-    } catch (error) {
-      toast(error.message);
-      throw error;
-    }
-  }
-  function chooseTags(anchor, conversation) {
-    pickTags(anchor, {
-      tags: tags2,
-      selected: conversation.tags ?? [],
-      onChange: (ids) => setTags(conversation.id, ids),
-      onCreate: (name) => newTag(name)
-    });
-  }
-  var shownAddress = "#/";
-  async function navigate() {
-    if (!ui) return;
-    const next = readAddress();
-    const listChanged = next.category !== state.category || next.query !== state.query || next.tag !== state.tag || next.group !== state.group || next.folder !== state.folder || next.filed !== state.filed || !list.loaded;
-    const openChanged = !sameOpen(next.open, state.open) || !ui.reading.hasChildNodes();
-    const writing = openChanged && [newMailDialog && newMailForm, thread?.writing].find((form) => form?.asks());
-    if (writing) {
-      const wanted = location.hash;
-      history.replaceState(null, "", shownAddress);
-      if (await writing.leave()) go(wanted);
-      return;
-    }
-    shownAddress = location.hash || location.pathname;
-    if (next.category === "search" && next.query !== state.query) rememberSearch(settings.email, next.query);
-    state = { ...next, limit: listChanged ? PAGE : state.limit, filters: listChanged ? { ...NO_FILTERS, reverse: isReversed(settings.email, listKey(next)) } : state.filters };
-    ui.shell.classList.toggle("is-reading", !!state.open);
-    ui.search.value = state.query;
-    for (const [key, { element }] of Object.entries(ui.links)) {
-      if (key === state.category) element.setAttribute("aria-current", "page");
-      else element.removeAttribute("aria-current");
-    }
-    for (const a of ui.folderList.querySelectorAll("a")) {
-      if (state.category === "folder" && a.getAttribute("href") === base()) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    }
-    for (const a of ui.tagList.querySelectorAll("a")) {
-      if (state.category === "tag" && a.getAttribute("href") === `#/tag/${state.tag}`) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    }
-    for (const a of ui.groupList.querySelectorAll("a")) {
-      if (state.category === "group" && a.getAttribute("href") === `#/group/${state.group}`) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    }
-    for (const a of ui.userFolderList.querySelectorAll("a")) {
-      if (state.category === "filed" && a.getAttribute("href") === `#/my-folder/${state.filed}`) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    }
-    if (listChanged && next.category === "filed") revealFolder(next.filed);
-    if (listChanged) {
-      selected.clear();
-      lastTicked = null;
-      list = { ...list, items: [], total: 0, loaded: false };
-      drawList();
-    }
-    if (openChanged) showOpen();
-    drawSelection();
-    if (listChanged) await loadList();
-  }
-  var filterQuery = () => Object.entries(state.filters).filter(([, on]) => on).map(([key]) => `&${key}=true`).join("");
-  var FOLDER_PAGE = 50;
-  async function loadList() {
-    const ticket = ++request;
-    const { category, query, limit, tag, group, folder, filed } = state;
-    const current = () => ticket === request && ui;
-    try {
-      if (category === "search") {
-        const kept = list.query === query && list.server && !(list.server instanceof Error) ? { server: list.server, serverLimited: list.serverLimited } : null;
-        const local = await api("GET", `search/local?q=${encodeURIComponent(query)}${filterQuery()}`);
-        if (!current()) return;
-        list = { ...local, server: null, loaded: true, ...kept };
-        drawList();
-        if (kept) return;
-        try {
-          const found = await api("GET", `search?q=${encodeURIComponent(query)}`);
-          if (!current()) return;
-          const known = new Set(list.matched ?? list.items.map((c) => c.id));
-          list.server = found.items.filter((m) => !m.conversationId || !known.has(m.conversationId));
-          list.serverLimited = found.limited;
-        } catch (error) {
-          if (!current()) return;
-          list.server = error;
-        }
-        drawList();
-        return;
-      }
-      if (category === "scheduled") {
-        await loadScheduled(!list.loaded);
-        if (!current()) return;
-        if (scheduled2.error) throw scheduled2.error;
-        list = { ...list, items: [], total: 0, loaded: true, loadingOlder: false };
-        drawList();
-        return;
-      }
-      if (category === "folder") {
-        const pages = Math.max(1, Math.ceil(limit / FOLDER_PAGE));
-        const items = [];
-        let total = 0;
-        for (let page = 0; page < pages; page += 1) {
-          const data2 = await api("GET", `folder?path=${encodeURIComponent(folder)}&page=${page}`);
-          items.push(...data2.items);
-          total = data2.total;
-          if ((page + 1) * FOLDER_PAGE >= total) break;
-        }
-        if (!current()) return;
-        list = { ...list, items, total, loaded: true, loadingOlder: false };
-        drawList();
-        return;
-      }
-      const from = category === "filed" ? `userFolder=${filed}` : category === "tag" ? `tag=${tag}` : category === "group" ? `group=${group}` : `category=${category}`;
-      const data = await api("GET", `conversations?${from}&limit=${limit}${filterQuery()}${SUPPORT2 ? "" : "&plain=true"}`);
-      if (!current()) return;
-      list = { ...data, total: data.total ?? data.items.length, loaded: true };
-      drawList();
-    } catch (error) {
-      if (!current()) return;
-      ui.rows.replaceChildren(h("li", { class: "empty" }, error.message, " ", h("button", { type: "button", class: "link", onclick: loadList }, t("Try again"))));
-    } finally {
-      if (current() && (category === "search" || category === "folder" || category === "scheduled") && !Object.keys(list.counts ?? {}).length) {
-        api("GET", `conversations?category=${HOME}&limit=1${SUPPORT2 ? "" : "&plain=true"}`).then((d) => {
-          if (!ui) return;
-          list.counts = d.counts;
-          list.tagCounts = d.tagCounts;
-          list.folderCounts = d.folderCounts;
-          list.groupCounts = d.groupCounts;
-          drawCounts();
-        }, () => {
-        });
-      }
-    }
-  }
-  function drawCounts() {
-    for (const [key, { count }] of Object.entries(ui.links)) if (key !== "scheduled") count.textContent = list.counts?.[key] || (key in CATEGORIES2 ? list.counts?.[key] ?? "" : "");
-    if (SUPPORT2) for (const key of ["new", "waiting"]) ui.links[key].count.classList.toggle("alert", list.counts?.[key] > 0);
-    else ui.links.all.count.textContent = list.counts?.unread || "";
-    for (const tg of tags2) {
-      const count = ui.tagList.querySelector(`a[href="#/tag/${tg.id}"] .count`);
-      if (count) count.textContent = list.tagCounts?.[tg.id] || "";
-    }
-    for (const g of groups2) {
-      const count = ui.groupList.querySelector(`a[href="#/group/${g.id}"] .count`);
-      if (count) count.textContent = groupCount(g.id);
-    }
-    for (const a of ui.userFolderList.querySelectorAll("a[data-folder]")) a.querySelector(".count").textContent = list.folderCounts?.[a.dataset.folder] || "";
-    const waiting = SUPPORT2 ? (list.counts?.new ?? 0) + (list.counts?.waiting ?? 0) : list.counts?.unread ?? 0;
-    document.title = waiting && notifyPref("badge") === "on" ? `(${waiting}) eUnite Inbox` : "eUnite Inbox";
-  }
-  var waitRow = (searching) => h(
-    "li",
-    { class: "empty waiting-row", role: "status" },
-    spinner(),
-    searching ? t("Searching…") : t("Loading…"),
-    searching ? "" : h("span", { class: "slow" }, t("Getting your mail from the mail server. The first time can take a minute or two."))
-  );
-  function datesText(dates) {
-    if (!dates || !dates.after && !dates.before) return "";
-    const day = (time) => new Date(time).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
-    const first = dates.after && day(dates.after);
-    const last = dates.before && day(dates.before - 1);
-    if (first && last) return first === last ? first : `${first} – ${last}`;
-    return first ? t("from {date}", { date: first }) : t("until {date}", { date: last });
-  }
-  function drawList() {
-    if (!ui) return;
-    drawCounts();
-    const { category } = state;
-    const searching = category === "search";
-    const inFolder = category === "folder";
-    const tag = category === "tag" ? tagById(state.tag) : null;
-    const group = category === "group" ? groupById(state.group) : null;
-    const folder = inFolder ? folders.find((f) => f.path === state.folder) : null;
-    if (tag) ui.heading.replaceChildren(tagDot(tag), tag.name);
-    else if (group) ui.heading.replaceChildren(icon("group"), group.name, groupFilterName(group) && h("span", { class: "heading-filter" }, ` · ${groupFilterName(group)}`));
-    else if (category === "filed") ui.heading.replaceChildren(folderIcon(userFolders2.find((f) => f.id === state.filed)), folderTitle(userFolders2, state.filed));
-    else if (searching) ui.heading.replaceChildren(h("span", {}, t("Results for “{query}”", { query: state.query })), list.query === state.query && datesText(list.dates) && h("span", { class: "heading-dates" }, datesText(list.dates)));
-    else if (folder?.role === "drafts") {
-      if (!ui.heading.querySelector(".about-drafts")) ui.heading.replaceChildren(folderName(folder), aboutDrafts());
-    } else ui.heading.textContent = category === "tag" ? t("Tag") : category === "group" ? t("Group") : inFolder ? folder ? folderName(folder) : state.folder : viewOf(category).name;
-    if (!list.loaded) {
-      ui.rows.replaceChildren(waitRow(searching));
-      ui.more.replaceChildren();
-      ui.tools.hidden = true;
-      return;
-    }
-    for (const id of [...selected]) if (!list.items.some((c) => c.id === id)) selected.delete(id);
-    const active = ui.rows.contains(document.activeElement) ? document.activeElement : null;
-    const focused = active?.getAttribute("href");
-    const focusedButton = active?.dataset.focus;
-    const filtered = state.filters.unread || state.filters.attachments;
-    const empty = category === "scheduled" ? SCHEDULED.empty : searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "filed" ? state.filed ? t("No conversation is in this folder yet. Open one and choose Folder, or drag it here.") : t("Every conversation is in a folder.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
-    const rows = category === "scheduled" ? scheduled2.items.map((m) => scheduledRow(m, /^\d+$/.test(m.id) && `${base()}/m/${m.id}`, scheduledAction)) : list.items.map(inFolder ? folderRow : conversationRow);
-    if (searching) {
-      if (list.server === null) rows.push(h("li", { class: "section-head", role: "status" }, t("Searching the mail text on the mail server…")));
-      else if (list.server instanceof Error) rows.push(h("li", { class: "section-head problem" }, `${t("The mail server could not search the mail text.")} ${list.server.message}`));
-      else {
-        const found = serverShown();
-        if (found.length) rows.push(h("li", { class: "section-head" }, t("Also in the mail text")), ...found.map(resultRow));
-        if (list.serverLimited) rows.push(h("li", { class: "section-head search-limit", role: "note" }, t("The mail server found more: these are its newest 100. Add words, a sender or a date to find older mail.")));
-      }
-    }
-    const nothing = !rows.length || searching && !list.items.length && Array.isArray(list.server) && !serverShown().length && !list.serverLimited;
-    const scope = searching && scopeOf(state.query);
-    ui.rows.replaceChildren(...scope ? [scopeRow(scope)] : [], ...nothing ? [h("li", { class: "empty" }, empty)] : rows);
-    if (focused) [...ui.rows.querySelectorAll("a")].find((a) => a.getAttribute("href") === focused)?.focus();
-    if (focusedButton) ui.rows.querySelector(`[data-focus="${focusedButton}"]`)?.focus();
-    const more = inFolder ? () => {
-      state.limit = list.items.length + FOLDER_PAGE;
-      loadList();
-    } : () => {
-      state.limit += PAGE;
-      loadList();
-    };
-    ui.more.replaceChildren(
-      list.total > list.items.length ? h("button", { type: "button", onclick: more }, t("Show more ({n} left)", { n: list.total - list.items.length })) : "",
-      list.loadingOlder && !searching && !inFolder ? h("p", { class: "loading-older", role: "status" }, t("Loading older mail…")) : ""
-    );
-    drawSelection();
-    drawTools();
-  }
-  var terms = () => state.category === "search" ? list.terms ?? [] : [];
-  function conversationRow(c) {
-    const waited = Date.now() - c.since;
-    const lead = SUPPORT2 && unanswered(c.status) && h(
-      "span",
-      { class: "lead" },
-      h("time", { class: "sent", datetime: new Date(c.since).toISOString() }, sentDate(c.since)),
-      h("time", { class: "sent-short", "aria-hidden": "true", title: sentDate(c.since) }, sentShort(c.since)),
-      h("span", { class: `wait heat-${heat(waited)}` }, h("span", { "aria-hidden": "true" }, shortSpan(waited)), h("span", { class: "sr" }, t("Waiting {time}.", { time: longSpan(waited) })))
-    );
-    const chips = c.tags.filter((id) => !(state.category === "tag" && id === state.tag)).map(tagById).filter(Boolean).map((tg) => tagChip(tg));
-    const where = ["tag", "group", "all", "search"].includes(state.category) && c.status !== "waiting" && SUPPORT2 && h("span", { class: "badge" }, viewOf(c.status).short);
-    const pick = h("input", { type: "checkbox", class: "pick", "aria-label": t("Select {subject}", { subject: subjectOf(c.subject) }), checked: selected.has(c.id), onclick: (e) => tick(e, c) });
-    const when = !SUPPORT2 ? h("time", {}, shortDate(c.lastAt)) : c.status === "snoozed" ? h("time", { class: "wake", title: t("Comes back") }, wakeText(c.since)) : !unanswered(c.status) && h("time", {}, shortDate(c.lastAt));
-    return h("li", { class: selected.has(c.id) ? "is-picked" : "" }, pick, h(
-      "a",
-      { href: `${base()}/${c.id}`, class: `row${c.unread ? " unread" : ""}`, draggable: "true", ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
-      h(
-        "span",
-        { class: "row-text" },
-        h("span", { class: "row-top" }, h("span", { class: "row-who" }, marked(peopleNames(c.people), terms())), h("span", { class: "row-count" }, c.count > 1 && [h("span", { "aria-hidden": "true" }, String(c.count)), h("span", { class: "sr" }, t("{n} mails", { n: c.count }))]), c.unread && h("span", { class: "sr" }, t("Unread.")), when),
-        h("span", { class: "row-subject" }, marked(subjectOf(c.subject), terms())),
-        h("span", { class: "row-meta" }, where, h("span", { class: "row-mails" }, t("{n} mails", { n: c.count })), c.hasAttachments && h("span", { class: "icon icon-attach", title: t("Has attachments"), "aria-label": t("with attachment"), role: "img" }), chips)
-      ),
-      lead
-    ));
-  }
-  function folderRow(m) {
-    const role = folderRole();
-    const target = m.conversationId ? String(m.conversationId) : `m/${m.uid}`;
-    const unread = !m.seen && !m.mine;
-    const who = m.mine || role === "sent" || role === "drafts" ? t("To {names}", { names: peopleNames(m.to) || t("(no recipient)") }) : personName(m.from);
-    return h("li", {}, h("a", { href: `${base()}/${target}`, class: `row folder-row${unread ? " unread" : ""}` }, h(
-      "span",
-      { class: "row-text" },
-      h("span", { class: "row-top" }, h("span", { class: "row-who" }, who), unread && h("span", { class: "sr" }, t("Unread.")), h("time", {}, shortDate(m.receivedAt))),
-      h("span", { class: "row-subject" }, subjectOf(m.subject)),
-      m.hasAttachments && h("span", { class: "row-meta" }, h("span", { class: "icon icon-attach", title: t("Has attachments"), "aria-label": t("with attachment"), role: "img" }))
-    )));
-  }
-  async function loadScheduled(fresh = false) {
-    if (!settings?.canSchedule) return;
-    try {
-      scheduled2 = { items: (await api("GET", `scheduled${fresh ? "?fresh=true" : ""}`)).items, error: null };
-    } catch (error) {
-      scheduled2 = { ...scheduled2, error };
-    }
-    if (!ui) return;
-    const { count } = ui.links.scheduled;
-    count.textContent = scheduled2.items.length || "";
-    count.classList.toggle("alert", scheduled2.items.some((m) => isLate(m)));
-    thread?.showScheduled(scheduled2.items);
-    closeGone();
-  }
-  function closeGone() {
-    const { open } = state;
-    if (scheduled2.error || open?.folder !== SCHEDULED_FOLDER || scheduled2.items.some((m) => m.id === String(open.uid))) return;
-    if (thread?.answers) {
-      go(`${base()}/${thread.answers}`);
-      return;
-    }
-    history.replaceState(null, "", base());
-    shownAddress = base();
-    state.open = null;
-    thread = null;
-    ui.shell.classList.remove("is-reading");
-    ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
-    drawSelection();
-  }
-  function scheduledNow({ id, at: at2, warnings, conversationId = null }) {
-    const undo = { label: t("Undo"), run: () => scheduledAction("cancel", { id, conversationId }) };
-    toast(warnings.length ? `${t("Scheduled for {time}", { time: wakeText(at2) })}. ${warnings.map(serverText).join(" ")}` : t("Scheduled for {time}", { time: wakeText(at2) }), undo);
-    refresh();
-  }
-  async function scheduledAction(kind, m, anchor) {
-    const path = `scheduled/${encodeURIComponent(m.id)}`;
-    const run = async (work) => {
-      try {
-        await work();
-      } catch (error) {
-        toast(error.message);
-      }
-      refresh();
-    };
-    if (kind === "time") {
-      pickSendTime((at2) => run(async () => {
-        await api("POST", `${path}/time`, { at: at2 });
-        toast(t("Scheduled for {time}", { time: wakeText(at2) }));
-      }), m.at);
-    } else if (kind === "now") run(async () => {
-      await api("POST", `${path}/time`, { now: true });
-      toast(t("Sending…"));
-    });
-    else run(async () => {
-      const { key, kept, files, saved } = await api("DELETE", path);
-      if (saved) {
-        toast(t("Cancelled. The mail is back in Drafts."), { label: t("Open"), run: () => go(draftAddress(saved)) });
-        return;
-      }
-      toast(kept ? files ? t("Cancelled. Your text is back; attach the files again.") : t("Cancelled. Your text is back.") : key ? t("Cancelled. You have another draft there already, so this mail is only in Trash.") : t("Cancelled. The mail is in Trash."));
-      if (kept) resumeDraft(key, m.conversationId);
-    });
-  }
-  var toResume = null;
-  function resumeDraft(key, conversationId) {
-    if (key === "new") {
-      go(`${base()}/new`);
-      return;
-    }
-    if (key.startsWith("mails:")) {
-      showNewMail({ to: [], draft: key });
-      return;
-    }
-    if (key.startsWith("new:")) {
-      showNewMail({ to: key.slice(4).split(",") });
-      return;
-    }
-    if (!conversationId) return;
-    if (thread?.data?.id === conversationId) {
-      thread.resumeReply(key);
-      return;
-    }
-    toResume = { key, conversationId };
-    go(`${base()}/${conversationId}`);
-  }
-  var FOLDERS_OPEN = "eunite-inbox-more-folders";
-  async function loadFolders() {
-    try {
-      folders = (await api("GET", "folders")).items;
-      foldersLoaded = true;
-    } catch {
-      return;
-    }
-    drawFolders();
-    loadInboxTotal();
-  }
-  var inboxTotal = null;
-  var inboxAsked = 0;
-  var showInboxTotal = () => {
-    for (const el of document.querySelectorAll(".inbox-total")) el.textContent = inboxTotal === null ? "" : inboxTotal.toLocaleString(lang());
-  };
-  var inboxLater = null;
-  async function loadInboxTotal() {
-    if (!ui || !folders.some((f) => f.role === "inbox")) return;
-    const wait = inboxAsked + 2e3 - Date.now();
-    if (wait > 0) {
-      inboxLater ??= setTimeout(() => {
-        inboxLater = null;
-        loadInboxTotal();
-      }, wait);
-      return;
-    }
-    inboxAsked = Date.now();
-    try {
-      inboxTotal = (await api("GET", "folders/counts")).inbox;
-    } catch {
-      return;
-    }
-    showInboxTotal();
-  }
-  function drawFolders() {
-    if (!ui) return;
-    const order = ["inbox", "sent", "drafts", "junk", "trash", "archive"];
-    const known = folders.filter((f) => f.role).sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
-    const own = folders.filter((f) => !f.role).sort((a, b) => a.path.localeCompare(b.path));
-    const ICONS = { inbox: "inbox", sent: "send", drafts: "edit", junk: "spam", trash: "trash", archive: "archive" };
-    const item = (f) => {
-      const link = h(
-        "a",
-        { href: `#/folder/${encodeURIComponent(f.path)}`, class: "nav-item small-item folder-item", title: folderName(f), onclick: closeDrawer },
-        icon(ICONS[f.role] ?? "folder"),
-        h("span", { class: "nav-label" }, folderName(f)),
-        f.role === "inbox" && h("span", { class: "count inbox-total" })
-      );
-      if (state.category === "folder" && state.folder === f.path) link.setAttribute("aria-current", "page");
-      return h("li", {}, link);
-    };
-    let open = localStorage.getItem(FOLDERS_OPEN) === "open";
-    const ownList = h("ul", { class: "own-folders", id: "own-folders", hidden: !open }, own.map(item));
-    const toggle = own.length > 0 && h("button", { type: "button", class: "nav-item small-item more-folders", "aria-expanded": String(open), "aria-controls": "own-folders", onclick: () => {
-      open = !open;
-      ownList.hidden = !open;
-      toggle.setAttribute("aria-expanded", String(open));
-      toggle.querySelector(".nav-label").textContent = open ? t("Fewer folders") : t("More folders ({n})", { n: own.length });
-      try {
-        localStorage.setItem(FOLDERS_OPEN, open ? "open" : "closed");
-      } catch {
-      }
-    } }, icon("folder"), h("span", { class: "nav-label" }, open ? t("Fewer folders") : t("More folders ({n})", { n: own.length })));
-    ui.folderList.replaceChildren(...known.map(item), toggle ? h("li", {}, toggle, ownList) : "");
-    showInboxTotal();
-    if (state.category === "folder" && list.loaded) drawList();
-  }
-  var appDown = false;
-  var downTimer = 0;
-  function appReachable(up) {
-    clearTimeout(downTimer);
-    if (up) {
-      appDown = false;
-      drawBanner();
-      return;
-    }
-    downTimer = setTimeout(() => {
-      appDown = true;
-      drawBanner();
-    }, 4e3);
-  }
-  function drawBanner() {
-    if (!ui) return;
-    ui.banner.hidden = online && !appDown;
-    ui.banner.textContent = appDown ? t("No connection to eUnite Inbox. Trying again…") : t("The mail server is not reachable. Reconnecting… New mail may be missing until then.");
-  }
-  var DRAG_TYPE = "application/x-eunite-conversation";
-  var DROP_TARGETS = ["waiting", "done", "other"];
-  function startDrag(event, c) {
-    dragged = c;
-    const { dataTransfer } = event;
-    dataTransfer.clearData();
-    dataTransfer.setData(DRAG_TYPE, String(c.id));
-    dataTransfer.setData("text/plain", subjectOf(c.subject));
-    dataTransfer.effectAllowed = "move";
-    const ghost = h("div", { class: "drag-ghost" }, subjectOf(c.subject));
-    document.body.append(ghost);
-    dataTransfer.setDragImage(ghost, 16, 16);
-    setTimeout(() => ghost.remove());
-    event.currentTarget.classList.add("is-dragged");
-    ui.shell.classList.add("dragging");
-  }
-  function endDrag(event) {
-    dragged = null;
-    event.currentTarget.classList.remove("is-dragged");
-    ui?.shell.classList.remove("dragging");
-    for (const el of ui?.shell.querySelectorAll(".drop-over") ?? []) el.classList.remove("drop-over");
-  }
-  var OPEN_FOLDERS = "eunite-inbox-open-folders";
-  var FOLDER_TYPE = "application/x-eunite-folder";
-  var movingFolder = null;
-  var openFolders = (() => {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(OPEN_FOLDERS)) ?? []);
-    } catch {
-      return /* @__PURE__ */ new Set();
-    }
-  })();
-  var keepOpen = () => {
-    try {
-      localStorage.setItem(OPEN_FOLDERS, JSON.stringify([...openFolders]));
-    } catch {
-    }
-  };
-  function revealFolder(id) {
-    const above = folderPath(userFolders2, id).slice(0, -1).filter((f) => !openFolders.has(f.id));
-    if (!above.length) return;
-    for (const f of above) openFolders.add(f.id);
-    keepOpen();
-    drawUserFolders();
-  }
-  async function loadUserFolders() {
-    try {
-      userFolders2 = await sidebarItems("user-folders");
-    } catch {
-      return;
-    }
-    drawUserFolders();
-    if (state.category === "filed" && list.loaded) drawList();
-  }
-  function drawUserFolders() {
-    if (!ui) return;
-    const listEl = ui.userFolderList;
-    const focused = listEl.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-    const row = (folder, depth, children) => {
-      const id = folder?.id ?? 0;
-      const name = folder?.name ?? t("Unfiled");
-      const link = h(
-        "a",
-        { href: `#/my-folder/${id}`, class: "nav-item tag-item folder-row-item", title: folder ? folderTitle(userFolders2, id) : t("Conversations in no folder"), "data-focus": `link-${id}`, "data-folder": String(id), onclick: closeDrawer, draggable: "false" },
-        folderIcon(folder),
-        h("span", { class: "nav-label" }, name),
-        h("span", { class: "count" }, list.folderCounts?.[id] || "")
-      );
-      if (state.category === "filed" && state.filed === id) link.setAttribute("aria-current", "page");
-      const open = openFolders.has(id);
-      const toggle = children && h("button", {
-        type: "button",
-        class: "folder-toggle",
-        "data-focus": `toggle-${id}`,
-        "aria-expanded": String(open),
-        "aria-label": t("Folders inside {name}", { name }),
-        onclick: () => {
-          if (open) openFolders.delete(id);
-          else openFolders.add(id);
-          keepOpen();
-          drawUserFolders();
-        }
-      }, icon("chevron"));
-      const more = folder && h("button", {
-        type: "button",
-        class: "icon-button small tag-more",
-        "data-focus": `more-${id}`,
-        title: t("Options for {name}", { name }),
-        "aria-label": t("Options for folder {name}", { name }),
-        onclick: (e) => openMenu(e.currentTarget, t("Folder {name}", { name }), [
-          folderPath(userFolders2, id).length < 8 && { label: t("New folder inside"), icon: "plus", run: () => newFolder(id) },
-          { label: t("Edit folder"), icon: "edit", run: () => changeFolder(folder) },
-          ...folderSteps(folder),
-          { label: t("Move to…"), icon: "folder", run: () => moveUserFolder(folder) },
-          { label: t("Delete folder"), icon: "trash", danger: true, run: () => removeFolder(folder) }
-        ].filter(Boolean))
-      }, icon("more"));
-      const li = indent(h("li", {}, toggle, link, more), depth);
-      acceptIntoFolder(li, folder);
-      if (folder) {
-        li.draggable = true;
-        li.addEventListener("dragstart", (e) => {
-          movingFolder = id;
-          e.dataTransfer.setData(FOLDER_TYPE, String(id));
-          e.dataTransfer.effectAllowed = "move";
-          li.classList.add("is-moving");
-        });
-        li.addEventListener("dragend", () => {
-          movingFolder = null;
-          li.classList.remove("is-moving");
-          for (const x of listEl.querySelectorAll(".drop-before, .drop-after")) x.classList.remove("drop-before", "drop-after");
-        });
-      }
-      return li;
-    };
-    listEl.replaceChildren(row(null, 0, false), ...folderTree(userFolders2, openFolders).map((x) => row(x.folder, x.depth - 1, x.children)));
-    if (focused) listEl.querySelector(`[data-focus="${focused}"]`)?.focus();
-  }
-  var levelOf = (parent) => userFolders2.filter((f) => f.parent === parent);
-  async function orderFolders(parent, level) {
-    let at2 = 0;
-    userFolders2 = userFolders2.map((f) => f.parent === parent ? level[at2++] : f);
-    drawUserFolders();
-    try {
-      await putOrder("user-folders/order", { parent, ids: level.map((f) => f.id) });
-    } catch (error) {
-      toast(error.message);
-      await loadUserFolders();
-    }
-  }
-  function folderSteps(folder) {
-    const level = levelOf(folder.parent);
-    const at2 = level.findIndex((f) => f.id === folder.id);
-    const to = (i) => () => {
-      const next = level.slice();
-      next.splice(i, 0, next.splice(at2, 1)[0]);
-      return orderFolders(folder.parent, next);
-    };
-    return [
-      at2 > 0 && { label: t("Move up"), icon: "up", run: to(at2 - 1) },
-      at2 < level.length - 1 && { label: t("Move down"), icon: "down", run: to(at2 + 1) }
-    ].filter(Boolean);
-  }
-  function acceptIntoFolder(li, folder) {
-    const link = li.querySelector("a");
-    const folderId = folder?.id ?? null;
-    const clear = () => {
-      link.classList.remove("drop-over");
-      for (const x of ui.userFolderList.querySelectorAll(".drop-before, .drop-after")) x.classList.remove("drop-before", "drop-after");
-    };
-    const kind = (e) => {
-      if (dragged && e.dataTransfer.types.includes(DRAG_TYPE)) return "inside";
-      const moving2 = movingFolder && e.dataTransfer.types.includes(FOLDER_TYPE) && userFolders2.find((f) => f.id === movingFolder);
-      if (!moving2 || moving2.id === folderId) return null;
-      if (folder && moving2.parent === folder.parent) {
-        const box = li.getBoundingClientRect();
-        const part = (e.clientY - box.top) / box.height;
-        if (part < 0.3) return "before";
-        if (part > 0.7) return "after";
-      }
-      return canMove(userFolders2, moving2.id, folderId) ? "inside" : null;
-    };
-    const lastInside = () => {
-      let last = li;
-      while (last.nextElementSibling && Number(last.nextElementSibling.style.getPropertyValue("--depth")) > Number(li.style.getPropertyValue("--depth"))) last = last.nextElementSibling;
-      return last;
-    };
-    li.addEventListener("dragover", (e) => {
-      const what = kind(e);
-      clear();
-      if (!what) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
-      if (what === "inside") link.classList.add("drop-over");
-      else if (what === "before") li.classList.add("drop-before");
-      else lastInside().classList.add("drop-after");
-    });
-    li.addEventListener("dragleave", (e) => {
-      if (!li.contains(e.relatedTarget)) clear();
-    });
-    li.addEventListener("drop", async (e) => {
-      const what = kind(e);
-      clear();
-      if (!what) return;
-      e.preventDefault();
-      if (dragged) {
-        const c = dragged;
-        dragged = null;
-        fileConversations(selected.has(c.id) ? chosen() : [c], folderId);
-        return;
-      }
-      const moving2 = userFolders2.find((f) => f.id === movingFolder);
-      movingFolder = null;
-      if (what !== "inside") {
-        const level = levelOf(folder.parent).filter((f) => f.id !== moving2.id);
-        level.splice(level.findIndex((f) => f.id === folder.id) + (what === "after" ? 1 : 0), 0, moving2);
-        await orderFolders(folder.parent, level);
-        return;
-      }
-      try {
-        await api("PATCH", `user-folders/${moving2.id}`, { parent: folderId });
-      } catch (error) {
-        toast(error.message);
-      }
-      if (folderId) openFolders.add(folderId);
-      keepOpen();
-      await loadUserFolders();
-    });
-  }
-  async function newFolder(parent) {
-    const folder = await editFolder({ parent, folders: userFolders2 });
-    if (!folder) return null;
-    if (parent) openFolders.add(parent);
-    keepOpen();
-    toast(t("Folder “{name}” created", { name: folder.name }));
-    await loadUserFolders();
-    return folder;
-  }
-  async function changeFolder(folder) {
-    if (await editFolder({ folder, folders: userFolders2 })) await loadUserFolders();
-  }
-  async function moveUserFolder(folder) {
-    if (!await moveFolderDialog(folder, userFolders2)) return;
-    await loadUserFolders();
-    revealFolder(folder.id);
-  }
-  async function removeFolder(folder) {
-    const gone2 = state.category === "filed" && folderPath(userFolders2, state.filed).some((f) => f.id === folder.id);
-    if (!await deleteFolder(folder, userFolders2)) return;
-    toast(t("Folder “{name}” deleted", { name: folder.name }));
-    await loadUserFolders();
-    if (gone2) go(`#/my-folder/${folder.parent ?? 0}`);
-    else refresh();
-  }
-  async function fileConversations(items, folderId) {
-    const moved = items.filter((c) => (c.userFolder ?? null) !== folderId);
-    if (!moved.length) return;
-    const file = (ids, folder) => api("PUT", "conversations/folder", { ids, folder });
-    try {
-      await file(moved.map((c) => c.id), folderId);
-    } catch (error) {
-      toast(error.message);
-      return;
-    }
-    selected.clear();
-    const undo = async () => {
-      const before = /* @__PURE__ */ new Map();
-      for (const c of moved) before.set(c.userFolder ?? null, [...before.get(c.userFolder ?? null) ?? [], c.id]);
-      try {
-        for (const [folder, ids] of before) await file(ids, folder);
-      } catch (error) {
-        toast(error.message);
-      }
-      refresh();
-    };
-    toast(t("{n} conversations moved to {where}", { n: moved.length, where: folderTitle(userFolders2, folderId) }), { label: t("Undo"), run: undo });
-    if (state.category === "filed" && moved.some((c) => c.id === state.open?.id)) go(base());
-    refresh();
-  }
-  function chooseFolder(anchor, items) {
-    const places = new Set(items.map((c) => c.userFolder ?? 0));
-    pickFolder(anchor, {
-      folders: userFolders2,
-      current: places.size === 1 ? [...places][0] : void 0,
-      onPick: (id) => fileConversations(items, id),
-      onCreate: () => newFolder(null)
-    });
-  }
-  var ORDER_TYPE = "application/x-eunite-order";
-  var moving = null;
-  async function saveOrder(path, next, reload) {
-    try {
-      await putOrder(`${path}/order`, { ids: next.map((x) => x.id) });
-    } catch (error) {
-      toast(error.message);
-      await reload();
-    }
-  }
-  function moveItems(item, items, apply, path) {
-    const all = items();
-    const at2 = all.findIndex((x) => x.id === item.id);
-    const to = (i) => () => {
-      const next = all.slice();
-      next.splice(i, 0, next.splice(at2, 1)[0]);
-      apply(next);
-      return saveOrder(path, next, path === "groups" ? loadGroups : loadTags);
-    };
-    return [
-      at2 > 0 && { label: t("Move up"), icon: "up", run: to(at2 - 1) },
-      at2 < all.length - 1 && { label: t("Move down"), icon: "down", run: to(at2 + 1) }
-    ].filter(Boolean);
-  }
-  function reorderable(listEl, kind, items, apply, path) {
-    const clear = () => {
-      for (const li of listEl.querySelectorAll(".drop-before, .drop-after")) li.classList.remove("drop-before", "drop-after");
-    };
-    for (const li of listEl.querySelectorAll("li[data-id]")) {
-      li.draggable = true;
-      li.addEventListener("dragstart", (e) => {
-        moving = { kind, id: Number(li.dataset.id) };
-        e.dataTransfer.setData(ORDER_TYPE, String(moving.id));
-        e.dataTransfer.effectAllowed = "move";
-        li.classList.add("is-moving");
-      });
-      li.addEventListener("dragend", () => {
-        moving = null;
-        li.classList.remove("is-moving");
-        clear();
-      });
-      li.addEventListener("dragover", (e) => {
-        if (!moving || moving.kind !== kind || moving.id === Number(li.dataset.id)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-        const box = li.getBoundingClientRect();
-        const after = e.clientY > box.top + box.height / 2;
-        clear();
-        li.classList.add(after ? "drop-after" : "drop-before");
-      });
-      li.addEventListener("dragleave", (e) => {
-        if (!li.contains(e.relatedTarget)) li.classList.remove("drop-before", "drop-after");
-      });
-      li.addEventListener("drop", (e) => {
-        if (!moving || moving.kind !== kind) return;
-        e.preventDefault();
-        const after = li.classList.contains("drop-after");
-        const dragging = moving.id;
-        moving = null;
-        clear();
-        const target = Number(li.dataset.id);
-        if (dragging === target) return;
-        const rest = items().filter((x) => x.id !== dragging);
-        const moved = items().find((x) => x.id === dragging);
-        if (!moved) return;
-        rest.splice(rest.findIndex((x) => x.id === target) + (after ? 1 : 0), 0, moved);
-        apply(rest);
-        saveOrder(path, rest, path === "groups" ? loadGroups : loadTags);
-      });
-    }
-  }
-  function acceptDrops(element, to) {
-    const accepts = (e) => dragged && dragged.status !== to && e.dataTransfer.types.includes(DRAG_TYPE);
-    element.addEventListener("dragover", (e) => {
-      if (!accepts(e)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
-      element.classList.add("drop-over");
-    });
-    element.addEventListener("dragleave", () => element.classList.remove("drop-over"));
-    element.addEventListener("drop", (e) => {
-      if (!accepts(e)) return;
-      e.preventDefault();
-      element.classList.remove("drop-over");
-      const c = dragged;
-      dragged = null;
-      move(c, to);
-    });
-  }
-  var newMail = () => go(`${state.category === "search" ? `#/${HOME}` : base()}/new`);
-  var chosen = () => list.items.filter((c) => selected.has(c.id));
-  function syncPicks() {
-    [...ui.rows.children].forEach((li, i) => {
-      const c = list.items[i];
-      const box = li.querySelector(".pick");
-      if (!c || !box) return;
-      const on = selected.has(c.id);
-      li.classList.toggle("is-picked", on);
-      box.checked = on;
-    });
-    drawTools();
-  }
-  function tick(event, c) {
-    const at2 = list.items.findIndex((x) => x.id === c.id);
-    const on = event.target.checked;
-    if (event.shiftKey && lastTicked !== null) {
-      const [from, to] = [lastTicked, at2].sort((a, b) => a - b);
-      for (const x of list.items.slice(from, to + 1)) {
-        if (on) selected.add(x.id);
-        else selected.delete(x.id);
-      }
-    } else if (on) selected.add(c.id);
-    else selected.delete(c.id);
-    lastTicked = at2;
-    syncPicks();
-  }
-  function drawTools() {
-    const filtered = state.filters.unread || state.filters.attachments;
-    const shown = state.category !== "folder" && state.category !== "scheduled" && list.loaded && (list.items.length > 0 || filtered || state.category === "search" && Array.isArray(list.server) && list.server.length > 0);
-    ui.tools.hidden = !shown;
-    if (!shown) return;
-    const n = selected.size;
-    const all = h("input", {
-      type: "checkbox",
-      "aria-label": t("Select all conversations in the list"),
-      checked: n > 0 && n === list.items.length,
-      onchange: (e) => {
-        selected.clear();
-        lastTicked = null;
-        if (e.target.checked) for (const c of list.items) selected.add(c.id);
-        syncPicks();
-      }
-    });
-    all.indeterminate = n > 0 && n < list.items.length;
-    const moveTargets = [["waiting", t("Move to Waiting")], ["other", t("Move to Other")]].filter(([to]) => to !== state.category);
-    ui.tools.replaceChildren(all, ...n ? [
-      h("span", { class: "picked-count" }, t("{n} selected", { n })),
-      SUPPORT2 && state.category !== "done" && h("button", { type: "button", class: "tool", onclick: () => bulkMove("done") }, t("Mark done")),
-      SUPPORT2 && h("button", { type: "button", class: "tool", "aria-haspopup": "true", onclick: (e) => openMenu(e.currentTarget, t("Move to"), moveTargets.map(([to, label]) => ({ label, run: () => bulkMove(to) }))) }, t("Move to…")),
-      h("button", { type: "button", class: "tool", "aria-haspopup": "dialog", onclick: (e) => bulkTags(e.currentTarget) }, t("Tags")),
-      h("button", { type: "button", class: "tool tool-folder", "aria-haspopup": "dialog", onclick: (e) => chooseFolder(e.currentTarget, chosen()) }, t("Folder")),
-      h("button", { type: "button", class: "tool", "aria-haspopup": "dialog", title: t("Forward the selected conversations in one mail"), onclick: bulkForward }, t("Forward")),
-      h("button", { type: "button", class: "tool tool-more", "aria-haspopup": "true", "aria-label": t("More actions"), title: t("More actions"), onclick: (e) => openMenu(e.currentTarget, t("More actions"), [
-        { label: t("Mark as read"), run: () => bulkRead(true) },
-        { label: t("Mark as unread"), run: () => bulkRead(false) },
-        SUPPORT2 && { label: t("Snooze…"), icon: "snooze", run: () => snoozeMenu(ui.tools.querySelector(".tool-more"), (until) => bulkMove("snoozed", until)) },
-        { label: t("Report spam"), icon: "spam", run: () => bulkMail("junk") },
-        { label: t("Delete"), icon: "trash", danger: true, run: () => bulkMail("trash") },
-        { label: t("Clear selection"), run: () => {
-          selected.clear();
-          syncPicks();
-        } }
-      ].filter(Boolean)) }, icon("more"))
-    ] : filterButtons());
-  }
-  function filterButtons() {
-    const { filters } = state;
-    const shown = listKey(state);
-    const oldestFirst = usual(shown) === "oldest" !== filters.reverse;
-    const toggle = (key, label, extra = {}) => h("button", {
-      type: "button",
-      class: "tool filter",
-      "aria-pressed": String(!!filters[key]),
-      ...extra,
-      onclick: () => {
-        if (key === "reverse") keepOrder(settings.email, shown, oldestFirst ? "newest" : "oldest");
-        state.filters = { ...filters, [key]: !filters[key] };
-        state.limit = PAGE;
-        loadList();
-      }
-    }, label);
-    return [h(
-      "span",
-      { class: "filters", role: "group", "aria-label": t("Show and sort") },
-      toggle("unread", t("Unread")),
-      toggle("attachments", icon("attach"), { "aria-label": t("With attachments"), title: t("With attachments") }),
-      toggle("reverse", [icon(oldestFirst ? "sort-up" : "sort-down"), oldestFirst ? t("Oldest first") : t("Newest first")], { "aria-label": oldestFirst ? t("Sort: oldest first. Click to turn around.") : t("Sort: newest first. Click to turn around."), "aria-pressed": null })
-    )];
-  }
-  var undoTo = (c) => c.reason === "manual" && c.status !== "responded" && !(c.status === "snoozed" && c.since <= Date.now()) ? c.status : "auto";
-  var undoUntil = (c) => c.status === "snoozed" ? c.since : void 0;
-  var MOVED_MANY = { done: "{n} conversations marked done", waiting: "{n} conversations moved to Waiting", other: "{n} conversations moved to Other", snoozed: "{n} conversations snoozed" };
-  async function bulkMove(to, until) {
-    const items = chosen().filter((c) => c.status !== to || to === "snoozed");
-    if (!items.length) return;
-    const results = await Promise.allSettled(items.map((c) => api("POST", `conversations/${c.id}/move`, { to, lastId: c.lastId, until })));
-    const moved = items.filter((_, i) => results[i].status === "fulfilled");
-    const failed = items.length - moved.length;
-    selected.clear();
-    const undo = async () => {
-      await Promise.allSettled(moved.map((c) => api("POST", `conversations/${c.id}/move`, { to: undoTo(c), lastId: c.lastId, until: undoUntil(c) })));
-      refresh();
-    };
-    toast(`${t(MOVED_MANY[to], { n: moved.length })}${failed ? `. ${t("{n} could not be moved.", { n: failed })}` : ""}`, moved.length ? { label: t("Undo"), run: undo } : void 0);
-    if (state.open?.id && moved.some((c) => c.id === state.open.id) && state.category !== "all") go(base());
-    refresh();
-  }
-  var MAIL_MOVED = { trash: "Moved to Trash", junk: "Reported as spam", inbox: "Moved to the inbox", delete: "Deleted for good" };
-  async function moveMail(target, to) {
-    try {
-      const { moved } = await api("POST", "mail/move", { ...target, to });
-      const back = moved.length && moved.every((m) => m.uid) ? async () => {
-        const groups3 = /* @__PURE__ */ new Map();
-        for (const m of moved) groups3.set(m.from, [...groups3.get(m.from) ?? [], { folder: m.folder, uid: m.uid }]);
-        try {
-          for (const [from, items] of groups3) await api("POST", "mail/move", { items, to: from });
-        } catch (error) {
-          toast(error.message);
-        }
-        refresh();
-      } : null;
-      toast(t(MAIL_MOVED[to] ?? "Moved"), back ? { label: t("Undo"), run: back } : void 0);
-      loadFolders();
-      return true;
-    } catch (error) {
-      toast(error.message);
-      return false;
-    }
-  }
-  var confirmForever = () => new Promise((resolve) => {
-    let yes = false;
-    openDialog({
-      title: t("Delete this mail for good?"),
-      body: h("p", {}, t("It is removed from the mail server and cannot be brought back.")),
-      submit: t("Delete for good"),
-      danger: true,
-      onSubmit: () => {
-        yes = true;
-      },
-      onClose: () => resolve(yes)
-    });
-  });
-  async function mailAction(kind, data) {
-    const to = { delete: "trash", spam: "junk", notspam: "inbox", restore: "inbox", forever: "delete" }[kind];
-    if (to === "delete" && !await confirmForever()) return;
-    const whole = !!data.status;
-    if (!await moveMail(whole ? { ids: [data.id] } : { items: data.messages.map((m) => ({ folder: m.folder, uid: m.uid })) }, to)) return;
-    if (whole && state.category !== "folder") openNext(data.id);
-    else {
-      go(base());
-      refresh();
-    }
-  }
-  async function bulkMail(to) {
-    const ids = chosen().map((c) => c.id);
-    selected.clear();
-    if (await moveMail({ ids }, to) && state.open?.id && ids.includes(state.open.id)) go(base());
-    refresh();
-  }
-  async function bulkForward() {
-    const items = chosen();
-    if (!items.length) return;
-    const ids = items.map((c) => c.id);
-    let mails;
-    try {
-      ({ items: mails } = await api("POST", "conversations/mails", { ids }));
-    } catch (error) {
-      toast(error.message);
-      return;
-    }
-    showNewMail({
-      to: [],
-      mails,
-      title: t("Forward {n} mails", { n: mails.length }),
-      draft: `mails:${[...ids].sort((a, b) => a - b).join(",")}`,
-      subject: `${forwarded(items[0].subject)}${items.length > 1 ? ` (+${items.length - 1} more)` : ""}`,
-      // goes to clients, so English
-      onGone: () => {
-        selected.clear();
-        syncPicks();
-      }
-    });
-  }
-  async function bulkRead(seen) {
-    const ids = chosen().map((c) => c.id);
-    try {
-      await api("POST", "conversations/read", { ids, seen });
-      toast(seen ? t("{n} conversations marked read", { n: ids.length }) : t("{n} conversations marked unread", { n: ids.length }));
-    } catch (error) {
-      toast(error.message);
-    }
-    selected.clear();
-    refresh();
-  }
-  function bulkTags(anchor) {
-    const items = chosen();
-    const onAll = tags2.filter((tg) => items.every((c) => c.tags.includes(tg.id))).map((tg) => tg.id);
-    let current = new Set(onAll);
-    pickTags(anchor, {
-      tags: tags2,
-      selected: onAll,
-      onCreate: (name) => newTag(name),
-      async onChange(ids) {
-        const next = new Set(ids);
-        const added = [...next].filter((id) => !current.has(id));
-        const removed = [...current].filter((id) => !next.has(id));
-        try {
-          await Promise.all(chosen().map((c) => {
-            const set = new Set(c.tags);
-            for (const id of added) set.add(id);
-            for (const id of removed) set.delete(id);
-            return api("PUT", `conversations/${c.id}/tags`, { tags: [...set] });
-          }));
-          current = next;
-          await loadList();
-        } catch (error) {
-          toast(error.message);
-          throw error;
-        }
-      }
-    });
-  }
-  async function toggleUnread(c) {
-    const seen = !!c.unread;
-    try {
-      await api("POST", "conversations/read", { ids: [c.id], seen });
-      toast(seen ? t("Marked read") : t("Marked unread"));
-      if (!seen) go(base());
-      refresh();
-    } catch (error) {
-      toast(error.message);
-    }
-  }
-  async function checkArrivals() {
-    if (!ui) return;
-    let lists;
-    try {
-      lists = await Promise.all((SUPPORT2 ? ["new", "waiting"] : ["all"]).map((category) => api("GET", `conversations?category=${category}&limit=50`)));
-    } catch {
-      return;
-    }
-    const data = { items: lists.flatMap((d) => d.items), loadingOlder: lists.some((d) => d.loadingOlder) };
-    const unread = data.items.filter((c) => c.unread);
-    const before = knownWaiting;
-    knownWaiting = new Set(unread.map((c) => c.id));
-    if (!before || data.loadingOlder || notifyPref("enabled") !== "on") return;
-    const newOnly = SUPPORT2 && notifyPref("about") === "new";
-    const fresh = unread.filter((c) => !before.has(c.id) && (!newOnly || c.status === "new"));
-    if (!fresh.length) return;
-    if (notifyPref("focused") !== "on" && document.hasFocus() && document.visibilityState === "visible") return;
-    showNotice(fresh, {}, () => go(`#/${SUPPORT2 ? fresh[0].status : "all"}/${fresh[0].id}`));
-  }
-  function step(delta) {
-    const items = state.category === "search" ? [] : list.items;
-    if (!items.length) return false;
-    const at2 = items.findIndex((c) => c.id === state.open?.id);
-    const next = items[at2 < 0 ? delta > 0 ? 0 : items.length - 1 : Math.min(items.length - 1, Math.max(0, at2 + delta))];
-    go(`${base()}/${next.id}`);
-    requestAnimationFrame(() => ui.rows.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }));
-  }
-  function focusRow(delta) {
-    const row = document.activeElement?.closest?.(".rows li");
-    if (!row || document.activeElement.tagName !== "A") return false;
-    const next = delta > 0 ? row.nextElementSibling : row.previousElementSibling;
-    next?.querySelector("a")?.focus();
   }
   installShortcuts({
     d: () => step(1),
@@ -7181,367 +7616,45 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     ArrowDown: () => focusRow(1),
     ArrowUp: () => focusRow(-1),
     x: () => {
-      const c = list.items.find((x) => x.id === state.open?.id);
+      const c = app.list.items.find((x) => x.id === app.state.open?.id);
       if (!c) return false;
       if (selected.has(c.id)) selected.delete(c.id);
       else selected.add(c.id);
       syncPicks();
     },
-    g: () => !SUPPORT2 ? false : selected.size ? bulkMove("done") : thread?.data?.status && thread.data.status !== "done" ? move(thread.data, "done") : false,
-    w: () => thread?.data?.status ? toggleUnread({ ...thread.data, unread: false }) : false,
-    r: () => thread ? thread.write("reply") : false,
-    a: () => thread ? thread.write("all") : false,
-    f: () => selected.size ? bulkForward() : thread ? thread.write("forward") : false,
+    g: () => !SUPPORT2 ? false : selected.size ? bulkMove("done") : app.thread?.data?.status && app.thread.data.status !== "done" ? move(app.thread.data, "done") : false,
+    w: () => app.thread?.data?.status ? toggleUnread({ ...app.thread.data, unread: false }) : false,
+    r: () => app.thread ? app.thread.write("reply") : false,
+    a: () => app.thread ? app.thread.write("all") : false,
+    f: () => selected.size ? bulkForward() : app.thread ? app.thread.write("forward") : false,
     c: () => newMail(),
     v: () => {
-      const button = selected.size ? ui.tools.querySelector(".tool-folder") : thread?.data?.status ? thread.folderButton : null;
+      const button = selected.size ? app.ui.tools.querySelector(".tool-folder") : app.thread?.data?.status ? app.thread.folderButton : null;
       if (!button) return false;
       button.click();
     },
-    s: () => ui.search.focus(),
+    s: () => app.ui.search.focus(),
     q: () => showShortcuts()
-  }, () => !!ui);
-  function drawLastFetch() {
-    if (!ui) return;
-    const ago = lastSync ? Date.now() - lastSync : null;
-    ui.lastFetch.textContent = ago === null ? t("Not fetched yet") : t("Last fetch: {when}", { when: ago < 6e4 ? t("just now") : shortSpan(ago) });
-    ui.lastFetch.title = lastSync ? new Date(lastSync).toLocaleString(dateLocale()) : "";
-  }
-  setInterval(drawLastFetch, 15e3);
-  async function fetchNow() {
-    const button = ui.fetch;
-    if (button.getAttribute("aria-busy")) return;
-    button.setAttribute("aria-busy", "true");
-    try {
-      const [result] = await Promise.all([api("POST", "sync"), new Promise((r) => setTimeout(r, 500))]);
-      lastSync = result.lastSync;
-      drawLastFetch();
-      await refresh();
-    } catch (error) {
-      toast(error.message);
-    } finally {
-      button.removeAttribute("aria-busy");
-    }
-  }
-  function resultRow(m) {
-    const target = m.conversationId ? String(m.conversationId) : `${m.folder.split("/").map(encodeURIComponent).join("/")}/${m.uid}`;
-    return h("li", {}, h("a", { href: `${base()}/${target}`, class: "row" }, h(
-      "span",
-      { class: "row-text" },
-      h("span", { class: "row-top" }, h("span", { class: "row-who" }, marked(m.mine ? t("To {names}", { names: peopleNames(m.to) }) : personName(m.from), terms())), h("time", {}, shortDate(m.receivedAt))),
-      h("span", { class: "row-subject" }, marked(subjectOf(m.subject), terms())),
-      m.excerpt && h("span", { class: "row-excerpt" }, marked(m.excerpt, terms()))
-    )));
-  }
-  function scoped(text) {
-    if (!text || scopeOf(text)) return text;
-    const group = state.category === "group" && groupById(state.group);
-    const tag = state.category === "tag" && tagById(state.tag);
-    if (group) return `group:${quoteValue(group.name)} ${text}`;
-    if (tag) return `tag:${quoteValue(tag.name)} ${text}`;
-    return text;
-  }
-  var searchLists = () => ({
-    categories: SUPPORT2 ? [...Object.entries(CATEGORIES2).map(([key, c]) => [key, c.short]), ["snoozed", SNOOZED2.short]] : [],
-    groups: groups2.map((g) => g.name),
-    tags: tags2.map((tg) => tg.name)
-  });
-  function scopeRow(scope) {
-    const where = [
-      scope.group && t("the group “{name}”", { name: scope.group }),
-      scope.tag && t("the tag “{name}”", { name: scope.tag }),
-      scope.in && t("“{name}”", { name: viewOf(scope.in)?.name ?? scope.in })
-    ].filter(Boolean).join(", ");
-    const all = withoutScope(state.query).trim();
-    return h(
-      "li",
-      { class: "section-head search-scope" },
-      h("span", {}, t("Searching in {where} only.", { where })),
-      all.length >= 2 && h("button", { type: "button", class: "link", onclick: () => go(`#/search/${encodeURIComponent(all)}`) }, t("Search all mail"))
-    );
-  }
-  function serverShown() {
-    if (!Array.isArray(list.server)) return [];
-    const { unread, attachments, reverse } = state.filters;
-    const kept = list.server.filter((m) => (!unread || !m.seen && !m.mine) && (!attachments || m.hasAttachments));
-    return reverse ? [...kept].reverse() : kept;
-  }
-  function drawSelection() {
-    for (const a of ui.rows.querySelectorAll("a")) {
-      if (state.open && a.getAttribute("href") === location.hash) a.setAttribute("aria-current", "true");
-      else a.removeAttribute("aria-current");
-    }
-  }
-  var placeholder = (text) => h("p", { class: "placeholder" }, text);
-  async function showOpen() {
-    thread = null;
-    const { open } = state;
-    if (!open) {
-      closeNewMail();
-      ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
-      return;
-    }
-    if (open.compose) {
-      ui.reading.replaceChildren(placeholder(t("Choose a conversation to read it.")));
-      showNewMail();
-      return;
-    }
-    closeNewMail();
-    const view = new ThreadView({ settings: { ...settings, support: SUPPORT2 }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onSaved: draftSaved, onContinue: continueDraft, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => userFolders2.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? "scheduled" : folders.find((f) => f.path === open.folder)?.role ?? null });
-    thread = view;
-    ui.reading.replaceChildren(placeholder(t("Loading…")));
-    try {
-      const data = open.id ? await api("GET", `conversations/${open.id}`) : await loadSingle(open);
-      if (thread !== view) return;
-      view.update(data);
-      view.showScheduled(scheduled2.items);
-      ui.reading.replaceChildren(view.element);
-      ui.reading.scrollTop = 0;
-      view.title.focus({ preventScroll: true });
-      if (toResume && toResume.conversationId === open.id) view.resumeReply(toResume.key);
-      toResume = null;
-    } catch (error) {
-      if (thread === view && ui) ui.reading.replaceChildren(h("div", { class: "placeholder" }, h("p", {}, error.message), h("button", { type: "button", onclick: () => go(base()) }, t("Back to list"))));
-    }
-  }
-  async function loadSingle(ref) {
-    const mail = await api("GET", `mail?${mailRef(ref)}`);
-    const mine = mail.from.address === settings.email;
-    return { subject: mail.subject, people: [mail.from], messages: [{ ...ref, label: mine ? "reply" : "client", mine, seen: true, from: mail.from, to: mail.to, receivedAt: mail.date ?? Date.now() }] };
-  }
-  var newMailDialog = null;
-  var newMailForm = null;
-  function closeNewMail() {
-    if (!newMailDialog) return;
-    const dialog = newMailDialog;
-    newMailDialog = null;
-    dialog.close();
-  }
-  function showNewMail(prefill = null) {
-    if (newMailDialog) return;
-    let leaving2 = false;
-    const finish = (hash) => {
-      leaving2 = true;
-      newMailDialog = null;
-      dialog.close();
-      if (hash) go(hash);
-    };
-    const form = composer({
-      mode: "new",
-      draft: "new",
-      maxBytes: settings.maxAttachmentBytes,
-      canFinish: false,
-      canSchedule: settings.canSchedule,
-      onScheduled: (result, here) => {
-        if (here) finish(prefill ? null : base());
-        prefill?.onGone?.();
-        scheduledNow(result);
-      },
-      onSaved: (result, here) => {
-        if (here) finish(prefill ? null : base());
-        prefill?.onGone?.();
-        draftSaved(result);
-      },
-      ...prefill && { ...prefill, draft: (prefill.draft ?? `new:${prefill.to.join(",").toLowerCase()}`).slice(0, 500), label: prefill.title },
-      onCancel: () => {
-        finish(prefill ? null : base());
-        prefill?.onDiscard?.();
-      },
-      onSent: (result) => {
-        report(t("Sent"), result.warnings);
-        prefill?.onGone?.();
-        if (prefill) {
-          finish(null);
-          refresh();
-        } else finish(result.conversationId ? `#/responded/${result.conversationId}` : base());
-      }
-    });
-    const titleId = "compose-title";
-    const dialog = h(
-      "dialog",
-      { class: "dialog compose-dialog", "aria-labelledby": titleId },
-      h(
-        "div",
-        { class: "dialog-form" },
-        h(
-          "header",
-          { class: "compose-head" },
-          h("h2", { id: titleId }, prefill?.title ?? t("Compose mail")),
-          h("button", { type: "button", class: "icon-button small", title: t("Close"), "aria-label": t("Close"), onclick: () => close() }, icon("close"))
-        ),
-        form.element
-      )
-    );
-    const close = async () => {
-      if (await form.leave() === "gone") dialog.close();
-    };
-    dialog.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || dialog.querySelector(".popover:not([data-leaving])")) return;
-      e.preventDefault();
-      close();
-    });
-    dialog.addEventListener("cancel", (e) => {
-      if (e.target === dialog) {
-        e.preventDefault();
-        close();
-      }
-    });
-    dialog.addEventListener("close", async () => {
-      leave(dialog);
-      if (newMailDialog === dialog) newMailDialog = null;
-      if (leaving2) return;
-      leaving2 = true;
-      await flushDrafts();
-      if (state.open?.compose) go(base());
-    });
-    newMailDialog = dialog;
-    newMailForm = form;
-    document.body.append(dialog);
-    dialog.showModal();
-    form.focus();
-  }
-  var draftAddress = ({ folder, uid }) => `#/folder/${encodeURIComponent(folder)}${uid ? `/m/${uid}` : ""}`;
-  function draftSaved(result) {
-    toast([t("Saved in Drafts"), ...result.warnings.map(serverText)].join(". "), { label: t("Open"), run: () => go(draftAddress(result)) });
-    loadFolders();
-    refresh();
-  }
-  function aboutDrafts() {
-    const rules = () => [
-      [t("Sent, changed or deleted somewhere else"), t("If a draft was already sent, changed or deleted in the webmail, in Outlook or on a phone, the app does not send it again and tells you why.")],
-      settings.canSchedule && [t("Scheduled mails"), t("The mail server keeps mails that wait for their time in this folder too. They do not open as drafts here. Change their time or cancel them under Scheduled.")],
-      settings.canSchedule && [t("Cancelled mails"), t("If you schedule a saved draft and then cancel it, the whole mail comes back to Drafts, with its files.")]
-    ].filter(Boolean);
-    const label = t("How drafts are kept from being sent twice");
-    return h("button", {
-      type: "button",
-      class: "icon-button small about-drafts",
-      title: label,
-      "aria-label": label,
-      "aria-haspopup": "dialog",
-      onclick: () => openDialog({ title: label, cancel: t("Close"), body: h("ul", { class: "facts" }, rules().map(([what, text]) => h("li", {}, h("strong", {}, what), h("span", {}, text)))) })
-    }, icon("info"));
-  }
-  async function continueDraft({ folder, uid }, button) {
-    const here = location.hash;
-    const away = () => {
-      if (location.hash === here) go(base());
-    };
-    button.disabled = true;
-    try {
-      const { to, cc, bcc, subject, ...draft } = await api("GET", `drafts?${mailRef({ folder, uid })}`);
-      if (location.hash !== here) return;
-      showNewMail({
-        to: [to],
-        cc: [cc],
-        bcc: [bcc],
-        subject,
-        title: t("Draft"),
-        draft: `saved:${mailRef({ folder, uid })}`,
-        saved: { folder, uid, ...draft },
-        onGone: away,
-        onDiscard: async () => {
-          if (await moveMail({ items: [{ folder, uid }] }, "trash")) {
-            away();
-            refresh();
-          }
-        }
-      });
-    } catch (error) {
-      toast(error.message);
-    } finally {
-      button.disabled = false;
-    }
-  }
-  var report = (text, warnings) => toast(warnings.length ? warnings.map(serverText).join(" ") : text);
-  function sent(result, finished) {
-    report(finished ? t("Sent and marked done") : t("Sent"), result.warnings);
-    if (finished) openNext(result.conversationId);
-    else refresh();
-  }
-  function openNext(id) {
-    const at2 = list.items.findIndex((c) => c.id === id);
-    const next = at2 >= 0 && ["new", "waiting", "responded", "done", "other", "all", "group", "snoozed"].includes(state.category) && matchMedia("(min-width: 900px)").matches ? list.items[at2 + 1] ?? list.items[at2 - 1] : null;
-    go(next ? `${base()}/${next.id}` : base());
-    refresh();
-  }
-  async function move(conversation, to, until) {
-    const { id, lastId, status } = conversation;
-    const wasOpen = state.open?.id === id;
-    try {
-      await api("POST", `conversations/${id}/move`, { to, lastId, until });
-      const undo = async () => {
-        try {
-          await api("POST", `conversations/${id}/move`, { to: undoTo(conversation), lastId, until: undoUntil(conversation) });
-          if (wasOpen) go(`#/${status}/${id}`);
-          else refresh();
-        } catch (error) {
-          toast(error.message);
-        }
-      };
-      toast(to === "snoozed" ? t("Snoozed until {time}", { time: wakeText(until) }) : MOVED[to], { label: t("Undo"), run: undo });
-      if (wasOpen) openNext(id);
-      else refresh();
-    } catch (error) {
-      toast(error.message);
-    }
-  }
-  var refreshing = null;
-  var refreshAgain = false;
-  function refresh() {
-    if (refreshing) {
-      refreshAgain = true;
-      return refreshing;
-    }
-    refreshing = (async () => {
-      try {
-        do {
-          refreshAgain = false;
-          await refreshOnce();
-        } while (refreshAgain && ui);
-      } finally {
-        refreshing = null;
-      }
-    })();
-    return refreshing;
-  }
-  async function refreshOnce() {
-    if (!ui) return;
-    const work = [loadTags(), loadGroups(), loadUserFolders()];
-    if (state.category !== "scheduled") work.push(loadScheduled());
-    if (state.category !== "search" && list.loaded) work.push(loadList());
-    if (state.category === "folder" || !foldersLoaded) work.push(loadFolders());
-    await Promise.all(work);
-    const view = thread;
-    if (!view?.data || !state.open?.id) return;
-    try {
-      const data = await api("GET", `conversations/${state.open.id}`);
-      if (thread === view) {
-        view.update(data);
-        view.showScheduled(scheduled2.items);
-      }
-    } catch {
-    }
-  }
+  }, () => !!app.ui);
   window.addEventListener("hashchange", navigate);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && drawerOpen()) {
       closeDrawer();
-      ui.menu.focus();
+      app.ui.menu.focus();
     }
   });
   window.addEventListener("signed-out", () => {
-    if (ui) signedOut();
+    if (app.ui) signedOut();
   });
   setInterval(() => {
-    if (!ui || !list.loaded) return;
-    if (scheduled2.items.some((m) => isDue(m))) {
+    if (!app.ui || !app.list.loaded) return;
+    if (app.scheduled.items.some((m) => isDue(m))) {
       refresh();
       return;
     }
     if (!SUPPORT2) return;
-    if (list.counts?.snoozed) refresh();
-    else if (unanswered(state.category)) drawList();
+    if (app.list.counts?.snoozed) refresh();
+    else if (unanswered(app.state.category)) drawList();
   }, 6e4);
   api("GET", "session").then(start, async (error) => {
     if (error.status !== 401) showSignIn(error.message);

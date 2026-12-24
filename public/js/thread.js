@@ -1,5 +1,5 @@
 import { h, api, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast, exactDate } from './util.js';
-import { MOVES, FOLDER_ROLES } from './labels.js';
+import { MOVES, FOLDER_ROLES, unanswered } from './labels.js';
 import { answer } from './composer.js';
 import { icon, openDialog, openMenu } from './ui.js';
 import { tagChip } from './tags.js';
@@ -121,7 +121,6 @@ export class ThreadView {
     this.snoozeButton = h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => snoozeMenu(this.snoozeButton, (until) => this.onMove(this.data, 'snoozed', until)) }, icon('snooze'), t('Snooze'));
     this.tagButton = h('button', { type: 'button', class: 'tag-button', 'aria-haspopup': 'dialog', onclick: () => this.onPickTags(this.tagButton, this.data) }, icon('tag'), t('Tags'));
     this.folderButton = h('button', { type: 'button', class: 'tag-button folder-button', 'aria-haspopup': 'dialog', title: t('Move to a folder'), onclick: () => this.onPickFolder(this.folderButton, this.data) });
-    this.unreadButton = h('button', { type: 'button', class: 'tag-button', onclick: () => this.onUnread(this.data) });
     this.moreButton = h('button', { type: 'button', class: 'icon-button more-actions', title: t('More actions'), 'aria-label': t('More actions'), 'aria-haspopup': 'true', onclick: () => this.#more() }, icon('more'));
     this.scheduled = h('div', { class: 'scheduled-notes', role: 'status', hidden: true }); // replies waiting to go out
     this.list = h('ol', { class: 'turns' });
@@ -130,7 +129,7 @@ export class ThreadView {
     this.element = h('article', { class: 'thread' },
       h('header', {}, h('button', { type: 'button', class: 'back', onclick: onBack }, icon('back'), t('Back to list')),
         h('div', { class: 'thread-title' }, this.title, this.chips), this.standing,
-        h('div', { class: 'thread-actions' }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.unreadButton, this.moreButton)),
+        h('div', { class: 'thread-actions' }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.moreButton)),
       this.scheduled, this.composeArea, this.list, this.answerArea);
   }
 
@@ -140,12 +139,14 @@ export class ThreadView {
       : this.role === 'junk' ? [{ label: t('Not spam'), icon: 'inbox', run: act('notspam') }, { label: t('Delete'), icon: 'trash', danger: true, run: act('delete') }]
         : [this.role !== 'drafts' && { label: t('Report spam'), icon: 'spam', run: act('spam') }, { label: t('Delete'), icon: 'trash', danger: true, run: act('delete') }].filter(Boolean);
     if (this.role === 'scheduled') { openMenu(this.moreButton, t('More actions'), [{ label: t('Print'), icon: 'print', run: () => this.print() }]); return; }
+    const { unread } = this.data; // as the label says, also when the mail just opened becomes read meanwhile
     openMenu(this.moreButton, t('More actions'), [
+      this.data.status && { label: unread ? t('Mark read') : t('Mark unread'), icon: 'new', run: () => this.onUnread({ ...this.data, unread }) },
       { label: t('Expand all'), icon: 'expand', run: () => this.expandAll(true) },
       { label: t('Collapse all'), icon: 'collapse', run: () => this.expandAll(false) },
       { label: t('Print'), icon: 'print', run: () => this.print() },
       ...where,
-    ]);
+    ].filter(Boolean));
   }
 
   /** Opens or collapses every mail; the newest one stays open. */
@@ -170,9 +171,7 @@ export class ThreadView {
     const folder = this.userFolder(conversation.userFolder);
     this.folderButton.replaceChildren(folder ? folderIcon(folder) : icon('folder'), h('span', { class: 'chip-name' }, folder?.name ?? t('Folder')));
     this.tagButton.hidden = !conversation.status; // a mail found by search is not a sorted conversation
-    this.unreadButton.hidden = !conversation.status;
     this.snoozeButton.hidden = this.settings.support === false || !['new', 'waiting', 'responded', 'other'].includes(conversation.status);
-    this.unreadButton.textContent = conversation.unread ? t('Mark read') : t('Mark unread');
     const focused = this.chips.contains(document.activeElement);
     this.chips.replaceChildren(...ids.map(this.tagById).filter(Boolean).map((tg) =>
       tagChip(tg, () => this.onSetTags(conversation.id, ids.filter((x) => x !== tg.id)).then(() => this.tagButton.focus(), () => {}))));
@@ -190,8 +189,9 @@ export class ThreadView {
       this.standing.textContent = this.settings.support === false ? '' : standing(conversation, this.settings.autoDoneDays);
       this.standing.hidden = this.settings.support === false;
       const focused = this.moves.contains(document.activeElement) && document.activeElement.value;
+      // Until the mail is answered, Reply (the bar below) is the main button, not Mark done.
       this.moves.replaceChildren(...(this.settings.support === false ? [] : MOVES[conversation.status]).map(([to, label], i) =>
-        h('button', { type: 'button', value: to, class: i === 0 ? 'primary' : '', onclick: () => this.onMove(this.data, to) }, label)));
+        h('button', { type: 'button', value: to, class: i === 0 && !unanswered(conversation.status) ? 'primary' : '', onclick: () => this.onMove(this.data, to) }, label)));
       if (focused) this.moves.querySelector(`[value="${focused}"]`)?.focus();
     } else if (this.role === 'scheduled') {
       this.standing.hidden = true; // the notice below says it all

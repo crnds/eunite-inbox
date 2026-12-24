@@ -1,7 +1,7 @@
 // Shapes stored conversations for the browser.
 import { classify, labelMessages, lastTurn, replyState, NEW, WAITING, RESPONDED, DONE, OTHER, SNOOZED } from './classify.js';
 import { parseQuery } from './query.js';
-import { outsideAddresses, inGroup } from './groups.js';
+import { outsideAddresses, groupFinder } from './groups.js';
 
 export const CATEGORIES = [NEW, WAITING, RESPONDED, DONE, OTHER];
 export const ALL = 'all'; // every conversation, newest first, like a plain inbox
@@ -48,12 +48,10 @@ function summarize(config, mailbox, conversation, now) {
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
- * Whether a group shows a conversation: one of its addresses is a member, and the group's own filter
- * (Waiting for Respond, Responded: by who wrote last, however old) lets it through. Neither or both ticked
- * shows them all. Only for groups: the categories never look at it.
+ * Whether a group's own filter (Waiting for Respond, Responded: by who wrote last, however old) lets a conversation
+ * through. Neither or both ticked shows them all. Only for groups: the categories never look at it.
  */
-export function groupShows(c, group) {
-  if (!inGroup(c.addresses, group.members)) return false;
+function filterLets(c, group) {
   const { awaiting, answered } = group.filter ?? {};
   if (!awaiting === !answered) return true;
   const state = replyState(c);
@@ -107,6 +105,20 @@ function cachedSummaries(config, db, mailbox, now) {
   return [...cache.items.values()];
 }
 
+// Which groups a conversation's addresses are in, kept until the groups change. A changed conversation has a new summary.
+const finders = new WeakMap(); // db -> Map(accountId -> { key, find, known: WeakMap(summary -> group ids) })
+function groupsOfConversation(db, accountId, groups) {
+  if (!finders.has(db)) finders.set(db, new Map());
+  const perAccount = finders.get(db);
+  const key = JSON.stringify(groups.map((g) => [g.id, g.members]));
+  if (perAccount.get(accountId)?.key !== key) perAccount.set(accountId, { key, find: groupFinder(groups), known: new WeakMap() });
+  const { find, known } = perAccount.get(accountId);
+  return (c) => {
+    if (!known.has(c)) known.set(c, find(c.addresses));
+    return known.get(c);
+  };
+}
+
 /** `plain`: a plain mail client, where a group's Waiting/Responded filter is ignored. */
 function summaries(config, db, mailbox, now, plain = false) {
   const all = cachedSummaries(config, db, mailbox, now);
@@ -122,17 +134,19 @@ function summaries(config, db, mailbox, now, plain = false) {
   }
   // Groups are read fresh each time, so a changed group needs no re-sorting. `waiting`: New and Waiting for Respond.
   const groups = (db.groups?.(mailbox.account.id) ?? []).map((g) => (plain ? { ...g, filter: { awaiting: false, answered: false } } : g));
-  const groupCounts = {};
-  for (const g of groups) {
-    const n = { all: 0, waiting: 0 };
-    for (const c of all) {
-      if (!groupShows(c, g)) continue;
-      n.all += 1;
-      if ([NEW, WAITING].includes(asInGroup(c).status)) n.waiting += 1;
+  const groupIds = groupsOfConversation(db, mailbox.account.id, groups);
+  /** Whether a group shows a conversation: one of its addresses is a member, and the group's filter lets it through. */
+  const groupShows = (c, group) => groupIds(c).includes(group.id) && filterLets(c, group);
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  const groupCounts = Object.fromEntries(groups.map((g) => [g.id, { all: 0, waiting: 0 }]));
+  for (const c of all) {
+    for (const id of groupIds(c)) {
+      if (!filterLets(c, byId.get(id))) continue;
+      groupCounts[id].all += 1;
+      if ([NEW, WAITING].includes(asInGroup(c).status)) groupCounts[id].waiting += 1;
     }
-    groupCounts[g.id] = n;
   }
-  return { all, counts, tagCounts, folderCounts, groupCounts, groups };
+  return { all, counts, tagCounts, folderCounts, groupCounts, groups, groupShows };
 }
 
 /** Without the addresses: they are for matching groups here, not for the page. */
@@ -150,34 +164,42 @@ function shape(items, order, { unread, attachments, reverse } = {}) {
   return reverse ? kept.reverse() : kept;
 }
 
+/** What the page gets with every list: the counts for the sidebar, and the first `limit` conversations. */
+const answer = ({ counts, tagCounts, folderCounts, groupCounts }, items, limit) => ({ counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) });
+
 export function listConversations(config, db, mailbox, category, limit, now = Date.now(), filters = {}) {
-  const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config, db, mailbox, now);
+  const found = summaries(config, db, mailbox, now);
   const order = category === SNOOZED ? (a, b) => a.since - b.since : [NEW, WAITING].includes(category) ? (a, b) => b.since - a.since : newestFirst;
-  const items = shape(all.filter((c) => category === ALL || c.status === category), order, filters);
-  return { category, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+  return { category, ...answer(found, shape(found.all.filter((c) => category === ALL || c.status === category), order, filters), limit) };
+}
+
+/**
+ * What a new mail is noticed by: the ids of every unread conversation in New and Waiting (`plain`: in any category),
+ * and the newest few with what a notice shows.
+ */
+export function listArrivals(config, db, mailbox, now = Date.now(), plain = false) {
+  const unread = cachedSummaries(config, db, mailbox, now).filter((c) => c.unread && (plain || [NEW, WAITING].includes(c.status))).sort(newestFirst);
+  return { ids: unread.map((c) => c.id), items: unread.slice(0, 20).map(({ id, status, subject, people }) => ({ id, status, subject, people })) };
 }
 
 /** Every conversation with this tag, whatever its category, newest first. */
 export function listTagged(config, db, mailbox, tagId, limit, now = Date.now(), filters = {}) {
-  const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config, db, mailbox, now);
-  const items = shape(all.filter((c) => c.tags.includes(tagId)), newestFirst, filters);
-  return { tag: tagId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+  const found = summaries(config, db, mailbox, now);
+  return { tag: tagId, ...answer(found, shape(found.all.filter((c) => c.tags.includes(tagId)), newestFirst, filters), limit) };
 }
 
 /** Every conversation in one of the agent's folders (not those inside it), newest first. 0: those not filed. */
 export function listFiled(config, db, mailbox, folderId, limit, now = Date.now(), filters = {}) {
-  const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config, db, mailbox, now);
-  const items = shape(all.filter((c) => (c.userFolder ?? 0) === folderId), newestFirst, filters);
-  return { userFolder: folderId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+  const found = summaries(config, db, mailbox, now);
+  return { userFolder: folderId, ...answer(found, shape(found.all.filter((c) => (c.userFolder ?? 0) === folderId), newestFirst, filters), limit) };
 }
 
 /** Every conversation with an address of this group in it, whatever its category, newest first. Null if there is no such group. */
 export function listGrouped(config, db, mailbox, groupId, limit, now = Date.now(), filters = {}, plain = false) {
-  const { all, counts, tagCounts, folderCounts, groupCounts, groups } = summaries(config, db, mailbox, now, plain);
-  const group = groups.find((g) => g.id === groupId);
+  const found = summaries(config, db, mailbox, now, plain);
+  const group = found.groups.find((g) => g.id === groupId);
   if (!group) return null;
-  const items = shape(all.filter((c) => groupShows(c, group)).map(asInGroup), newestFirst, filters);
-  return { group: groupId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+  return { group: groupId, ...answer(found, shape(found.all.filter((c) => found.groupShows(c, group)).map(asInGroup), newestFirst, filters), limit) };
 }
 
 /**
@@ -188,7 +210,8 @@ export function searchConversations(config, db, mailbox, text, limit, now = Date
   const q = parseQuery(text, now);
   const self = mailbox.address;
   const accountId = mailbox.account.id;
-  const { all, counts, tagCounts, folderCounts, groupCounts, groups } = summaries(config, db, mailbox, now);
+  const found = summaries(config, db, mailbox, now);
+  const { all, groups, groupShows } = found;
   // group:name — the group of that name (any case); else every group whose name holds it.
   const named = q.group ? (groups.filter((g) => g.name.toLowerCase() === q.group).length ? groups.filter((g) => g.name.toLowerCase() === q.group) : groups.filter((g) => g.name.toLowerCase().includes(q.group))) : null;
   const tagIds = q.tag ? db.tags(accountId).filter((t) => t.name.toLowerCase().includes(q.tag)).map((t) => t.id) : null;
@@ -204,7 +227,15 @@ export function searchConversations(config, db, mailbox, text, limit, now = Date
   const person = (m, needle) => (needle === 'me' ? m.mine : has(m.from, needle) || has(m.fromName, needle));
   const byHeaders = q.words.length || q.from || q.to || q.subject || q.before || q.after;
   const inRange = (m) => (q.after === undefined || m.receivedAt >= q.after) && (q.before === undefined || m.receivedAt < q.before);
-  const items = [];
+  const fits = (c, ms) => {
+    const hay = ms.flatMap((m) => [m.subject, m.from, m.fromName, ...m.recipients.flatMap((p) => [p.address, p.name])]).join('\n').toLowerCase();
+    if (!q.words.every((w) => hay.includes(w))) return false;
+    if (q.from && !ms.some((m) => person(m, q.from))) return false;
+    if (q.to && !ms.some((m) => m.recipients.some((p) => (q.to === 'me' ? p.address === self : has(p.address, q.to) || has(p.name, q.to))))) return false;
+    if (q.subject && !ms.some((m) => has(m.subject, q.subject))) return false;
+    return !(q.after || q.before) || ms.some(inRange); // a mail of the conversation on those days
+  };
+  let items = [];
   for (const c of all) {
     if (candidates && !candidates.has(c.id)) continue;
     if (q.attachment && !c.hasAttachments) continue;
@@ -214,21 +245,16 @@ export function searchConversations(config, db, mailbox, text, limit, now = Date
     if (tagIds && !c.tags.some((t) => tagIds.includes(t))) continue;
     if (named && !named.some((g) => groupShows(c, g))) continue;
     if (q.in && q.in !== 'all' && c.status !== q.in) continue;
-    if (byHeaders) {
-      const ms = db.conversation(accountId, c.id)?.messages ?? [];
-      const hay = ms.flatMap((m) => [m.subject, m.from, m.fromName, ...m.recipients.flatMap((p) => [p.address, p.name])]).join('\n').toLowerCase();
-      if (!q.words.every((w) => hay.includes(w))) continue;
-      if (q.from && !ms.some((m) => person(m, q.from))) continue;
-      if (q.to && !ms.some((m) => m.recipients.some((p) => (q.to === 'me' ? p.address === self : has(p.address, q.to) || has(p.name, q.to))))) continue;
-      if (q.subject && !ms.some((m) => has(m.subject, q.subject))) continue;
-      if ((q.after || q.before) && !ms.some(inRange)) continue; // a mail of the conversation on those days
-    }
     items.push(c);
+  }
+  if (byHeaders) {
+    const headers = db.headersOf?.(accountId, items.map((c) => c.id)) ?? new Map(items.map((c) => [c.id, db.conversation(accountId, c.id)?.messages ?? []])); // the demo has no headersOf
+    items = items.filter((c) => fits(c, headers.get(c.id)));
   }
   // Within a group, old unanswered mail is Waiting there too (asInGroup); the list's own filters as in the categories.
   const shown = shape(named ? items.map(asInGroup) : items, newestFirst, filters);
   // `matched`: every conversation found, before the list's filters, so the page leaves them out of the mail server's results.
-  return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), counts, tagCounts, folderCounts, groupCounts, total: shown.length, items: forPage(shown.slice(0, limit)) };
+  return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), ...answer(found, shown, limit) };
 }
 
 export function showConversation(config, db, mailbox, id, now = Date.now()) {

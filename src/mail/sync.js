@@ -9,6 +9,7 @@ import { linkedIds } from './threads.js';
 import { excerpt } from './excerpt.js';
 import { Zimbra } from './zimbra.js';
 import { Schedule, SCHEDULED_FOLDER } from './schedule.js';
+import { Reader } from './reader.js';
 import { loginFor, tlsOptions } from '../config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -19,7 +20,8 @@ const FLAGS_EVERY_MS = 60 * 1000; // full read/unread check, on servers without 
 const SEARCH_LIMIT = 100;
 const SNIPPETS = 25;          // search results that bring a piece of their text
 const SNIPPET_BYTES = 32_768; // how much of each mail is read for it
-const PARSE_CACHE_MS = 2 * 60 * 1000;
+const PARSE_CACHE_MS = 30 * 60 * 1000; // opened mails stay in memory (never on disk), so going back to one is instant
+const SHORT_CACHE_MS = 2 * 60 * 1000; // scheduled mails, which change, and folders whose rebuild the app would not notice
 const PARSE_CACHE_BYTES = 40 * 1024 * 1024;
 const SENT_NAMES = ['sent', 'sent items', 'sent messages', 'inbox.sent', 'inbox/sent', 'inbox.sent items'];
 const BROWSE_PAGE = 50;
@@ -32,7 +34,6 @@ const ROLE_NAMES = {
   archive: ['archive', 'archives', 'inbox.archive', 'inbox/archive'],
 };
 const SPECIAL = { '\\Sent': 'sent', '\\Drafts': 'drafts', '\\Junk': 'junk', '\\Trash': 'trash', '\\Archive': 'archive' };
-export const ROLE_ORDER = ['inbox', 'sent', 'drafts', 'junk', 'trash', 'archive'];
 const HEADERS = ['references', 'auto-submitted', 'return-path', 'x-autoreply', 'x-autorespond', 'precedence', 'list-unsubscribe', 'list-post'];
 
 export class NotFound extends Error {}
@@ -61,6 +62,7 @@ export class Mailbox extends EventEmitter {
   #modseq = new Map();   // folder -> highest MODSEQ seen (CONDSTORE servers)
   #flagsAt = new Map();  // folder -> when all flags were last read (other servers)
   #flagsDue = new Set(); // folders the server said had flag changes
+  #reader;               // a second connection for reading mails, so opening one does not wait for the sync
   #schedule = null;      // the mails waiting to go out, when the mail server can hold them
   #counted = new Map();  // folder -> the numbers last written to the log
   onServer = new Map();  // folder -> { exists, found }: the server's EXISTS and what its UID SEARCH ALL found, at the last round
@@ -72,6 +74,7 @@ export class Mailbox extends EventEmitter {
     this.#password = password;
     this.sentPath = null;
     this.lastSync = null; // when the mail server was last read completely
+    this.#reader = new Reader({ create: () => Mailbox.client(config, address, this.#password, { disableAutoIdle: true }), warn: (e) => this.#warn('reading connection', e) });
   }
 
   get credentials() { return { user: loginFor(this.config, this.address), pass: this.#password }; }
@@ -115,6 +118,7 @@ export class Mailbox extends EventEmitter {
     for (const t of this.#timers) clearTimeout(t);
     this.#timers.clear();
     this.#parsed.clear();
+    this.#reader.close();
     this.#password = '';
     this.#client?.logout().catch(() => {});
     this.emit('closed');
@@ -127,6 +131,7 @@ export class Mailbox extends EventEmitter {
     const t = setTimeout(() => { this.#timers.delete(t); if (!this.#closed) work(); }, ms);
     t.unref();
     this.#timers.add(t);
+    return t;
   }
 
   #every(ms, work) { this.#later(ms, () => { work(); this.#every(ms, work); }); }
@@ -143,7 +148,7 @@ export class Mailbox extends EventEmitter {
     client.on('exists', changed);
     client.on('expunge', changed);
     client.on('flags', (event) => { if (event?.path) this.#flagsDue.add(event.path); changed(); });
-    client.on('close', () => { if (this.#client === client) { this.#client = null; this.emit('connection', false); this.#reconnect(); } });
+    client.on('close', () => { if (this.#client === client) { this.#client = null; this.#reader.drop(); this.emit('connection', false); this.#reconnect(); } });
     this.sentPath = await this.#findSent(client);
   }
 
@@ -198,8 +203,12 @@ export class Mailbox extends EventEmitter {
     return (await this.listFolders()).find((f) => f.role === role)?.path ?? null;
   }
 
-  async #inFolder(folder, work) {
+  #checkFolder(folder) {
     if (!this.folders.includes(folder) && !(this.#folderList?.items ?? []).some((f) => f.path === folder)) throw new NotFound('Folder not found');
+  }
+
+  async #inFolder(folder, work) {
+    this.#checkFolder(folder);
     const client = this.#live();
     const lock = await client.getMailboxLock(folder);
     try { return await work(client); } finally {
@@ -238,7 +247,7 @@ export class Mailbox extends EventEmitter {
     this.emit('synced', this.lastSync);
     const wasLoading = this.loadingOlder;
     // Also when the last batch held nothing new, so the list stops saying "Loading older mail".
-    if (this.db.applySync(this.account.id, this.address, changes) || (wasLoading && !this.loadingOlder)) this.emit('change');
+    if (this.db.applySync(this.account.id, this.address, changes) || (wasLoading && !this.loadingOlder)) this.emit('change', 'mail');
     this.#logCounts();
     if (this.loadingOlder) this.#later(LOAD_PAUSE_MS, () => this.sync().catch((e) => this.#warn('sync', e)));
   }
@@ -380,8 +389,12 @@ export class Mailbox extends EventEmitter {
   /** The mail as it is on the mail server, byte for byte. */
   async source(folder, uid) {
     if (folder === SCHEDULED_FOLDER && !this.schedule) throw new NotFound('This mail is no longer in the mailbox.');
-    const item = folder === SCHEDULED_FOLDER ? { source: await this.schedule.zimbra.read(String(uid)) }
-      : await this.#inFolder(folder, (client) => client.fetchOne(String(uid), { uid: true, source: true }, { uid: true }));
+    if (folder === SCHEDULED_FOLDER) return this.schedule.zimbra.read(String(uid));
+    this.#checkFolder(folder);
+    this.#live(); // not reachable: say so at once
+    const read = await this.#reader.source(folder, uid);
+    if (read) return read;
+    const item = await this.#inFolder(folder, (client) => client.fetchOne(String(uid), { uid: true, source: true }, { uid: true }));
     if (!item?.source) throw new NotFound('This mail is no longer in the mailbox.');
     return item.source;
   }
@@ -396,29 +409,36 @@ export class Mailbox extends EventEmitter {
     return items.map((m) => ({ ...m, size: sizes.get(`${m.folder}\n${m.uid}`) })).filter((m) => m.size !== undefined);
   }
 
-  /** Parses the full mail. Kept in memory briefly, because opening one mail needs it two or three times. */
+  /** Parses the full mail. Kept in memory, because opening one mail needs it two or three times and agents go back to mails. */
   async read(folder, uid) {
-    const key = `${folder}\n${uid}`;
+    // With the folder's UIDVALIDITY: after a rebuild the same uid may be another mail.
+    const { uidvalidity } = this.db.folder(this.account.id, folder) ?? {}; // known only for the synced folders
+    const key = `${folder}\n${uid}\n${uidvalidity ?? ''}`;
     const hit = this.#parsed.get(key);
-    if (hit) return hit.parsed;
+    if (hit) { // used now, so the last to go when room is needed
+      this.#parsed.delete(key);
+      this.#parsed.set(key, hit);
+      return hit.parsed;
+    }
     const source = await this.source(folder, uid);
     const parsed = await simpleParser(source, { skipImageLinks: true, skipTextToHtml: true, skipTextLinks: true });
     parsed.attachments ??= [];
-    const entry = { parsed, size: source.length };
-    this.#parsed.set(key, entry);
+    const forget = (k) => { clearTimeout(this.#parsed.get(k)?.timer); this.#timers.delete(this.#parsed.get(k)?.timer); this.#parsed.delete(k); }; // the timer too: it would hold on to the mail
+    forget(key); // read twice at the same moment
+    const timer = this.#later(uidvalidity && folder !== SCHEDULED_FOLDER ? PARSE_CACHE_MS : SHORT_CACHE_MS, () => forget(key));
+    this.#parsed.set(key, { parsed, size: source.length, timer });
     let total = [...this.#parsed.values()].reduce((sum, e) => sum + e.size, 0);
     for (const [k, e] of this.#parsed) {
       if (total <= PARSE_CACHE_BYTES || k === key) break;
-      this.#parsed.delete(k);
+      forget(k);
       total -= e.size;
     }
-    this.#later(PARSE_CACHE_MS, () => { if (this.#parsed.get(key) === entry) this.#parsed.delete(key); });
     return parsed;
   }
 
   async markSeen(folder, uid) {
     if (!this.db.markSeen(this.account.id, folder, uid)) return;
-    this.emit('change');
+    this.emit('change', 'mail');
     await this.#inFolder(folder, (client) => client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true }));
   }
 
@@ -430,7 +450,7 @@ export class Mailbox extends EventEmitter {
       await this.#inFolder(folder, (client) => (seen ? client.messageFlagsAdd : client.messageFlagsRemove).call(client, uids.join(','), ['\\Seen'], { uid: true }));
     }
     for (const { folder, uid } of items) this.db.setSeen(this.account.id, folder, uid, seen);
-    this.emit('change');
+    this.emit('change', 'mail');
   }
 
   /** One page of a folder as it is on the server, newest first: for Inbox, Sent, Drafts, Junk, Trash and the agent's own folders. */
@@ -486,10 +506,10 @@ export class Mailbox extends EventEmitter {
 
   /**
    * Searches the mail server itself, so it also finds mail that is not loaded yet or sits in other folders.
-   * The newest SEARCH_LIMIT mails come back; `limited` says there were more. The newest SNIPPETS also bring a short
-   * piece of their text around the word searched for (fetched in part, never stored, the mail stays unread).
+   * The newest SEARCH_LIMIT mails come back; `limited` says there were more. `signal`: once aborted (the agent searches
+   * for something else, or left), the folders not looked at yet are skipped, so the connection is free sooner.
    */
-  async search(q) {
+  async search(q, signal) {
     const results = [];
     let limited = false;
     // IMAP searches by whole days, and imapflow writes the day of a time in UTC: send the local day, then check the exact times.
@@ -502,7 +522,9 @@ export class Mailbox extends EventEmitter {
     };
     if (!Object.keys(criteria).length) return { items: results, limited };
     for (const folder of [...this.folders].reverse()) {
+      if (signal?.aborted) break;
       await this.#inFolder(folder, async (client) => {
+        if (signal?.aborted) return; // it waited for the connection meanwhile
         const all = (await client.search(criteria, { uid: true })) || [];
         if (all.length > SEARCH_LIMIT) limited = true;
         const uids = all.slice(-SEARCH_LIMIT);
@@ -518,17 +540,21 @@ export class Mailbox extends EventEmitter {
     }
     results.sort((a, b) => b.receivedAt - a.receivedAt);
     if (results.length > SEARCH_LIMIT) limited = true;
-    const items = results.slice(0, SEARCH_LIMIT);
-    if (q.words.length) await this.#excerpts(items.slice(0, SNIPPETS), q.words).catch((e) => this.#warn('search excerpts', e));
-    return { items, limited };
+    return { items: results.slice(0, SEARCH_LIMIT), limited };
   }
 
-  /** Adds `excerpt` to each result: the start of its source, parsed, and the text around the first word searched for. */
-  async #excerpts(items, words) {
+  /**
+   * A short piece of each mail's text around the first word searched for: [{folder, uid, excerpt}], for SNIPPETS mails at most.
+   * Asked for after the results are on the screen. Fetched in part, never stored, the mail stays unread.
+   */
+  async excerpts(refs, words, signal) {
+    const items = refs.slice(0, SNIPPETS).map(({ folder, uid }) => ({ folder, uid }));
     const byFolder = new Map();
     for (const r of items) byFolder.set(r.folder, [...(byFolder.get(r.folder) ?? []), r]);
     for (const [folder, found] of byFolder) {
+      if (signal?.aborted) break;
       await this.#inFolder(folder, async (client) => {
+        if (signal?.aborted) return;
         const byUid = new Map(found.map((r) => [r.uid, r]));
         for await (const item of client.fetch(found.map((r) => r.uid).join(','), { uid: true, source: { start: 0, maxLength: SNIPPET_BYTES } }, { uid: true })) {
           const r = byUid.get(item.uid);
@@ -540,6 +566,7 @@ export class Mailbox extends EventEmitter {
         }
       });
     }
+    return items.filter((r) => r.excerpt);
   }
 
   // ---- saving sent mail ----

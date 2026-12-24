@@ -24,13 +24,13 @@ function usedTexts() {
     ['public/js/labels.js', /words\(\{([^}]*)\}\)/g],
     ['public/js/labels.js', /const MOVE_LABELS = \{([\s\S]*?)\n\};/g],
     ['public/js/labels.js', /const MOVED_LABELS = \{([^}]*)\}/g],
-    ['public/js/app.js', /const MAIL_MOVED = \{([^}]*)\}/g],
-    ['public/js/app.js', /const MOVED_MANY = \{(.*)\};/g],
+    ['public/js/batch.js', /const MAIL_MOVED = \{([^}]*)\}/g],
+    ['public/js/batch.js', /const MOVED_MANY = \{(.*)\};/g],
     ['public/js/tags.js', /export const COLOR_NAMES = \{([^}]*)\}/g],
     ['public/js/shortcuts.js', /export const SHORTCUTS = \[([\s\S]*?)\n\];/g],
-    ['public/js/signature.js', /const SIZES = (\[\[.*?\]\]);/g],
-    ['public/js/signature.js', /compose \? (\[\[.*?\]\])/g],
-    ['public/js/signature.js', /(tool\('Bold'.*)/g],
+    ['public/js/editor.js', /const SIZES = (\[\[.*?\]\]);/g],
+    ['public/js/editor.js', /compose \? (\[\[.*?\]\])/g],
+    ['public/js/editor.js', /(tool\('Bold'.*)/g],
   ];
   for (const [file, pattern] of tables) {
     const found = [...read(file).matchAll(pattern)];
@@ -62,7 +62,7 @@ test('translations keep the same {names}', () => {
 });
 
 test('the server’s messages have Thai too', async () => {
-  const files = ['src/server.js', 'demo/server.js', 'desktop/updater.js', ...readdirSync(path.join(ROOT, 'src/mail')).map((f) => `src/mail/${f}`)];
+  const files = ['src/server.js', 'demo/server.js', 'desktop/updater.js', ...readdirSync(path.join(ROOT, 'src/routes')).map((f) => `src/routes/${f}`), ...readdirSync(path.join(ROOT, 'src/mail')).map((f) => `src/mail/${f}`)];
   const messages = new Set();
   for (const file of files) {
     const source = read(file);

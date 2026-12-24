@@ -84,10 +84,17 @@ function decodeURIComponentSafe(value) {
 
 const FRAME_STYLE = readFileSync(new URL('../../public/css/mail-body.css', import.meta.url), 'utf8');
 
+// Cleaning a big mail takes a while, and opening it needs the result three times: kept as long as the parsed mail itself.
+const cleaned = new WeakMap(); // parsed mail -> cleanHtml() with remote images blocked
+function cleanedOf(parsed) {
+  if (!cleaned.has(parsed)) cleaned.set(parsed, cleanHtml(parsed.html, { attachments: parsed.attachments }));
+  return cleaned.get(parsed);
+}
+
 /** A complete document for the sandboxed reading frame. */
 export function frameDocument(parsed, { allowImages = false } = {}) {
   const body = parsed.html
-    ? cleanHtml(parsed.html, { attachments: parsed.attachments, images: allowImages ? 'allow' : 'block' })
+    ? (allowImages ? cleanHtml(parsed.html, { attachments: parsed.attachments, images: 'allow' }) : cleanedOf(parsed))
     : { html: `<div class="plain">${textToHtml((parsed.text ?? '').trimEnd())}</div>`, blocked: false };
   return {
     blocked: body.blocked,
@@ -104,7 +111,7 @@ export const framePolicy = (allowImages) => [
 
 /** Attachments to list; pictures already shown inside the mail are left out. */
 export function listAttachments(parsed) {
-  const used = parsed.html ? cleanHtml(parsed.html, { attachments: parsed.attachments }).usedCids : new Set();
+  const used = parsed.html ? cleanedOf(parsed).usedCids : new Set();
   return parsed.attachments
     .map((a, index) => ({ index, name: a.filename || `attachment-${index + 1}`, type: a.contentType, size: a.content.length, hidden: !!a.cid && used.has(a.cid) }))
     .filter((a) => !a.hidden)
