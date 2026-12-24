@@ -1343,10 +1343,18 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
 test('the dark theme is chosen in Settings and kept after a reload', async () => {
   await openSettings('Appearance');
   await page.getByRole('radio', { name: /Dark/ }).check();
+  assert.equal(await page.locator('input[name="theme"][value="light"]').evaluate((el) => getComputedStyle(el).borderRadius), '50%', 'radio buttons are round');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.reload();
   await page.getByRole('heading', { name: 'All mail' }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+  await page.mouse.move(5, 5);
+  const box = page.locator('.rows .pick').first();
+  const drawn = () => box.evaluate((el) => { const s = getComputedStyle(el); return [s.appearance, s.backgroundColor, s.borderTopColor]; });
+  assert.deepEqual(await drawn(), ['none', 'rgba(0, 0, 0, 0)', 'rgb(147, 164, 184)'], 'an empty box is an outline, not a grey fill');
+  await box.check();
+  assert.equal((await drawn())[0], 'auto', 'a ticked one is the usual purple box');
+  await box.uncheck();
 });
 
 test('High contrast is off until chosen in Settings, works in both themes, and is kept after a reload', async () => {
