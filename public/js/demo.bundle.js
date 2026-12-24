@@ -5178,7 +5178,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     list.append(...rows.values(), nothing);
     find();
     return {
-      entry,
       members: () => members,
       /**
        * Before saving: a complete new member still in the field counts, and a search is left alone. "abc.com" with people from
@@ -5225,9 +5224,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         wide: true,
         kind: "group-dialog",
         body: [
-          ...members.element,
           h("label", { for: "group-name" }, t("Name")),
           name,
+          ...members.element,
           colours.element,
           supportMode() && h(
             "fieldset",
@@ -5246,7 +5245,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         },
         onClose: () => resolve(saved)
       });
-      (group ? name : members.entry).focus();
+      name.focus();
     });
   }
   function deleteGroup(group) {

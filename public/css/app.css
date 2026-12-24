@@ -789,7 +789,7 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 /* Group dialog: made for hundreds of domains and addresses. The list scrolls by itself, so the title, Cancel and Save stay in view. */
 .group-dialog .dialog-form { grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
 .group-dialog .dialog-body { grid-template-columns: minmax(0, 1fr); align-content: start; min-height: 0; margin-inline: -1.5rem; padding: 0 1.5rem .25rem; overflow-y: auto; }
-.member-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+.member-head { margin-top: .75rem; display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
 .member-count { color: var(--text-2); font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .member-add { display: flex; gap: .5rem; }
 .member-add button { flex: none; }
@@ -805,7 +805,6 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 .member:hover { background: var(--hover); }
 .member.fresh { background: var(--surface-alt); }
 .member-none { grid-column: 1 / -1; padding: .375rem .5rem; }
-.member-hint + label { margin-top: .75rem; }
 .group-filter { display: grid; gap: .375rem; margin-top: .75rem; }
 .group-filter legend { margin-bottom: .375rem; font-weight: 500; }
 :is(.group-filter, .themes) .check-line + .hint { margin: -.25rem 0 .25rem 1.625rem; }

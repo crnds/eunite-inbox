@@ -121,7 +121,6 @@ function memberList(start, { onAdd }) {
   list.append(...rows.values(), nothing);
   find();
   return {
-    entry,
     members: () => members,
     /**
      * Before saving: a complete new member still in the field counts, and a search is left alone. "abc.com" with people from
@@ -171,8 +170,8 @@ export function editGroup({ group = null } = {}) {
       wide: true,
       kind: 'group-dialog',
       body: [
-        ...members.element,
         h('label', { for: 'group-name' }, t('Name')), name,
+        ...members.element,
         colours.element,
         supportMode() && h('fieldset', { class: 'group-filter' }, h('legend', {}, t('Filter')), ...awaiting.element, ...answered.element,
           h('p', { class: 'hint' }, t('Tick one to show only those in this group, however old. Leave both unticked to show every conversation. The 5 categories are not affected.'))),
@@ -185,7 +184,7 @@ export function editGroup({ group = null } = {}) {
       },
       onClose: () => resolve(saved),
     });
-    (group ? name : members.entry).focus();
+    name.focus();
   });
 }
 
