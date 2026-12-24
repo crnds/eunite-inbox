@@ -38,7 +38,7 @@ before(async () => {
   await row('Third question').waitFor();
   await pause(1000);
 });
-after(async () => { await electronApp?.close(); github?.closeAllConnections(); github?.close(); mail?.stop(); if (dir) rmSync(dir, { recursive: true, force: true }); });
+after(async () => { await electronApp?.close().catch(() => {}); github?.closeAllConnections(); github?.close(); mail?.stop(); if (dir) rmSync(dir, { recursive: true, force: true }); });
 afterEach(async (t) => { if (!t.passed && page) await page.screenshot({ path: path.join(SHOTS, `failed-${t.name.slice(0, 40).replace(/\W+/g, '-')}.png`) }).catch(() => {}); });
 
 test('Settings opens at once while GitHub does not answer; each part fills in by itself', async () => {
@@ -131,4 +131,13 @@ test('a new mail costs few requests, and rows that did not change stay the same 
   await pause(700);
   assert.equal(await page.evaluate(() => window.kept.isConnected), true);
   assert.ok(asked.length <= 4, `asked: ${asked.join(', ')}`);
+});
+
+test('the app quits at once, also while GitHub does not answer', async () => {
+  await page.evaluate(() => { fetch('/api/update?check=1').catch(() => {}); });
+  await pause(200);
+  const started = Date.now();
+  await electronApp.close();
+  electronApp = null; page = null;
+  assert.ok(Date.now() - started < 5000, `took ${Date.now() - started} ms`);
 });

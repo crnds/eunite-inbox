@@ -61,7 +61,10 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   app.decorateRequest('mailbox', null);
 
+  // Requests that change something, a mail being sent for one: closing waits for these, and only these.
+  let working = 0;
   app.addHook('onRequest', async (req, reply) => {
+    if (req.method !== 'GET') { working += 1; reply.raw.once('close', () => { working -= 1; }); }
     reply.headers({
       'Content-Security-Policy': APP_POLICY, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
       'Cross-Origin-Opener-Policy': 'same-origin', 'Cache-Control': req.url.startsWith('/api/') ? 'no-store' : 'no-cache',
@@ -122,8 +125,14 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   app.get('/api/health', { config: { open: true } }, async () => ({ ok: true }));
 
-  app.addHook('preClose', async () => { for (const m of mailboxes.values()) m.close(); mailboxes.clear(); });
-  app.addHook('onClose', async () => { clearInterval(sweeper); db.close(); });
+  // Without the cut, quitting waited for every open question (an update check GitHub does not answer: 15 s) and then for its idle connection (72 s).
+  let cutter = null;
+  app.addHook('preClose', async () => {
+    for (const m of mailboxes.values()) m.close();
+    mailboxes.clear();
+    cutter = setInterval(() => { if (!working) app.server.closeAllConnections(); }, 100);
+  });
+  app.addHook('onClose', async () => { clearInterval(cutter); clearInterval(sweeper); db.close(); });
   return app;
 }
 
