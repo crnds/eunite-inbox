@@ -1,6 +1,6 @@
 // Stands in for the server inside the browser. Storage, mail and sending are simulated;
 // sorting, conversation views and reply recipients are the product's own code.
-import { listConversations, listTagged, listGrouped, listFiled, searchConversations, showConversation } from '../src/mail/view.js';
+import { listArrivals, listConversations, listTagged, listGrouped, listFiled, searchConversations, showConversation } from '../src/mail/view.js';
 import { parseQuery, localOnly } from '../src/mail/query.js';
 import { excerpt } from '../src/mail/excerpt.js';
 import { mailFileNames, mailList } from '../src/mail/forward.js';
@@ -320,6 +320,7 @@ function answer(method, url, body) {
     if (!signedIn) throw new Refusal(401, 'Sign in to continue.');
     return { email: SELF, name: person('ann').name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now() };
   }
+  if (path === 'arrivals') return listArrivals(config, db, mailbox, Date.now(), params.get('plain') === 'true');
   if (path === 'conversations') {
     const limit = Number(params.get('limit')) || 100;
     const filters = { unread: params.get('unread') === 'true', attachments: params.get('attachments') === 'true', reverse: params.get('reverse') === 'true' };

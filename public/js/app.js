@@ -9,6 +9,7 @@ import { icon, leave, openMenu, openDialog } from './ui.js';
 import { tagChip, tagDot, editTag, deleteTag, pickTags } from './tags.js';
 import { editGroup, deleteGroup } from './groups.js';
 import { folderTree, folderTitle, folderPath, canMove, indent, folderIcon, editFolder, moveFolderDialog, deleteFolder, pickFolder } from './user-folders.js';
+import { placeRows } from './rows.js';
 import { openSettings, navCollapsed, setNavCollapsed, appearance, supportMode } from './settings.js';
 import { resizer } from './resize.js';
 import { installShortcuts, showShortcuts } from './shortcuts.js';
@@ -303,7 +304,7 @@ async function start() {
   drawLastFetch();
 
   events = new EventSource('/api/events');
-  events.addEventListener('change', () => { refresh(); checkArrivals(); });
+  events.addEventListener('change', (e) => { const what = e.data || 'all'; refresh(what); if (/all|mail/.test(what)) checkArrivals(); });
   events.addEventListener('synced', (e) => { lastSync = Number(e.data); drawLastFetch(); loadInboxTotal(); });
   events.addEventListener('signed-out', signedOut);
   events.addEventListener('open', () => { appReachable(true); refresh(); }); // catches up after a lost connection
@@ -499,8 +500,10 @@ async function navigate() {
 const filterQuery = () => Object.entries(state.filters).filter(([, on]) => on).map(([key]) => `&${key}=true`).join('');
 const FOLDER_PAGE = 50;
 
+let retryLater = 0;
 let textSearch = null; // ends the search on the mail server when another list is wanted
-async function loadList() {
+/** `background`: nobody asked for it, so when it fails the list on the screen stays, and it is tried again soon. */
+async function loadList({ background = false } = {}) {
   const ticket = ++request;
   textSearch?.abort();
   const { category, query, limit, tag, group, folder, filed } = state;
@@ -566,7 +569,12 @@ async function loadList() {
     drawList();
   } catch (error) {
     if (!current()) return;
-    ui.rows.replaceChildren(h('li', { class: 'empty' }, error.message, ' ', h('button', { type: 'button', class: 'link', onclick: loadList }, t('Try again'))));
+    if (background && list.loaded && error.status !== 404) { // 404: the group or folder shown is gone
+      clearTimeout(retryLater);
+      retryLater = setTimeout(() => { if (ui) refresh('mail'); }, 5000);
+      return;
+    }
+    ui.rows.replaceChildren(h('li', { class: 'empty' }, error.message, ' ', h('button', { type: 'button', class: 'link', onclick: () => loadList() }, t('Try again'))));
   } finally {
     if (current() && (category === 'search' || category === 'folder' || category === 'scheduled') && !Object.keys(list.counts ?? {}).length) {
       api('GET', `conversations?category=${HOME}&limit=1${SUPPORT ? '' : '&plain=true'}`).then((d) => { if (!ui) return; list.counts = d.counts; list.tagCounts = d.tagCounts; list.folderCounts = d.folderCounts; list.groupCounts = d.groupCounts; drawCounts(); }, () => {});
@@ -607,6 +615,7 @@ function datesText(dates) {
   return first ? t('from {date}', { date: first }) : t('until {date}', { date: last });
 }
 
+let drawLater = false;
 function drawList() {
   if (!ui) return;
   drawCounts();
@@ -647,7 +656,8 @@ function drawList() {
   }
   const nothing = !rows.length || (searching && !list.items.length && Array.isArray(list.server) && !serverShown().length && !list.serverLimited);
   const scope = searching && scopeOf(state.query);
-  ui.rows.replaceChildren(...(scope ? [scopeRow(scope)] : []), ...(nothing ? [h('li', { class: 'empty' }, empty)] : rows));
+  drawLater = !placeRows(ui.rows, [...(scope ? [scopeRow(scope)] : []), ...(nothing ? [h('li', { class: 'empty' }, empty)] : rows)], ui.rows.querySelector('.is-dragged'));
+  if (drawLater) return; // a row being dragged has changed: once the drag ends
   if (focused) [...ui.rows.querySelectorAll('a')].find((a) => a.getAttribute('href') === focused)?.focus();
   if (focusedButton) ui.rows.querySelector(`[data-focus="${focusedButton}"]`)?.focus();
   const more = inFolder ? () => { state.limit = list.items.length + FOLDER_PAGE; loadList(); } : () => { state.limit += PAGE; loadList(); };
@@ -655,10 +665,13 @@ function drawList() {
     ? h('button', { type: 'button', onclick: more }, t('Show more ({n} left)', { n: list.total - list.items.length })) : '',
   list.loadingOlder && !searching && !inFolder ? h('p', { class: 'loading-older', role: 'status' }, t('Loading older mail…')) : '');
   drawSelection();
-  drawTools();
+  syncPicks();
 }
 
 const terms = () => (state.category === 'search' ? list.terms ?? [] : []);
+
+/** A row outlives changes that do not show (a new mail in the same minute), so what it acts on is looked up when it acts. */
+const latest = (c) => list.items.find((x) => x.id === c.id) ?? c;
 
 function conversationRow(c) {
   const waited = Date.now() - c.since;
@@ -669,9 +682,9 @@ function conversationRow(c) {
     h('span', { class: `wait heat-${heat(waited)}` }, h('span', { 'aria-hidden': 'true' }, shortSpan(waited)), h('span', { class: 'sr' }, t('Waiting {time}.', { time: longSpan(waited) }))));
   const chips = c.tags.filter((id) => !(state.category === 'tag' && id === state.tag)).map(tagById).filter(Boolean).map((tg) => tagChip(tg));
   const where = ['tag', 'group', 'all', 'search'].includes(state.category) && c.status !== 'waiting' && SUPPORT && h('span', { class: 'badge' }, viewOf(c.status).short); // New keeps its badge, next to the wait
-  const pick = h('input', { type: 'checkbox', class: 'pick', 'aria-label': t('Select {subject}', { subject: subjectOf(c.subject) }), checked: selected.has(c.id), onclick: (e) => tick(e, c) });
+  const pick = h('input', { type: 'checkbox', class: 'pick', 'aria-label': t('Select {subject}', { subject: subjectOf(c.subject) }), onclick: (e) => tick(e, c) });
   const when = !SUPPORT ? h('time', {}, shortDate(c.lastAt)) : c.status === 'snoozed' ? h('time', { class: 'wake', title: t('Comes back') }, wakeText(c.since)) : !unanswered(c.status) && h('time', {}, shortDate(c.lastAt));
-  return h('li', { class: selected.has(c.id) ? 'is-picked' : '' }, pick, h('a', { href: `${base()}/${c.id}`, class: `row${c.unread ? ' unread' : ''}`, draggable: 'true', ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
+  return h('li', { 'data-id': c.id }, pick, h('a', { href: `${base()}/${c.id}`, class: `row${c.unread ? ' unread' : ''}`, draggable: 'true', ondragstart: (e) => startDrag(e, latest(c)), ondragend: endDrag },
     h('span', { class: 'row-text' },
       h('span', { class: 'row-top' }, h('span', { class: 'row-who' }, marked(peopleNames(c.people), terms())), h('span', { class: 'row-count' }, c.count > 1 && [h('span', { 'aria-hidden': 'true' }, String(c.count)), h('span', { class: 'sr' }, t('{n} mails', { n: c.count }))]), c.unread && h('span', { class: 'sr' }, t('Unread.')), when),
       h('span', { class: 'row-subject' }, marked(subjectOf(c.subject), terms())),
@@ -847,6 +860,7 @@ function endDrag(event) {
   event.currentTarget.classList.remove('is-dragged');
   ui?.shell.classList.remove('dragging');
   for (const el of ui?.shell.querySelectorAll('.drop-over') ?? []) el.classList.remove('drop-over');
+  if (drawLater) drawList();
 }
 
 // ---- the agent's folders in the sidebar: Unfiled, then the tree; one folder per conversation ----
@@ -1134,11 +1148,10 @@ const newMail = () => go(`${state.category === 'search' ? `#/${HOME}` : base()}/
 const chosen = () => list.items.filter((c) => selected.has(c.id));
 
 function syncPicks() {
-  [...ui.rows.children].forEach((li, i) => {
-    const c = list.items[i];
+  [...ui.rows.children].forEach((li) => {
     const box = li.querySelector('.pick');
-    if (!c || !box) return;
-    const on = selected.has(c.id);
+    if (!box) return;
+    const on = selected.has(Number(li.dataset.id));
     li.classList.toggle('is-picked', on);
     box.checked = on;
   });
@@ -1208,11 +1221,11 @@ async function bulkMove(to, until) {
   selected.clear();
   const undo = async () => {
     await Promise.allSettled(moved.map((c) => api('POST', `conversations/${c.id}/move`, { to: undoTo(c), lastId: c.lastId, until: undoUntil(c) })));
-    refresh();
+    refresh('mail');
   };
   toast(`${t(MOVED_MANY[to], { n: moved.length })}${failed ? `. ${t('{n} could not be moved.', { n: failed })}` : ''}`, moved.length ? { label: t('Undo'), run: undo } : undefined);
   if (state.open?.id && moved.some((c) => c.id === state.open.id) && state.category !== 'all') go(base());
-  refresh();
+  refresh('mail');
 }
 
 // ---- delete and spam: the mails move to Trash or Junk on the mail server ----
@@ -1314,7 +1327,7 @@ async function toggleUnread(c) {
     await api('POST', 'conversations/read', { ids: [c.id], seen });
     toast(seen ? t('Marked read') : t('Marked unread'));
     if (!seen) go(base());
-    refresh();
+    refresh('mail');
   } catch (error) { toast(error.message); }
 }
 
@@ -1323,15 +1336,13 @@ async function toggleUnread(c) {
 /** Looks at the unread New and Waiting conversations; one that was not there before is new mail. */
 async function checkArrivals() {
   if (!ui) return;
-  let lists;
-  try { lists = await Promise.all((SUPPORT ? ['new', 'waiting'] : ['all']).map((category) => api('GET', `conversations?category=${category}&limit=50`))); } catch { return; }
-  const data = { items: lists.flatMap((d) => d.items), loadingOlder: lists.some((d) => d.loadingOlder) };
-  const unread = data.items.filter((c) => c.unread);
+  let data;
+  try { data = await api('GET', `arrivals${SUPPORT ? '' : '?plain=true'}`); } catch { return; }
   const before = knownWaiting;
-  knownWaiting = new Set(unread.map((c) => c.id));
+  knownWaiting = new Set(data.ids);
   if (!before || data.loadingOlder || notifyPref('enabled') !== 'on') return;
   const newOnly = SUPPORT && notifyPref('about') === 'new';
-  const fresh = unread.filter((c) => !before.has(c.id) && (!newOnly || c.status === 'new'));
+  const fresh = data.items.filter((c) => !before.has(c.id) && (!newOnly || c.status === 'new'));
   if (!fresh.length) return;
   if (notifyPref('focused') !== 'on' && document.hasFocus() && document.visibilityState === 'visible') return;
   showNotice(fresh, {}, () => go(`#/${SUPPORT ? fresh[0].status : 'all'}/${fresh[0].id}`));
@@ -1599,30 +1610,42 @@ async function move(conversation, to, until) {
     const undo = async () => {
       try {
         await api('POST', `conversations/${id}/move`, { to: undoTo(conversation), lastId, until: undoUntil(conversation) });
-        if (wasOpen) go(`#/${status}/${id}`); else refresh();
+        if (wasOpen) go(`#/${status}/${id}`); else refresh('mail');
       } catch (error) { toast(error.message); }
     };
     toast(to === 'snoozed' ? t('Snoozed until {time}', { time: wakeText(until) }) : MOVED[to], { label: t('Undo'), run: undo });
-    if (wasOpen) openNext(id); else refresh();
+    if (wasOpen) openNext(id); else refresh('mail');
   } catch (error) { toast(error.message); }
 }
 
 // One refresh at a time: changes that come in meanwhile are folded into a single next one.
 let refreshing = null;
-let refreshAgain = false;
-function refresh() {
-  if (refreshing) { refreshAgain = true; return refreshing; }
-  refreshing = (async () => {
-    try { do { refreshAgain = false; await refreshOnce(); } while (refreshAgain && ui); } finally { refreshing = null; }
+const KINDS = ['mail', 'tags', 'groups', 'folders'];
+const changedKinds = new Set(); // what the next one is about
+/** `what`: mail, tags, groups, folders (the agent's own), several with commas, or all. The list and the open conversation are always asked again. */
+function refresh(what = 'all') {
+  for (const kind of what.split(',')) changedKinds.add(kind);
+  refreshing ??= (async () => {
+    try {
+      while (changedKinds.size && ui) {
+        const kinds = new Set(changedKinds);
+        changedKinds.clear();
+        const everything = [...kinds].some((kind) => !KINDS.includes(kind)); // all, or one this page does not know
+        await refreshOnce((kind) => everything || kinds.has(kind));
+      }
+    } finally { refreshing = null; }
   })();
   return refreshing;
 }
 
-async function refreshOnce() {
+async function refreshOnce(changed) {
   if (!ui) return;
-  const work = [loadTags(), loadGroups(), loadUserFolders()];
-  if (state.category !== 'scheduled') work.push(loadScheduled());
-  if (state.category !== 'search' && list.loaded) work.push(loadList());
+  const work = [];
+  if (changed('tags')) work.push(loadTags());
+  if (changed('groups')) work.push(loadGroups());
+  if (changed('folders')) work.push(loadUserFolders());
+  if (changed('mail') && state.category !== 'scheduled') work.push(loadScheduled());
+  if (state.category !== 'search' && list.loaded) work.push(loadList({ background: true }));
   if (state.category === 'folder' || !foldersLoaded) work.push(loadFolders());
   await Promise.all(work);
   const view = thread;

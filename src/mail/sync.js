@@ -247,7 +247,7 @@ export class Mailbox extends EventEmitter {
     this.emit('synced', this.lastSync);
     const wasLoading = this.loadingOlder;
     // Also when the last batch held nothing new, so the list stops saying "Loading older mail".
-    if (this.db.applySync(this.account.id, this.address, changes) || (wasLoading && !this.loadingOlder)) this.emit('change');
+    if (this.db.applySync(this.account.id, this.address, changes) || (wasLoading && !this.loadingOlder)) this.emit('change', 'mail');
     this.#logCounts();
     if (this.loadingOlder) this.#later(LOAD_PAUSE_MS, () => this.sync().catch((e) => this.#warn('sync', e)));
   }
@@ -436,7 +436,7 @@ export class Mailbox extends EventEmitter {
 
   async markSeen(folder, uid) {
     if (!this.db.markSeen(this.account.id, folder, uid)) return;
-    this.emit('change');
+    this.emit('change', 'mail');
     await this.#inFolder(folder, (client) => client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true }));
   }
 
@@ -448,7 +448,7 @@ export class Mailbox extends EventEmitter {
       await this.#inFolder(folder, (client) => (seen ? client.messageFlagsAdd : client.messageFlagsRemove).call(client, uids.join(','), ['\\Seen'], { uid: true }));
     }
     for (const { folder, uid } of items) this.db.setSeen(this.account.id, folder, uid, seen);
-    this.emit('change');
+    this.emit('change', 'mail');
   }
 
   /** One page of a folder as it is on the server, newest first: for Inbox, Sent, Drafts, Junk, Trash and the agent's own folders. */

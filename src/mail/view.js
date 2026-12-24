@@ -171,6 +171,15 @@ export function listConversations(config, db, mailbox, category, limit, now = Da
   return { category, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
 }
 
+/**
+ * What a new mail is noticed by: the ids of every unread conversation in New and Waiting (`plain`: in any category),
+ * and the newest few with what a notice shows.
+ */
+export function listArrivals(config, db, mailbox, now = Date.now(), plain = false) {
+  const unread = cachedSummaries(config, db, mailbox, now).filter((c) => c.unread && (plain || [NEW, WAITING].includes(c.status))).sort(newestFirst);
+  return { ids: unread.map((c) => c.id), items: unread.slice(0, 20).map(({ id, status, subject, people }) => ({ id, status, subject, people })) };
+}
+
 /** Every conversation with this tag, whatever its category, newest first. */
 export function listTagged(config, db, mailbox, tagId, limit, now = Date.now(), filters = {}) {
   const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config, db, mailbox, now);

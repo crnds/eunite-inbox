@@ -9,7 +9,7 @@ import { normalizeMember, isTeamMember } from './mail/groups.js';
 import { AttemptLimiter, Sessions } from './auth.js';
 import { Mailbox, NotFound } from './mail/sync.js';
 import { SCHEDULED_FOLDER } from './mail/schedule.js';
-import { ALL, VIEWS, listConversations, listTagged, listGrouped, listFiled, searchConversations, showConversation } from './mail/view.js';
+import { ALL, VIEWS, listArrivals, listConversations, listTagged, listGrouped, listFiled, searchConversations, showConversation } from './mail/view.js';
 import { parseQuery, localOnly } from './mail/query.js';
 import { zip } from './mail/zip.js';
 import { frameDocument, framePolicy, listAttachments, quoteOriginal } from './mail/render.js';
@@ -260,6 +260,10 @@ export async function createServer(config, { logger = true, remember = null, upd
     return { ...found, loadingOlder: req.mailbox.loadingOlder };
   });
 
+  // For noticing new mail: every unread conversation that waits for the agent, and the newest of them to show.
+  app.get('/api/arrivals', { schema: { querystring: { type: 'object', properties: { plain: { type: 'boolean' } } } } }, async (req) => (
+    { ...listArrivals(config, db, req.mailbox, Date.now(), req.query.plain), loadingOlder: req.mailbox.loadingOlder }));
+
   app.get('/api/conversations/:id', { schema: { params: idParams } }, async (req) => {
     const found = showConversation(config, db, req.mailbox, req.params.id);
     if (!found) throw new NotFound('This conversation is no longer in the mailbox.');
@@ -273,7 +277,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     const until = state === 'snoozed' ? req.body.until : null;
     if (state === 'snoozed' && !(until > Date.now())) throw new HttpError(400, 'Choose a time in the future.');
     if (!db.move(req.mailbox.account.id, req.params.id, state, req.body.lastId, Date.now(), until)) throw new NotFound('This conversation is no longer in the mailbox.');
-    req.mailbox.emit('change');
+    req.mailbox.emit('change', 'mail');
     return { status: showConversation(config, db, req.mailbox, req.params.id).status };
   });
 
@@ -306,7 +310,7 @@ export async function createServer(config, { logger = true, remember = null, upd
   }, async (req) => {
     const tags = db.setTags(req.mailbox.account.id, req.params.id, req.body.tags);
     if (!tags) throw new NotFound('This conversation is no longer in the mailbox.');
-    req.mailbox.emit('change');
+    req.mailbox.emit('change', 'mail');
     return { tags };
   });
 
@@ -325,7 +329,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     try {
       const result = work(req.mailbox.account.id);
       if (result === null || result === false) throw new NotFound('This folder no longer exists.');
-      req.mailbox.emit('change');
+      req.mailbox.emit('change', 'folders');
       return result;
     } catch (error) {
       if (error instanceof FolderRefused) throw new HttpError(409, error.message);
@@ -340,7 +344,7 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   app.put('/api/user-folders/order', { schema: { body: { type: 'object', required: ['parent', 'ids'], additionalProperties: false, properties: { parent: parentFolder, ids: { type: 'array', maxItems: 1000, items: { type: 'integer' } } } } } }, async (req) => {
     db.setUserFolderOrder(req.mailbox.account.id, req.body.parent, req.body.ids);
-    req.mailbox.emit('change');
+    req.mailbox.emit('change', 'folders');
     return { items: db.userFolders(req.mailbox.account.id) };
   });
 
@@ -380,7 +384,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     schema: { body: { type: 'object', required: ['name', 'color'], properties: { name: tagName, color: tagColor } } },
   }, async (req) => {
     const tag = tagWork(() => db.createTag(req.mailbox.account.id, cleanName(req.body.name), req.body.color));
-    req.mailbox.emit('change');
+    req.mailbox.emit('change', 'tags');
     return tag;
   });
 
@@ -396,13 +400,13 @@ export async function createServer(config, { logger = true, remember = null, upd
     const { name, color } = req.body;
     const tag = tagWork(() => db.updateTag(req.mailbox.account.id, req.params.id, { name: name === undefined ? undefined : cleanName(name), color }));
     if (!tag) throw new NotFound('This tag no longer exists.');
-    req.mailbox.emit('change');
+    req.mailbox.emit('change', 'tags');
     return tag;
   });
 
   app.delete('/api/tags/:id', { schema: { params: idParams } }, async (req) => {
     if (!db.deleteTag(req.mailbox.account.id, req.params.id)) throw new NotFound('This tag no longer exists.');
-    req.mailbox.emit('change');
+    req.mailbox.emit('change', 'tags');
     return { ok: true };
   });
 
@@ -432,7 +436,7 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   app.post('/api/groups', { schema: { body: { ...groupBody, required: ['name'] } } }, async (req) => {
     const group = groupWork(() => db.createGroup(req.mailbox.account.id, cleanName(req.body.name, 'group'), cleanMembers(req.body.members ?? []), req.body.filter, req.body.color));
-    req.mailbox.emit('change');
+    req.mailbox.emit('change', 'groups');
     return group;
   });
 
@@ -447,13 +451,13 @@ export async function createServer(config, { logger = true, remember = null, upd
       name: name === undefined ? undefined : cleanName(name, 'group'), members: members === undefined ? undefined : cleanMembers(members), filter, color,
     }));
     if (!group) throw new NotFound('This group no longer exists.');
-    req.mailbox.emit('change');
+    req.mailbox.emit('change', 'groups');
     return group;
   });
 
   app.delete('/api/groups/:id', { schema: { params: idParams } }, async (req) => {
     if (!db.deleteGroup(req.mailbox.account.id, req.params.id)) throw new NotFound('This group no longer exists.');
-    req.mailbox.emit('change');
+    req.mailbox.emit('change', 'groups');
     return { ok: true };
   });
 
@@ -770,7 +774,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     await dropDraft(req, from, warnings, 'An older version of this draft is still in the Drafts folder. Delete it there.');
     const key = field(fields.draftKey, 500);
     if (key) db.deleteDraft(mailbox.account.id, key); // it is on the mail server now
-    mailbox.emit('change');
+    mailbox.emit('change', 'mail');
     return { ...saved, warnings };
   });
 
@@ -882,8 +886,12 @@ export async function createServer(config, { logger = true, remember = null, upd
     out.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
     out.write('retry: 3000\n\n');
     let pending = null;
+    const kinds = new Set(); // what changed since the page was last told: mail, tags, groups, folders (the agent's own), or all
     // While older mail loads, a round ends every second or so: tell the page at most every 2 s, not after each one.
-    const change = () => { pending ??= setTimeout(() => { pending = null; out.write('event: change\ndata: 1\n\n'); }, req.mailbox.loadingOlder ? 2000 : 100); };
+    const change = (kind = 'all') => {
+      kinds.add(kind);
+      pending ??= setTimeout(() => { pending = null; out.write(`event: change\ndata: ${[...kinds].join(',')}\n\n`); kinds.clear(); }, req.mailbox.loadingOlder ? 2000 : 100);
+    };
     const closed = () => { out.write('event: signed-out\ndata: 1\n\n'); out.end(); };
     const synced = (at) => out.write(`event: synced\ndata: ${at}\n\n`);
     const connection = (online) => out.write(`event: connection\ndata: ${online ? 'online' : 'offline'}\n\n`);

@@ -1,0 +1,134 @@
+// The window stays calm and quick: Settings opens at once, the list survives errors, new mail and a drag, and little is asked for.
+import test, { after, before, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import path from 'node:path';
+import { _electron } from 'playwright-core';
+import { startMailServer, deliver, PASSWORD } from '../tools/greenmail.js';
+import { desktopDataDir } from '../tools/desktop-dev.js';
+
+const ANN = 'ann@team.test';
+const KIM = 'kim@client.test';
+const SHOTS = path.join(import.meta.dirname, '../../test-results/calm');
+let mail; let dir; let electronApp; let page; let github; let asked = [];
+
+const arrive = (subject, more = {}) => deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject, text: `Text of ${subject}`, ...more });
+const row = (subject) => page.locator('.rows a.row', { hasText: subject });
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+before(async () => {
+  mkdirSync(SHOTS, { recursive: true });
+  mail = await startMailServer({ users: [ANN, KIM], offset: 30000 });
+  for (const [subject, hoursAgo] of [['First question', 5], ['Second question', 4], ['Third question', 3]]) {
+    await deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject, text: `Text of ${subject}` }, { hoursAgo });
+  }
+  // A GitHub that takes the question and never answers.
+  github = createServer(() => {});
+  await new Promise((resolve) => github.listen(0, '127.0.0.1', resolve));
+  dir = desktopDataDir(mail, ANN);
+  electronApp = await _electron.launch({ args: ['.'], env: { ...process.env, EUNITE_INBOX_DATA: dir, EUNITE_INBOX_UPDATE_FEED: `http://127.0.0.1:${github.address().port}` } });
+  await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => { w.setIgnoreMouseEvents(true); w.setFocusable(false); w.blur(); })); // as in desktop.test.js
+  page = await electronApp.firstWindow();
+  page.setDefaultTimeout(10_000);
+  page.on('request', (r) => { const { pathname, search } = new URL(r.url()); if (pathname.startsWith('/api/')) asked.push(`${r.method()} ${pathname}${search}`); });
+  await page.getByLabel('Email').fill(ANN);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await row('Third question').waitFor();
+  await pause(1000);
+});
+after(async () => { await electronApp?.close(); github?.closeAllConnections(); github?.close(); mail?.stop(); if (dir) rmSync(dir, { recursive: true, force: true }); });
+afterEach(async (t) => { if (!t.passed && page) await page.screenshot({ path: path.join(SHOTS, `failed-${t.name.slice(0, 40).replace(/\W+/g, '-')}.png`) }).catch(() => {}); });
+
+test('Settings opens at once while GitHub does not answer; each part fills in by itself', async () => {
+  const dialog = page.locator('dialog.settings[open]');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await dialog.waitFor({ timeout: 1000 });
+  await dialog.getByRole('tab', { name: 'Account and data' }).click();
+  await dialog.getByText(/mails are in the app/).first().waitFor();
+  await dialog.getByRole('tab', { name: 'Version' }).click();
+  await dialog.getByText('Checking for a new version…').waitFor();
+  await dialog.getByText(/^eUnite Inbox \d/).waitFor();
+  await dialog.getByRole('tab', { name: 'Writing' }).click();
+  await dialog.getByLabel('Signature', { exact: true }).waitFor();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('Save before the signature has loaded leaves the stored signature alone', async () => {
+  await page.evaluate(() => fetch('/api/signature', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ html: 'Ann, Support' }) }));
+  await page.reload();
+  await row('Third question').waitFor();
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route('**/api/signature', async (route) => { await held; await route.continue().catch(() => {}); });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.locator('dialog.settings[open]').getByRole('button', { name: 'Save' }).click();
+  await page.locator('dialog.settings[open]').waitFor({ state: 'detached' });
+  release();
+  await page.unroute('**/api/signature');
+  assert.equal(await page.evaluate(async () => (await (await fetch('/api/signature')).json()).html), 'Ann, Support');
+});
+
+test('a refresh that fails in the background keeps the list; the next one brings it up to date', async () => {
+  await page.route('**/api/conversations?**', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Something went wrong on the server. Try again."}' }));
+  try {
+    const failed = page.waitForResponse((r) => r.url().includes('/api/conversations?') && r.status() === 500);
+    await arrive('Arrived during trouble');
+    await failed;
+    await pause(300);
+    assert.equal(await row('Third question').count(), 1, 'the list is still there');
+  } finally { await page.unroute('**/api/conversations?**'); }
+  await arrive('Arrived after');
+  await row('Arrived after').waitFor();
+  await row('Arrived during trouble').waitFor();
+});
+
+test('ticks stay on their own rows when a search says where it looks', async () => {
+  await page.evaluate(() => { location.hash = `#/search/${encodeURIComponent('in:new question')}`; });
+  await page.locator('.search-scope').waitFor();
+  await row('Second question').waitFor();
+  const picked = () => page.locator('.rows li:has(.pick:checked) .row-subject').allTextContents();
+  await page.getByRole('checkbox', { name: 'Select Second question' }).click();
+  assert.deepEqual(await picked(), ['Second question']);
+  assert.deepEqual(await page.locator('.rows li.is-picked .row-subject').allTextContents(), ['Second question']);
+  await page.evaluate(() => { location.hash = '#/new'; });
+  await row('Third question').waitFor();
+  assert.deepEqual(await picked(), [], 'another list starts with nothing ticked');
+});
+
+test('new mail arrives while a row is dragged: the row stays, the drag ends cleanly', async () => {
+  await row('Second question').evaluate((a) => { window.kept = a; });
+  const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+  await row('Second question').dispatchEvent('dragstart', { dataTransfer });
+  await arrive('Arrived during the drag');
+  await row('Arrived during the drag').waitFor();
+  assert.equal(await page.evaluate(() => window.kept.isConnected), true, 'the same element is still in the list');
+  await page.evaluate((transfer) => window.kept.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: transfer })), dataTransfer);
+  assert.equal(await page.locator('.shell.dragging, .row.is-dragged').count(), 0);
+});
+
+test('opening an unread mail marks it read in the list, without asking for everything again', async () => {
+  await page.locator('.rows a.row.unread', { hasText: 'First question' }).waitFor();
+  asked = [];
+  await row('First question').click();
+  await page.frameLocator('.thread iframe').first().getByText('Text of First question').waitFor();
+  await page.locator('.rows a.row:not(.unread)', { hasText: 'First question' }).waitFor();
+  await pause(500);
+  const lists = asked.filter((r) => /tags|groups|user-folders|scheduled/.test(r));
+  assert.deepEqual(lists, [], `asked: ${asked.join(', ')}`);
+  assert.ok(asked.length <= 7, `asked: ${asked.join(', ')}`); // the conversation, the mail, its text; then the list, what is unread and the open conversation
+});
+
+test('a new mail costs few requests, and rows that did not change stay the same elements', async () => {
+  await page.evaluate(() => { location.hash = '#/new'; });
+  await row('Third question').waitFor();
+  await pause(500);
+  await row('Third question').evaluate((a) => { window.kept = a; });
+  asked = [];
+  await arrive('One more');
+  await row('One more').waitFor();
+  await pause(700);
+  assert.equal(await page.evaluate(() => window.kept.isConnected), true);
+  assert.ok(asked.length <= 4, `asked: ${asked.join(', ')}`);
+});

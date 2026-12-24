@@ -1257,6 +1257,10 @@
     const items = shape(all.filter((c) => category === ALL || c.status === category), order, filters);
     return { category, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
   }
+  function listArrivals(config2, db2, mailbox2, now = Date.now(), plain = false) {
+    const unread = cachedSummaries(config2, db2, mailbox2, now).filter((c) => c.unread && (plain || [NEW, WAITING].includes(c.status))).sort(newestFirst);
+    return { ids: unread.map((c) => c.id), items: unread.slice(0, 20).map(({ id, status, subject, people }) => ({ id, status, subject, people })) };
+  }
   function listTagged(config2, db2, mailbox2, tagId, limit, now = Date.now(), filters = {}) {
     const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
     const items = shape(all.filter((c) => c.tags.includes(tagId)), newestFirst, filters);
@@ -2052,6 +2056,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (!signedIn) throw new Refusal(401, "Sign in to continue.");
       return { email: SELF, name: person("ann").name, autoDoneDays: config.autoDoneDays, historyDays: 30, maxAttachmentBytes: MAX_BYTES, textSizes: TEXT_SIZES, textColors: TEXT_COLORS, canSchedule: true, lastSync: Date.now() };
     }
+    if (path === "arrivals") return listArrivals(config, db, mailbox, Date.now(), params.get("plain") === "true");
     if (path === "conversations") {
       const limit = Number(params.get("limit")) || 100;
       const filters = { unread: params.get("unread") === "true", attachments: params.get("attachments") === "true", reverse: params.get("reverse") === "true" };
@@ -5226,6 +5231,26 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
   }
 
+  // public/js/rows.js
+  var made = /* @__PURE__ */ new WeakMap();
+  function placeRows(list2, fresh, held = null) {
+    const old = /* @__PURE__ */ new Map();
+    for (const row of list2.children) if (made.has(row)) old.set(made.get(row), [...old.get(made.get(row)) ?? [], row]);
+    const rows = fresh.map((row) => {
+      const html = row.outerHTML;
+      const same = old.get(html)?.shift();
+      if (!same) made.set(row, html);
+      return same ?? row;
+    });
+    if (held && list2.contains(held) && !rows.some((row) => row.contains(held))) return false;
+    const staying = new Set(rows);
+    for (const row of [...list2.children]) if (!staying.has(row)) row.remove();
+    rows.forEach((row, at2) => {
+      if (list2.children[at2] !== row) list2.insertBefore(row, list2.children[at2] ?? null);
+    });
+    return true;
+  }
+
   // public/js/resize.js
   var STEP = 16;
   function resizer({ shell, pane, variable, key, label, min, max }) {
@@ -5963,9 +5988,10 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     updateNav();
     drawLastFetch();
     events = new EventSource("/api/events");
-    events.addEventListener("change", () => {
-      refresh();
-      checkArrivals();
+    events.addEventListener("change", (e) => {
+      const what = e.data || "all";
+      refresh(what);
+      if (/all|mail/.test(what)) checkArrivals();
     });
     events.addEventListener("synced", (e) => {
       lastSync = Number(e.data);
@@ -6212,8 +6238,9 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
   }
   var filterQuery = () => Object.entries(state.filters).filter(([, on]) => on).map(([key]) => `&${key}=true`).join("");
   var FOLDER_PAGE = 50;
+  var retryLater = 0;
   var textSearch = null;
-  async function loadList() {
+  async function loadList({ background = false } = {}) {
     const ticket = ++request;
     textSearch?.abort();
     const { category, query, limit, tag, group, folder, filed } = state;
@@ -6280,7 +6307,14 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       drawList();
     } catch (error) {
       if (!current()) return;
-      ui.rows.replaceChildren(h("li", { class: "empty" }, error.message, " ", h("button", { type: "button", class: "link", onclick: loadList }, t("Try again"))));
+      if (background && list.loaded && error.status !== 404) {
+        clearTimeout(retryLater);
+        retryLater = setTimeout(() => {
+          if (ui) refresh("mail");
+        }, 5e3);
+        return;
+      }
+      ui.rows.replaceChildren(h("li", { class: "empty" }, error.message, " ", h("button", { type: "button", class: "link", onclick: () => loadList() }, t("Try again"))));
     } finally {
       if (current() && (category === "search" || category === "folder" || category === "scheduled") && !Object.keys(list.counts ?? {}).length) {
         api("GET", `conversations?category=${HOME}&limit=1${SUPPORT2 ? "" : "&plain=true"}`).then((d) => {
@@ -6326,6 +6360,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     if (first && last) return first === last ? first : `${first} – ${last}`;
     return first ? t("from {date}", { date: first }) : t("until {date}", { date: last });
   }
+  var drawLater = false;
   function drawList() {
     if (!ui) return;
     drawCounts();
@@ -6366,7 +6401,8 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     }
     const nothing = !rows.length || searching && !list.items.length && Array.isArray(list.server) && !serverShown().length && !list.serverLimited;
     const scope = searching && scopeOf(state.query);
-    ui.rows.replaceChildren(...scope ? [scopeRow(scope)] : [], ...nothing ? [h("li", { class: "empty" }, empty)] : rows);
+    drawLater = !placeRows(ui.rows, [...scope ? [scopeRow(scope)] : [], ...nothing ? [h("li", { class: "empty" }, empty)] : rows], ui.rows.querySelector(".is-dragged"));
+    if (drawLater) return;
     if (focused) [...ui.rows.querySelectorAll("a")].find((a) => a.getAttribute("href") === focused)?.focus();
     if (focusedButton) ui.rows.querySelector(`[data-focus="${focusedButton}"]`)?.focus();
     const more = inFolder ? () => {
@@ -6381,9 +6417,10 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       list.loadingOlder && !searching && !inFolder ? h("p", { class: "loading-older", role: "status" }, t("Loading older mail…")) : ""
     );
     drawSelection();
-    drawTools();
+    syncPicks();
   }
   var terms = () => state.category === "search" ? list.terms ?? [] : [];
+  var latest = (c) => list.items.find((x) => x.id === c.id) ?? c;
   function conversationRow(c) {
     const waited = Date.now() - c.since;
     const lead = SUPPORT2 && unanswered(c.status) && h(
@@ -6395,11 +6432,11 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     );
     const chips = c.tags.filter((id) => !(state.category === "tag" && id === state.tag)).map(tagById).filter(Boolean).map((tg) => tagChip(tg));
     const where = ["tag", "group", "all", "search"].includes(state.category) && c.status !== "waiting" && SUPPORT2 && h("span", { class: "badge" }, viewOf(c.status).short);
-    const pick = h("input", { type: "checkbox", class: "pick", "aria-label": t("Select {subject}", { subject: subjectOf(c.subject) }), checked: selected.has(c.id), onclick: (e) => tick(e, c) });
+    const pick = h("input", { type: "checkbox", class: "pick", "aria-label": t("Select {subject}", { subject: subjectOf(c.subject) }), onclick: (e) => tick(e, c) });
     const when = !SUPPORT2 ? h("time", {}, shortDate(c.lastAt)) : c.status === "snoozed" ? h("time", { class: "wake", title: t("Comes back") }, wakeText(c.since)) : !unanswered(c.status) && h("time", {}, shortDate(c.lastAt));
-    return h("li", { class: selected.has(c.id) ? "is-picked" : "" }, pick, h(
+    return h("li", { "data-id": c.id }, pick, h(
       "a",
-      { href: `${base()}/${c.id}`, class: `row${c.unread ? " unread" : ""}`, draggable: "true", ondragstart: (e) => startDrag(e, c), ondragend: endDrag },
+      { href: `${base()}/${c.id}`, class: `row${c.unread ? " unread" : ""}`, draggable: "true", ondragstart: (e) => startDrag(e, latest(c)), ondragend: endDrag },
       h(
         "span",
         { class: "row-text" },
@@ -6616,6 +6653,7 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     event.currentTarget.classList.remove("is-dragged");
     ui?.shell.classList.remove("dragging");
     for (const el of ui?.shell.querySelectorAll(".drop-over") ?? []) el.classList.remove("drop-over");
+    if (drawLater) drawList();
   }
   var OPEN_FOLDERS = "eunite-inbox-open-folders";
   var FOLDER_TYPE = "application/x-eunite-folder";
@@ -6955,11 +6993,10 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
   var newMail = () => go(`${state.category === "search" ? `#/${HOME}` : base()}/new`);
   var chosen = () => list.items.filter((c) => selected.has(c.id));
   function syncPicks() {
-    [...ui.rows.children].forEach((li, i) => {
-      const c = list.items[i];
+    [...ui.rows.children].forEach((li) => {
       const box = li.querySelector(".pick");
-      if (!c || !box) return;
-      const on = selected.has(c.id);
+      if (!box) return;
+      const on = selected.has(Number(li.dataset.id));
       li.classList.toggle("is-picked", on);
       box.checked = on;
     });
@@ -7054,11 +7091,11 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     selected.clear();
     const undo = async () => {
       await Promise.allSettled(moved.map((c) => api("POST", `conversations/${c.id}/move`, { to: undoTo(c), lastId: c.lastId, until: undoUntil(c) })));
-      refresh();
+      refresh("mail");
     };
     toast(`${t(MOVED_MANY[to], { n: moved.length })}${failed ? `. ${t("{n} could not be moved.", { n: failed })}` : ""}`, moved.length ? { label: t("Undo"), run: undo } : void 0);
     if (state.open?.id && moved.some((c) => c.id === state.open.id) && state.category !== "all") go(base());
-    refresh();
+    refresh("mail");
   }
   var MAIL_MOVED = { trash: "Moved to Trash", junk: "Reported as spam", inbox: "Moved to the inbox", delete: "Deleted for good" };
   async function moveMail(target, to) {
@@ -7181,26 +7218,24 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       await api("POST", "conversations/read", { ids: [c.id], seen });
       toast(seen ? t("Marked read") : t("Marked unread"));
       if (!seen) go(base());
-      refresh();
+      refresh("mail");
     } catch (error) {
       toast(error.message);
     }
   }
   async function checkArrivals() {
     if (!ui) return;
-    let lists;
+    let data;
     try {
-      lists = await Promise.all((SUPPORT2 ? ["new", "waiting"] : ["all"]).map((category) => api("GET", `conversations?category=${category}&limit=50`)));
+      data = await api("GET", `arrivals${SUPPORT2 ? "" : "?plain=true"}`);
     } catch {
       return;
     }
-    const data = { items: lists.flatMap((d) => d.items), loadingOlder: lists.some((d) => d.loadingOlder) };
-    const unread = data.items.filter((c) => c.unread);
     const before = knownWaiting;
-    knownWaiting = new Set(unread.map((c) => c.id));
+    knownWaiting = new Set(data.ids);
     if (!before || data.loadingOlder || notifyPref("enabled") !== "on") return;
     const newOnly = SUPPORT2 && notifyPref("about") === "new";
-    const fresh = unread.filter((c) => !before.has(c.id) && (!newOnly || c.status === "new"));
+    const fresh = data.items.filter((c) => !before.has(c.id) && (!newOnly || c.status === "new"));
     if (!fresh.length) return;
     if (notifyPref("focused") !== "on" && document.hasFocus() && document.visibilityState === "visible") return;
     showNotice(fresh, {}, () => go(`#/${SUPPORT2 ? fresh[0].status : "all"}/${fresh[0].id}`));
@@ -7522,42 +7557,45 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
         try {
           await api("POST", `conversations/${id}/move`, { to: undoTo(conversation), lastId, until: undoUntil(conversation) });
           if (wasOpen) go(`#/${status}/${id}`);
-          else refresh();
+          else refresh("mail");
         } catch (error) {
           toast(error.message);
         }
       };
       toast(to === "snoozed" ? t("Snoozed until {time}", { time: wakeText(until) }) : MOVED[to], { label: t("Undo"), run: undo });
       if (wasOpen) openNext(id);
-      else refresh();
+      else refresh("mail");
     } catch (error) {
       toast(error.message);
     }
   }
   var refreshing = null;
-  var refreshAgain = false;
-  function refresh() {
-    if (refreshing) {
-      refreshAgain = true;
-      return refreshing;
-    }
-    refreshing = (async () => {
+  var KINDS = ["mail", "tags", "groups", "folders"];
+  var changedKinds = /* @__PURE__ */ new Set();
+  function refresh(what = "all") {
+    for (const kind of what.split(",")) changedKinds.add(kind);
+    refreshing ??= (async () => {
       try {
-        do {
-          refreshAgain = false;
-          await refreshOnce();
-        } while (refreshAgain && ui);
+        while (changedKinds.size && ui) {
+          const kinds = new Set(changedKinds);
+          changedKinds.clear();
+          const everything2 = [...kinds].some((kind) => !KINDS.includes(kind));
+          await refreshOnce((kind) => everything2 || kinds.has(kind));
+        }
       } finally {
         refreshing = null;
       }
     })();
     return refreshing;
   }
-  async function refreshOnce() {
+  async function refreshOnce(changed2) {
     if (!ui) return;
-    const work = [loadTags(), loadGroups(), loadUserFolders()];
-    if (state.category !== "scheduled") work.push(loadScheduled());
-    if (state.category !== "search" && list.loaded) work.push(loadList());
+    const work = [];
+    if (changed2("tags")) work.push(loadTags());
+    if (changed2("groups")) work.push(loadGroups());
+    if (changed2("folders")) work.push(loadUserFolders());
+    if (changed2("mail") && state.category !== "scheduled") work.push(loadScheduled());
+    if (state.category !== "search" && list.loaded) work.push(loadList({ background: true }));
     if (state.category === "folder" || !foldersLoaded) work.push(loadFolders());
     await Promise.all(work);
     const view = thread;
