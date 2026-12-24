@@ -16,6 +16,12 @@ const listening = (port) => new Promise((resolve) => {
   s.on('error', () => resolve(false));
 });
 
+const signsIn = async (port, user) => {
+  const client = new ImapFlow({ host: '127.0.0.1', port, secure: false, doSTARTTLS: false, auth: { user, pass: PASSWORD }, logger: false, disableAutoIdle: true });
+  client.on('error', () => {});
+  try { await client.connect(); await client.logout(); return true; } catch { return false; }
+};
+
 export async function startMailServer({ users, offset = 0 }) {
   if (!existsSync(JAR)) throw new Error('test/tools/greenmail.jar is missing. See README.md, "Tests".');
   const smtp = 3025 + offset;
@@ -29,6 +35,13 @@ export async function startMailServer({ users, offset = 0 }) {
   for (let i = 0; !(await listening(imap)) || !(await listening(smtp)); i += 1) {
     if (i > 100) throw new Error('GreenMail did not start');
     await new Promise((r) => setTimeout(r, 200));
+  }
+  // GreenMail opens its ports first and makes its users after: on a busy computer the first sign-in was once refused.
+  for (const user of users) {
+    for (let i = 0; !(await signsIn(imap, user)); i += 1) {
+      if (i > 50) throw new Error(`GreenMail does not know ${user}`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
   }
   return { smtp, imap, stop: () => child.kill() };
 }
