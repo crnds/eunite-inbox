@@ -127,7 +127,7 @@ test('from one mail to the next in one step: nothing half drawn is ever painted,
   await arrive('Long two', { text: text('Long two') });
   await row('Long two').waitFor();
   await row('Long one').click();
-  await page.frameLocator('.thread iframe').getByText('Line 39 of Long one').waitFor();
+  await page.frameLocator('.thread:visible iframe').getByText('Line 39 of Long one').waitFor();
   await pause(500);
   // What each painted frame of the reading pane shows: the subject, whether something still loads, and how high the mail is.
   const watch = () => page.evaluate(() => {
