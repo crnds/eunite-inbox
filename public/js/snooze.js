@@ -1,5 +1,5 @@
 // Choosing a time: when a snoozed conversation comes back, and when a scheduled mail goes out.
-import { h, toast } from './util.js';
+import { h } from './util.js';
 import { openDialog, openMenu } from './ui.js';
 import { t, dateLocale } from './i18n.js';
 

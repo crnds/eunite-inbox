@@ -174,4 +174,3 @@ export function createUpdater({
   };
 }
 
-export const SWAP_SCRIPT = SWAP; // for the test that swaps a copy of the app

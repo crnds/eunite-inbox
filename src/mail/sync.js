@@ -34,7 +34,6 @@ const ROLE_NAMES = {
   archive: ['archive', 'archives', 'inbox.archive', 'inbox/archive'],
 };
 const SPECIAL = { '\\Sent': 'sent', '\\Drafts': 'drafts', '\\Junk': 'junk', '\\Trash': 'trash', '\\Archive': 'archive' };
-export const ROLE_ORDER = ['inbox', 'sent', 'drafts', 'junk', 'trash', 'archive'];
 const HEADERS = ['references', 'auto-submitted', 'return-path', 'x-autoreply', 'x-autorespond', 'precedence', 'list-unsubscribe', 'list-post'];
 
 export class NotFound extends Error {}

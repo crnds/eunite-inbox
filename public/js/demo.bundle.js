@@ -954,7 +954,6 @@
 
   // src/mail/query.js
   var KEYS = /* @__PURE__ */ new Set(["from", "to", "subject", "has", "is", "after", "before", "date", "tag", "group", "in"]);
-  var DAY3 = 24 * 60 * 60 * 1e3;
   var MONTH_NAMES = [
     ["january", "jan", "มกราคม", "ม.ค."],
     ["february", "feb", "กุมภาพันธ์", "ก.พ."],
@@ -1162,7 +1161,7 @@
       // for groups, matched on every read
     };
   }
-  var DAY4 = 24 * 60 * 60 * 1e3;
+  var DAY3 = 24 * 60 * 60 * 1e3;
   function filterLets(c, group) {
     const { awaiting, answered } = group.filter ?? {};
     if (!awaiting === !answered) return true;
@@ -1170,7 +1169,7 @@
     return awaiting ? state === "waiting" : state === "responded";
   }
   var asInGroup = (c) => c.status === DONE && c.reason === "history" && c.lastTurn === "client" ? { ...c, status: WAITING, since: c.clientAt ?? c.since } : c;
-  var changesAt = (c, config2) => c.status === RESPONDED ? c.since + config2.autoDoneDays * DAY4 : c.status === SNOOZED ? c.since : Infinity;
+  var changesAt = (c, config2) => c.status === RESPONDED ? c.since + config2.autoDoneDays * DAY3 : c.status === SNOOZED ? c.since : Infinity;
   var caches = /* @__PURE__ */ new WeakMap();
   function cachedSummaries(config2, db2, mailbox2, now) {
     const accountId = mailbox2.account.id;
@@ -1251,38 +1250,36 @@
     const kept = items.filter((c) => (!unread || c.unread) && (!attachments || c.hasAttachments)).sort(order);
     return reverse ? kept.reverse() : kept;
   }
+  var answer = ({ counts, tagCounts, folderCounts, groupCounts }, items, limit) => ({ counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) });
   function listConversations(config2, db2, mailbox2, category, limit, now = Date.now(), filters = {}) {
-    const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
+    const found = summaries(config2, db2, mailbox2, now);
     const order = category === SNOOZED ? (a, b) => a.since - b.since : [NEW, WAITING].includes(category) ? (a, b) => b.since - a.since : newestFirst;
-    const items = shape(all.filter((c) => category === ALL || c.status === category), order, filters);
-    return { category, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    return { category, ...answer(found, shape(found.all.filter((c) => category === ALL || c.status === category), order, filters), limit) };
   }
   function listArrivals(config2, db2, mailbox2, now = Date.now(), plain = false) {
     const unread = cachedSummaries(config2, db2, mailbox2, now).filter((c) => c.unread && (plain || [NEW, WAITING].includes(c.status))).sort(newestFirst);
     return { ids: unread.map((c) => c.id), items: unread.slice(0, 20).map(({ id, status, subject, people }) => ({ id, status, subject, people })) };
   }
   function listTagged(config2, db2, mailbox2, tagId, limit, now = Date.now(), filters = {}) {
-    const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
-    const items = shape(all.filter((c) => c.tags.includes(tagId)), newestFirst, filters);
-    return { tag: tagId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    const found = summaries(config2, db2, mailbox2, now);
+    return { tag: tagId, ...answer(found, shape(found.all.filter((c) => c.tags.includes(tagId)), newestFirst, filters), limit) };
   }
   function listFiled(config2, db2, mailbox2, folderId, limit, now = Date.now(), filters = {}) {
-    const { all, counts, tagCounts, folderCounts, groupCounts } = summaries(config2, db2, mailbox2, now);
-    const items = shape(all.filter((c) => (c.userFolder ?? 0) === folderId), newestFirst, filters);
-    return { userFolder: folderId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    const found = summaries(config2, db2, mailbox2, now);
+    return { userFolder: folderId, ...answer(found, shape(found.all.filter((c) => (c.userFolder ?? 0) === folderId), newestFirst, filters), limit) };
   }
   function listGrouped(config2, db2, mailbox2, groupId, limit, now = Date.now(), filters = {}, plain = false) {
-    const { all, counts, tagCounts, folderCounts, groupCounts, groups: groups2, groupShows } = summaries(config2, db2, mailbox2, now, plain);
-    const group = groups2.find((g) => g.id === groupId);
+    const found = summaries(config2, db2, mailbox2, now, plain);
+    const group = found.groups.find((g) => g.id === groupId);
     if (!group) return null;
-    const items = shape(all.filter((c) => groupShows(c, group)).map(asInGroup), newestFirst, filters);
-    return { group: groupId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
+    return { group: groupId, ...answer(found, shape(found.all.filter((c) => found.groupShows(c, group)).map(asInGroup), newestFirst, filters), limit) };
   }
   function searchConversations(config2, db2, mailbox2, text, limit, now = Date.now(), filters = {}) {
     const q = parseQuery(text, now);
     const self = mailbox2.address;
     const accountId = mailbox2.account.id;
-    const { all, counts, tagCounts, folderCounts, groupCounts, groups: groups2, groupShows } = summaries(config2, db2, mailbox2, now);
+    const found = summaries(config2, db2, mailbox2, now);
+    const { all, groups: groups2, groupShows } = found;
     const named = q.group ? groups2.filter((g) => g.name.toLowerCase() === q.group).length ? groups2.filter((g) => g.name.toLowerCase() === q.group) : groups2.filter((g) => g.name.toLowerCase().includes(q.group)) : null;
     const tagIds = q.tag ? db2.tags(accountId).filter((t2) => t2.name.toLowerCase().includes(q.tag)).map((t2) => t2.id) : null;
     let candidates = null;
@@ -1321,7 +1318,7 @@
       items = items.filter((c) => fits(c, headers.get(c.id)));
     }
     const shown = shape(named ? items.map(asInGroup) : items, newestFirst, filters);
-    return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), counts, tagCounts, folderCounts, groupCounts, total: shown.length, items: forPage(shown.slice(0, limit)) };
+    return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), ...answer(found, shown, limit) };
   }
   function showConversation(config2, db2, mailbox2, id, now = Date.now()) {
     const conversation = db2.conversation(mailbox2.account.id, id);
@@ -1698,7 +1695,7 @@
 
   // demo/server.js
   var HOUR2 = 36e5;
-  var DAY5 = 24 * HOUR2;
+  var DAY4 = 24 * HOUR2;
   var MAX_BYTES = 25 * 1024 * 1024;
   var config = { teamDomains: [TEAM], autoDoneDays: 14 };
   var mailbox = { address: SELF, account: { id: 1, since: 0 } };
@@ -1838,8 +1835,8 @@
     const closed = () => showAll().filter((c) => c.reason === "auto-closed").length;
     const showAll = () => listConversations(config, db, mailbox, "done", 1e3).items;
     const before = closed();
-    for (const { m } of everything()) m.receivedAt -= days * DAY5;
-    for (const c of conversations) if (c.manual) c.manual.at -= days * DAY5;
+    for (const { m } of everything()) m.receivedAt -= days * DAY4;
+    for (const c of conversations) if (c.manual) c.manual.at -= days * DAY4;
     changed();
     return closed() - before;
   }
@@ -2039,7 +2036,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     changed();
     return method === "DELETE" ? { ok: true } : group;
   }
-  function answer(method, url, body) {
+  function answer2(method, url, body) {
     const path = url.pathname.replace(/^.*?\/api\//, "");
     const params = url.searchParams;
     if (path === "remember") return { available: false };
@@ -2193,7 +2190,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
     await new Promise((r) => setTimeout(r, method === "GET" ? 60 : 250));
     try {
-      return json(200, answer(method, new URL(input, "https://demo.example"), typeof body === "string" ? JSON.parse(body) : body));
+      return json(200, answer2(method, new URL(input, "https://demo.example"), typeof body === "string" ? JSON.parse(body) : body));
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       return json(error.status, { error: error.message });
@@ -2445,7 +2442,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const fresh = ["blue", "green", "orange", "purple", "teal", "pink", "red", "gray"].find((c) => !used.includes(c)) ?? "blue";
       const colours = colorPicker(tag?.color ?? fresh);
       const input = h("input", { id: "tag-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: tag?.name ?? name });
-      const dialog = openDialog({
+      openDialog({
         title: tag ? t("Edit tag") : t("New tag"),
         submit: tag ? t("Save") : t("Create tag"),
         body: [
@@ -3817,7 +3814,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
   }
   var forwarded = (subject) => /^\s*(fwd?|ส่งต่อ)\s*:/i.test(subject) ? subject : `Fwd: ${subject}`;
-  function answer2(kind, mail, rest) {
+  function answer3(kind, mail, rest) {
     const prefixed = (prefix, test) => test.test(mail.subject) ? mail.subject : `${prefix}: ${mail.subject}`;
     const common = { ...rest, source: mail, draft: `${kind === "forward" ? "forward" : "reply"}:${mailRef(mail)}` };
     if (kind === "forward") return composer({ ...common, mode: "forward", subject: forwarded(mail.subject), canFinish: false });
@@ -3842,11 +3839,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     button.replaceChildren(spinner(), t("Downloading version {version}…", { version }));
     try {
       await flushDrafts();
-      const answer3 = await api("POST", "update");
+      const answer4 = await api("POST", "update");
       document.getElementById("app").replaceChildren(h(
         "main",
         { class: "sign-in" },
-        h("p", { class: "resuming", role: "status" }, spinner(), t("Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.", { version: answer3.version ?? version }))
+        h("p", { class: "resuming", role: "status" }, spinner(), t("Installing version {version}. eUnite Inbox restarts by itself and you stay signed in.", { version: answer4.version ?? version }))
       ));
     } catch (error) {
       toast(error.message);
@@ -5329,7 +5326,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
 
   // public/js/thread.js
-  var DAY6 = 864e5;
+  var DAY5 = 864e5;
   var IMAGE_TYPE = /^data:(image\/(?:png|jpe?g|gif|webp));base64,/i;
   function pictureMenu(frame, event, img) {
     const src = img.getAttribute("src") || "";
@@ -5379,7 +5376,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (c.status === "waiting") return t("{who} has waited {time} for a reply.", { who, time });
     if (c.status === "snoozed") return t("Snoozed until {when}. It comes back to Waiting then, or sooner if {who} writes.", { when: wakeText(c.since), who });
     if (c.status === "responded") {
-      const left = Math.max(1, Math.ceil(autoDoneDays - ago / DAY6));
+      const left = Math.max(1, Math.ceil(autoDoneDays - ago / DAY5));
       return t("Answered {time} ago. Moves to Done in {n} days unless {who} writes again.", { time, n: left, who });
     }
     if (c.status === "done" && c.reason === "history") return t("Older mail from before you started using eUnite Inbox. Reopen it if it still needs a reply.");
@@ -5576,7 +5573,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const target = message ?? (kind === "forward" ? null : people.findLast((m) => m.label === "client")) ?? people.at(-1) ?? this.data.messages.at(-1);
       try {
         const mail = await api("GET", `mail?${mailRef(target)}`);
-        this.#composer = answer2(kind, mail, {
+        this.#composer = answer3(kind, mail, {
           lastId: this.data.lastId,
           maxBytes: this.settings.maxAttachmentBytes,
           canFinish: !!this.data.status,
@@ -6746,42 +6743,51 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     drawGroups();
   }
   var groupCount = (id) => app.list.groupCounts?.[id]?.[SUPPORT2 ? appearance("groupCount") : "all"] || "";
-  function drawGroups() {
-    if (!app.ui) return;
-    const focused = app.ui.groupList.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-    app.ui.groupList.replaceChildren(...app.groups.map((g) => {
+  function drawSection(listEl, kind, path, { title, count, options: options2, optionsFor, menu, edit, remove, empty, extraClass = "" }) {
+    const apply = (next) => {
+      app[path] = next;
+      draw();
+    };
+    const draw = path === "groups" ? drawGroups : drawTags;
+    const focused = listEl.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+    listEl.replaceChildren(...app[path].map((item) => {
       const link = h(
         "a",
-        { href: `#/group/${g.id}`, class: "nav-item tag-item group-item", title: [g.name, ...g.members].join("\n"), "data-focus": `link-${g.id}`, onclick: closeDrawer },
-        h("span", { class: `icon icon-group tag-${g.color}`, "aria-hidden": "true" }),
-        h("span", { class: "nav-label" }, g.name),
-        h("span", { class: "count" }, groupCount(g.id))
+        { href: `#/${kind}/${item.id}`, class: `nav-item tag-item${extraClass}`, title: title(item), "data-focus": `link-${item.id}`, onclick: closeDrawer },
+        h("span", { class: `icon icon-${kind} tag-${item.color}`, "aria-hidden": "true" }),
+        h("span", { class: "nav-label" }, item.name),
+        h("span", { class: "count" }, count(item.id))
       );
-      if (app.state.category === "group" && app.state.group === g.id) link.setAttribute("aria-current", "page");
+      if (app.state.category === kind && app.state[kind] === item.id) link.setAttribute("aria-current", "page");
       const more = h("button", {
         type: "button",
         class: "icon-button small tag-more",
-        "data-focus": `more-${g.id}`,
-        title: t("Options for {name}", { name: g.name }),
-        "aria-label": t("Options for group {name}", { name: g.name }),
-        onclick: (e) => openMenu(e.currentTarget, t("Group {name}", { name: g.name }), [
-          { label: t("Edit group"), icon: "edit", run: () => changeGroup(g) },
-          ...moveItems(g, () => app.groups, (next) => {
-            app.groups = next;
-            drawGroups();
-          }, "groups"),
-          { label: t("Delete group"), icon: "trash", danger: true, run: () => removeGroup(g) }
+        "data-focus": `more-${item.id}`,
+        title: options2(item),
+        "aria-label": optionsFor(item),
+        onclick: (e) => openMenu(e.currentTarget, menu(item), [
+          { ...edit, icon: "edit", run: () => edit.run(item) },
+          ...moveItems(item, () => app[path], apply, path),
+          { ...remove, icon: "trash", danger: true, run: () => remove.run(item) }
         ])
       }, icon("more"));
-      return h("li", { "data-id": g.id }, link, more);
+      return h("li", { "data-id": item.id }, link, more);
     }));
-    reorderable(app.ui.groupList, "group", () => app.groups, (next) => {
-      app.groups = next;
-      drawGroups();
-    }, "groups");
-    if (!app.groups.length) app.ui.groupList.append(h("li", { class: "tag-empty nav-label" }, t("Add a client’s domain to see all their mail together.")));
-    if (focused) app.ui.groupList.querySelector(`[data-focus="${focused}"]`)?.focus();
+    reorderable(listEl, kind, () => app[path], apply, path);
+    if (!app[path].length) listEl.append(h("li", { class: "tag-empty nav-label" }, empty));
+    if (focused) listEl.querySelector(`[data-focus="${focused}"]`)?.focus();
   }
+  var drawGroups = () => app.ui && drawSection(app.ui.groupList, "group", "groups", {
+    title: (g) => [g.name, ...g.members].join("\n"),
+    count: groupCount,
+    extraClass: " group-item",
+    options: ({ name }) => t("Options for {name}", { name }),
+    optionsFor: ({ name }) => t("Options for group {name}", { name }),
+    menu: ({ name }) => t("Group {name}", { name }),
+    edit: { label: t("Edit group"), run: changeGroup },
+    remove: { label: t("Delete group"), run: removeGroup },
+    empty: t("Add a client’s domain to see all their mail together.")
+  });
   async function newGroup() {
     const group = await editGroup();
     if (!group) return;
@@ -6814,43 +6820,16 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     drawTags();
   }
-  function drawTags() {
-    if (!app.ui) return;
-    const focused = app.ui.tagList.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-    app.ui.tagList.replaceChildren(...app.tags.map((tg) => {
-      const count = app.list.tagCounts?.[tg.id];
-      const link = h(
-        "a",
-        { href: `#/tag/${tg.id}`, class: "nav-item tag-item", title: tg.name, "data-focus": `link-${tg.id}`, onclick: closeDrawer },
-        h("span", { class: `icon icon-tag tag-${tg.color}`, "aria-hidden": "true" }),
-        h("span", { class: "nav-label" }, tg.name),
-        h("span", { class: "count" }, count || "")
-      );
-      if (app.state.category === "tag" && app.state.tag === tg.id) link.setAttribute("aria-current", "page");
-      const more = h("button", {
-        type: "button",
-        class: "icon-button small tag-more",
-        "data-focus": `more-${tg.id}`,
-        title: t("Options for {name}", { name: tg.name }),
-        "aria-label": t("Options for tag {name}", { name: tg.name }),
-        onclick: (e) => openMenu(e.currentTarget, t("Tag {name}", { name: tg.name }), [
-          { label: t("Edit tag"), icon: "edit", run: () => changeTag(tg) },
-          ...moveItems(tg, () => app.tags, (next) => {
-            app.tags = next;
-            drawTags();
-          }, "tags"),
-          { label: t("Delete tag"), icon: "trash", danger: true, run: () => removeTag(tg) }
-        ])
-      }, icon("more"));
-      return h("li", { "data-id": tg.id }, link, more);
-    }));
-    reorderable(app.ui.tagList, "tag", () => app.tags, (next) => {
-      app.tags = next;
-      drawTags();
-    }, "tags");
-    if (!app.tags.length) app.ui.tagList.append(h("li", { class: "tag-empty nav-label" }, t("Make tags to group conversations your way.")));
-    if (focused) app.ui.tagList.querySelector(`[data-focus="${focused}"]`)?.focus();
-  }
+  var drawTags = () => app.ui && drawSection(app.ui.tagList, "tag", "tags", {
+    title: (tg) => tg.name,
+    count: (id) => app.list.tagCounts?.[id] || "",
+    options: ({ name }) => t("Options for {name}", { name }),
+    optionsFor: ({ name }) => t("Options for tag {name}", { name }),
+    menu: ({ name }) => t("Tag {name}", { name }),
+    edit: { label: t("Edit tag"), run: changeTag },
+    remove: { label: t("Delete tag"), run: removeTag },
+    empty: t("Make tags to group conversations your way.")
+  });
   async function newTag(name = "") {
     const tag = await editTag({ name, used: app.tags.map((tg) => tg.color) });
     if (tag) {
@@ -7320,20 +7299,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (key === app.state.category) element.setAttribute("aria-current", "page");
       else element.removeAttribute("aria-current");
     }
-    for (const a of app.ui.folderList.querySelectorAll("a")) {
-      if (app.state.category === "folder" && a.getAttribute("href") === base()) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    }
-    for (const a of app.ui.tagList.querySelectorAll("a")) {
-      if (app.state.category === "tag" && a.getAttribute("href") === `#/tag/${app.state.tag}`) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    }
-    for (const a of app.ui.groupList.querySelectorAll("a")) {
-      if (app.state.category === "group" && a.getAttribute("href") === `#/group/${app.state.group}`) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    }
-    for (const a of app.ui.userFolderList.querySelectorAll("a")) {
-      if (app.state.category === "filed" && a.getAttribute("href") === `#/my-folder/${app.state.filed}`) a.setAttribute("aria-current", "page");
+    for (const items of [app.ui.folderList, app.ui.tagList, app.ui.groupList, app.ui.userFolderList]) {
+      for (const a of items.querySelectorAll("a")) if (a.getAttribute("href") === base()) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
     if (listChanged && next.category === "filed") revealFolder(next.filed);

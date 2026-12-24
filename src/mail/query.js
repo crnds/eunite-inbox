@@ -4,7 +4,6 @@
 // Dates may also be typed as they are written: 17 Dec, Dec 17, 17/12/2026, 2026-12-17, 17 ธ.ค. 2569, Dec 2026 (a month),
 // and two of them make a range: 1/12/2026 - 17/12/2026. Days are local days; with no year, the last such day.
 const KEYS = new Set(['from', 'to', 'subject', 'has', 'is', 'after', 'before', 'date', 'tag', 'group', 'in']);
-const DAY = 24 * 60 * 60 * 1000;
 
 // Month names: English in full and short, Thai in full and short (with or without the dots).
 const MONTH_NAMES = [

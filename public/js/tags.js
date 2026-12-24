@@ -32,7 +32,7 @@ export function editTag({ tag = null, name = '', used = [] } = {}) {
     const fresh = ['blue', 'green', 'orange', 'purple', 'teal', 'pink', 'red', 'gray'].find((c) => !used.includes(c)) ?? 'blue';
     const colours = colorPicker(tag?.color ?? fresh);
     const input = h('input', { id: 'tag-name', type: 'text', maxlength: '40', autocomplete: 'off', spellcheck: 'false', value: tag?.name ?? name });
-    const dialog = openDialog({
+    openDialog({
       title: tag ? t('Edit tag') : t('New tag'),
       submit: tag ? t('Save') : t('Create tag'),
       body: [

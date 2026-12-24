@@ -102,25 +102,34 @@ export async function loadGroups() {
 /** The number next to a group, as chosen in Settings: all its conversations, or those in New and Waiting. */
 const groupCount = (id) => app.list.groupCounts?.[id]?.[SUPPORT ? appearance('groupCount') : 'all'] || '';
 
-function drawGroups() {
-  if (!app.ui) return;
-  const focused = app.ui.groupList.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-  app.ui.groupList.replaceChildren(...app.groups.map((g) => {
-    const link = h('a', { href: `#/group/${g.id}`, class: 'nav-item tag-item group-item', title: [g.name, ...g.members].join('\n'), 'data-focus': `link-${g.id}`, onclick: closeDrawer },
-      h('span', { class: `icon icon-group tag-${g.color}`, 'aria-hidden': 'true' }), h('span', { class: 'nav-label' }, g.name), h('span', { class: 'count' }, groupCount(g.id)));
-    if (app.state.category === 'group' && app.state.group === g.id) link.setAttribute('aria-current', 'page');
-    const more = h('button', { type: 'button', class: 'icon-button small tag-more', 'data-focus': `more-${g.id}`, title: t('Options for {name}', { name: g.name }), 'aria-label': t('Options for group {name}', { name: g.name }),
-      onclick: (e) => openMenu(e.currentTarget, t('Group {name}', { name: g.name }), [
-        { label: t('Edit group'), icon: 'edit', run: () => changeGroup(g) },
-        ...moveItems(g, () => app.groups, (next) => { app.groups = next; drawGroups(); }, 'groups'),
-        { label: t('Delete group'), icon: 'trash', danger: true, run: () => removeGroup(g) },
+/** The rows of the Groups or the Tags section. Texts are given whole: the translations are found by them. */
+function drawSection(listEl, kind, path, { title, count, options, optionsFor, menu, edit, remove, empty, extraClass = '' }) {
+  const apply = (next) => { app[path] = next; draw(); };
+  const draw = path === 'groups' ? drawGroups : drawTags;
+  const focused = listEl.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  listEl.replaceChildren(...app[path].map((item) => {
+    const link = h('a', { href: `#/${kind}/${item.id}`, class: `nav-item tag-item${extraClass}`, title: title(item), 'data-focus': `link-${item.id}`, onclick: closeDrawer },
+      h('span', { class: `icon icon-${kind} tag-${item.color}`, 'aria-hidden': 'true' }), h('span', { class: 'nav-label' }, item.name), h('span', { class: 'count' }, count(item.id)));
+    if (app.state.category === kind && app.state[kind] === item.id) link.setAttribute('aria-current', 'page');
+    const more = h('button', { type: 'button', class: 'icon-button small tag-more', 'data-focus': `more-${item.id}`, title: options(item), 'aria-label': optionsFor(item),
+      onclick: (e) => openMenu(e.currentTarget, menu(item), [
+        { ...edit, icon: 'edit', run: () => edit.run(item) },
+        ...moveItems(item, () => app[path], apply, path),
+        { ...remove, icon: 'trash', danger: true, run: () => remove.run(item) },
       ]) }, icon('more'));
-    return h('li', { 'data-id': g.id }, link, more);
+    return h('li', { 'data-id': item.id }, link, more);
   }));
-  reorderable(app.ui.groupList, 'group', () => app.groups, (next) => { app.groups = next; drawGroups(); }, 'groups');
-  if (!app.groups.length) app.ui.groupList.append(h('li', { class: 'tag-empty nav-label' }, t('Add a client’s domain to see all their mail together.')));
-  if (focused) app.ui.groupList.querySelector(`[data-focus="${focused}"]`)?.focus();
+  reorderable(listEl, kind, () => app[path], apply, path);
+  if (!app[path].length) listEl.append(h('li', { class: 'tag-empty nav-label' }, empty));
+  if (focused) listEl.querySelector(`[data-focus="${focused}"]`)?.focus();
 }
+
+const drawGroups = () => app.ui && drawSection(app.ui.groupList, 'group', 'groups', {
+  title: (g) => [g.name, ...g.members].join('\n'), count: groupCount, extraClass: ' group-item',
+  options: ({ name }) => t('Options for {name}', { name }), optionsFor: ({ name }) => t('Options for group {name}', { name }), menu: ({ name }) => t('Group {name}', { name }),
+  edit: { label: t('Edit group'), run: changeGroup }, remove: { label: t('Delete group'), run: removeGroup },
+  empty: t('Add a client’s domain to see all their mail together.'),
+});
 
 export async function newGroup() {
   const group = await editGroup();
@@ -154,26 +163,12 @@ export async function loadTags() {
   drawTags();
 }
 
-function drawTags() {
-  if (!app.ui) return;
-  const focused = app.ui.tagList.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
-  app.ui.tagList.replaceChildren(...app.tags.map((tg) => {
-    const count = app.list.tagCounts?.[tg.id];
-    const link = h('a', { href: `#/tag/${tg.id}`, class: 'nav-item tag-item', title: tg.name, 'data-focus': `link-${tg.id}`, onclick: closeDrawer },
-      h('span', { class: `icon icon-tag tag-${tg.color}`, 'aria-hidden': 'true' }), h('span', { class: 'nav-label' }, tg.name), h('span', { class: 'count' }, count || ''));
-    if (app.state.category === 'tag' && app.state.tag === tg.id) link.setAttribute('aria-current', 'page');
-    const more = h('button', { type: 'button', class: 'icon-button small tag-more', 'data-focus': `more-${tg.id}`, title: t('Options for {name}', { name: tg.name }), 'aria-label': t('Options for tag {name}', { name: tg.name }),
-      onclick: (e) => openMenu(e.currentTarget, t('Tag {name}', { name: tg.name }), [
-        { label: t('Edit tag'), icon: 'edit', run: () => changeTag(tg) },
-        ...moveItems(tg, () => app.tags, (next) => { app.tags = next; drawTags(); }, 'tags'),
-        { label: t('Delete tag'), icon: 'trash', danger: true, run: () => removeTag(tg) },
-      ]) }, icon('more'));
-    return h('li', { 'data-id': tg.id }, link, more);
-  }));
-  reorderable(app.ui.tagList, 'tag', () => app.tags, (next) => { app.tags = next; drawTags(); }, 'tags');
-  if (!app.tags.length) app.ui.tagList.append(h('li', { class: 'tag-empty nav-label' }, t('Make tags to group conversations your way.')));
-  if (focused) app.ui.tagList.querySelector(`[data-focus="${focused}"]`)?.focus();
-}
+const drawTags = () => app.ui && drawSection(app.ui.tagList, 'tag', 'tags', {
+  title: (tg) => tg.name, count: (id) => app.list.tagCounts?.[id] || '',
+  options: ({ name }) => t('Options for {name}', { name }), optionsFor: ({ name }) => t('Options for tag {name}', { name }), menu: ({ name }) => t('Tag {name}', { name }),
+  edit: { label: t('Edit tag'), run: changeTag }, remove: { label: t('Delete tag'), run: removeTag },
+  empty: t('Make tags to group conversations your way.'),
+});
 
 export async function newTag(name = '') {
   const tag = await editTag({ name, used: app.tags.map((tg) => tg.color) });

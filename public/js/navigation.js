@@ -30,17 +30,8 @@ export async function navigate() {
   for (const [key, { element }] of Object.entries(app.ui.links)) {
     if (key === app.state.category) element.setAttribute('aria-current', 'page'); else element.removeAttribute('aria-current');
   }
-  for (const a of app.ui.folderList.querySelectorAll('a')) {
-    if (app.state.category === 'folder' && a.getAttribute('href') === base()) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  }
-  for (const a of app.ui.tagList.querySelectorAll('a')) {
-    if (app.state.category === 'tag' && a.getAttribute('href') === `#/tag/${app.state.tag}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  }
-  for (const a of app.ui.groupList.querySelectorAll('a')) {
-    if (app.state.category === 'group' && a.getAttribute('href') === `#/group/${app.state.group}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  }
-  for (const a of app.ui.userFolderList.querySelectorAll('a')) {
-    if (app.state.category === 'filed' && a.getAttribute('href') === `#/my-folder/${app.state.filed}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  for (const items of [app.ui.folderList, app.ui.tagList, app.ui.groupList, app.ui.userFolderList]) {
+    for (const a of items.querySelectorAll('a')) if (a.getAttribute('href') === base()) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   if (listChanged && next.category === 'filed') revealFolder(next.filed);
   if (listChanged) { selected.clear(); app.lastTicked = null; app.list = { ...app.list, items: [], total: 0, loaded: false }; drawList(); }
