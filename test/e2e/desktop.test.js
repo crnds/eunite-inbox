@@ -1584,6 +1584,15 @@ test('Update Version: one click installs the new release and the agent stays sig
     // A damaged download: an error, still signed in, and the button is back.
     const update = page.getByRole('button', { name: 'Update to 9.9.9' });
     await update.waitFor({ timeout: 30_000 }); // the top bar checks 10 s after start
+    // In a narrow window it takes the place of the last fetch time, and never lies over the search box.
+    const size = page.viewportSize();
+    for (const [width, both] of [[900, false], [1279, false], [1280, true]]) {
+      await page.setViewportSize({ width, height: 800 });
+      assert.equal(await page.locator('.last-fetch').isVisible(), both, `last fetch at ${width}px`);
+      const [search, pill] = [await page.locator('.search').boundingBox(), await update.boundingBox()];
+      assert.ok(pill.x >= search.x + search.width, `the button is beside the search box at ${width}px`);
+    }
+    await page.setViewportSize(size ?? { width: 1280, height: 800 });
     feed.body = Buffer.from('a new eUnite Inbos');
     await update.click();
     await page.locator('#toast').getByText('The download was damaged. Try again.').waitFor();
