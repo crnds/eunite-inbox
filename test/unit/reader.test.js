@@ -34,8 +34,8 @@ test('the first mail comes from the first connection while this one opens; the n
   assert.equal((await reader.source('INBOX', 2)).toString(), 'mail 2');
   assert.equal((await reader.source('Sent', 3)).toString(), 'mail 3');
   assert.equal(clients.length, 1);
-  assert.deepEqual(clients[0].locks, [['INBOX', { readOnly: true }], ['Sent', { readOnly: true }]]);
-  assert.equal(clients[0].released, 2);
+  assert.deepEqual(clients[0].locks, [['INBOX', { readOnly: true }], ['INBOX', { readOnly: true }], ['Sent', { readOnly: true }]], 'the folder is open before the connection is used');
+  assert.equal(clients[0].released, 3);
   assert.equal(await reader.source('INBOX', 404), null, 'a mail it does not know: the first connection is asked');
 });
 
@@ -70,7 +70,7 @@ test('a connection that died in its sleep is noticed within 2 seconds; one that 
   o.fail = true;
   assert.equal(await reader.source('INBOX', 1), null);
   assert.equal(clients[1].closed, true);
-  assert.equal(clients[1].released, 2, 'the folder is let go after a failure too');
+  assert.equal(clients[1].released, 3, 'the folder is let go after a failure too');
 });
 
 test('it closes after 5 minutes without a mail opened, and for good with the mailbox', async (t) => {

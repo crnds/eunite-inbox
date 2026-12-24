@@ -24,8 +24,8 @@ export class Reader {
   /** The mail byte for byte, or null: ask the first connection. The first call only opens the connection for the next ones. */
   async source(folder, uid) {
     const client = this.#client;
-    if (!client?.usable) { this.#open(); return null; }
-    if (Date.now() - this.#usedAt > CHECK_AFTER_MS && !(await this.#alive(client))) { this.drop(); this.#open(); return null; }
+    if (!client?.usable) { this.#open(folder); return null; }
+    if (Date.now() - this.#usedAt > CHECK_AFTER_MS && !(await this.#alive(client))) { this.drop(); this.#open(folder); return null; }
     this.#used();
     let lock;
     try {
@@ -62,7 +62,8 @@ export class Reader {
     try { return await Promise.race([client.noop().then(() => client.usable), late]); } catch { return false; } finally { clearTimeout(timer); }
   }
 
-  async #open() {
+  /** Opens the folder too before it is used: that takes several round trips, and no mail should wait for them. */
+  async #open(folder) {
     if (this.#opening || this.#closed || Date.now() < this.#retryAt) return;
     this.#opening = true;
     const client = this.#create();
@@ -70,10 +71,12 @@ export class Reader {
     client.on('close', () => { if (this.#client === client) this.drop(); });
     try {
       await client.connect();
+      (await client.getMailboxLock(folder, { readOnly: true })).release();
       if (this.#closed) { client.close(); return; }
       this.#client = client;
       this.#used();
     } catch (error) {
+      client.close();
       this.#retryAt = Date.now() + RETRY_MS;
       if (!this.#closed) this.#warn(error);
     } finally { this.#opening = false; }
