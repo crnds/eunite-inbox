@@ -316,7 +316,10 @@ test('search: the headers here at once, with filters; the mail text on the serve
   const text = (await ann.get('/api/search?q=ยังไม่ได้')).body;
   assert.ok(text.items.some((m) => m.subject === 'Re: เข้าระบบไม่ได้'), 'found by the words in the mail');
   const hit = text.items.find((m) => m.subject === 'Re: เข้าระบบไม่ได้');
-  assert.ok(hit.excerpt.includes('ยังไม่ได้'), 'with the words around what was found, read in part from the server');
+  assert.equal(hit.excerpt, undefined, 'the results do not wait for the words around what was found');
+  const { body: { items: [piece] } } = await ann.request('POST', '/api/search/excerpts', { q: 'ยังไม่ได้', items: [{ folder: hit.folder, uid: hit.uid }] });
+  assert.equal(piece.uid, hit.uid);
+  assert.ok(piece.excerpt.includes('ยังไม่ได้'), 'they are asked for after, read in part from the server');
   assert.equal(typeof hit.seen, 'boolean');
   assert.equal(text.limited, false, 'fewer than the limit');
   assert.deepEqual((await ann.get('/api/search?q=tag:vip')).body.items, [], 'tags are known here only');

@@ -583,6 +583,8 @@
     "Version {version} is out.": "มีเวอร์ชัน {version} แล้ว",
     "You have the newest version.": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว",
     "Update now": "อัปเดตตอนนี้",
+    "You see changes on this page at once. Save keeps them, Cancel undoes them.": "การเปลี่ยนแปลงในหน้านี้แสดงผลทันที กด บันทึก เพื่อเก็บไว้ หรือ ยกเลิก เพื่อคืนค่าเดิม",
+    "Changes here are saved at once.": "การเปลี่ยนแปลงที่นี่บันทึกทันที",
     "Checking for a new version…": "กำลังตรวจหาเวอร์ชันใหม่…",
     "The update server is not reachable. Try again later.": "ติดต่อเซิร์ฟเวอร์อัปเดตไม่ได้ ลองอีกครั้งภายหลัง",
     "Check for update": "ตรวจหาอัปเดต",
@@ -799,11 +801,11 @@
       this.status = status;
     }
   };
-  async function api(method, path, body) {
+  async function api(method, path, body, { signal } = {}) {
     let response;
     try {
       const form = body instanceof FormData;
-      response = await fetch(`/api/${path}`, { method, body: form ? body : body && JSON.stringify(body), headers: body && !form ? { "Content-Type": "application/json" } : {} });
+      response = await fetch(`/api/${path}`, { method, signal, body: form ? body : body && JSON.stringify(body), headers: body && !form ? { "Content-Type": "application/json" } : {} });
     } catch {
       throw new ApiError(0, t("No connection to eUnite Inbox. Check your network, then try again."));
     }
@@ -1094,11 +1096,26 @@
     for (const { from: a } of messages) if (a && !team(a)) found.add(a.toLowerCase());
     return [...found];
   }
-  function inGroup(addresses, members) {
-    return addresses.some((address) => {
-      const domain = domainOf2(address);
-      return members.some((m) => m.startsWith("@") ? domain === m.slice(1) || domain.endsWith(`.${m.slice(1)}`) : address === m);
+  function groupFinder(groups3) {
+    const byMember = /* @__PURE__ */ new Map();
+    groups3.forEach((g, at2) => {
+      for (const m of g.members) byMember.set(m, [...byMember.get(m) ?? [], at2]);
     });
+    const known = /* @__PURE__ */ new Map();
+    const parent = (domain) => domain.includes(".") ? domain.slice(domain.indexOf(".") + 1) : "";
+    const find = (address) => {
+      const found = [...byMember.get(address) ?? []];
+      for (let domain = domainOf2(address); domain; domain = parent(domain)) found.push(...byMember.get(`@${domain}`) ?? []);
+      return found;
+    };
+    return (addresses) => {
+      const at2 = /* @__PURE__ */ new Set();
+      for (const address of addresses) {
+        if (!known.has(address)) known.set(address, find(address));
+        for (const i of known.get(address)) at2.add(i);
+      }
+      return [...at2].sort((a, b) => a - b).map((i) => groups3[i].id);
+    };
   }
 
   // src/mail/view.js
@@ -1146,8 +1163,7 @@
     };
   }
   var DAY4 = 24 * 60 * 60 * 1e3;
-  function groupShows(c, group) {
-    if (!inGroup(c.addresses, group.members)) return false;
+  function filterLets(c, group) {
     const { awaiting, answered } = group.filter ?? {};
     if (!awaiting === !answered) return true;
     const state2 = replyState(c);
@@ -1191,6 +1207,18 @@
     for (const at2 of cache2.due.values()) if (at2 < cache2.next) cache2.next = at2;
     return [...cache2.items.values()];
   }
+  var finders = /* @__PURE__ */ new WeakMap();
+  function groupsOfConversation(db2, accountId, groups3) {
+    if (!finders.has(db2)) finders.set(db2, /* @__PURE__ */ new Map());
+    const perAccount = finders.get(db2);
+    const key = JSON.stringify(groups3.map((g) => [g.id, g.members]));
+    if (perAccount.get(accountId)?.key !== key) perAccount.set(accountId, { key, find: groupFinder(groups3), known: /* @__PURE__ */ new WeakMap() });
+    const { find, known } = perAccount.get(accountId);
+    return (c) => {
+      if (!known.has(c)) known.set(c, find(c.addresses));
+      return known.get(c);
+    };
+  }
   function summaries(config2, db2, mailbox2, now, plain = false) {
     const all = cachedSummaries(config2, db2, mailbox2, now);
     const counts = Object.fromEntries(VIEWS.map((c) => [c, 0]));
@@ -1204,17 +1232,18 @@
       folderCounts[c.userFolder ?? 0] = (folderCounts[c.userFolder ?? 0] ?? 0) + 1;
     }
     const groups3 = (db2.groups?.(mailbox2.account.id) ?? []).map((g) => plain ? { ...g, filter: { awaiting: false, answered: false } } : g);
-    const groupCounts = {};
-    for (const g of groups3) {
-      const n = { all: 0, waiting: 0 };
-      for (const c of all) {
-        if (!groupShows(c, g)) continue;
-        n.all += 1;
-        if ([NEW, WAITING].includes(asInGroup(c).status)) n.waiting += 1;
+    const groupIds = groupsOfConversation(db2, mailbox2.account.id, groups3);
+    const groupShows = (c, group) => groupIds(c).includes(group.id) && filterLets(c, group);
+    const byId = new Map(groups3.map((g) => [g.id, g]));
+    const groupCounts = Object.fromEntries(groups3.map((g) => [g.id, { all: 0, waiting: 0 }]));
+    for (const c of all) {
+      for (const id of groupIds(c)) {
+        if (!filterLets(c, byId.get(id))) continue;
+        groupCounts[id].all += 1;
+        if ([NEW, WAITING].includes(asInGroup(c).status)) groupCounts[id].waiting += 1;
       }
-      groupCounts[g.id] = n;
     }
-    return { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3 };
+    return { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3, groupShows };
   }
   var forPage = (items) => items.map(({ addresses, ...c }) => c);
   var newestFirst = (a, b) => b.lastAt - a.lastAt;
@@ -1239,7 +1268,7 @@
     return { userFolder: folderId, counts, tagCounts, folderCounts, groupCounts, total: items.length, items: forPage(items.slice(0, limit)) };
   }
   function listGrouped(config2, db2, mailbox2, groupId, limit, now = Date.now(), filters = {}, plain = false) {
-    const { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now, plain);
+    const { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3, groupShows } = summaries(config2, db2, mailbox2, now, plain);
     const group = groups3.find((g) => g.id === groupId);
     if (!group) return null;
     const items = shape(all.filter((c) => groupShows(c, group)).map(asInGroup), newestFirst, filters);
@@ -1249,7 +1278,7 @@
     const q = parseQuery(text, now);
     const self = mailbox2.address;
     const accountId = mailbox2.account.id;
-    const { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3 } = summaries(config2, db2, mailbox2, now);
+    const { all, counts, tagCounts, folderCounts, groupCounts, groups: groups3, groupShows } = summaries(config2, db2, mailbox2, now);
     const named = q.group ? groups3.filter((g) => g.name.toLowerCase() === q.group).length ? groups3.filter((g) => g.name.toLowerCase() === q.group) : groups3.filter((g) => g.name.toLowerCase().includes(q.group)) : null;
     const tagIds = q.tag ? db2.tags(accountId).filter((t2) => t2.name.toLowerCase().includes(q.tag)).map((t2) => t2.id) : null;
     let candidates = null;
@@ -1263,7 +1292,15 @@
     const person2 = (m, needle) => needle === "me" ? m.mine : has(m.from, needle) || has(m.fromName, needle);
     const byHeaders = q.words.length || q.from || q.to || q.subject || q.before || q.after;
     const inRange = (m) => (q.after === void 0 || m.receivedAt >= q.after) && (q.before === void 0 || m.receivedAt < q.before);
-    const items = [];
+    const fits = (c, ms) => {
+      const hay = ms.flatMap((m) => [m.subject, m.from, m.fromName, ...m.recipients.flatMap((p) => [p.address, p.name])]).join("\n").toLowerCase();
+      if (!q.words.every((w) => hay.includes(w))) return false;
+      if (q.from && !ms.some((m) => person2(m, q.from))) return false;
+      if (q.to && !ms.some((m) => m.recipients.some((p) => q.to === "me" ? p.address === self : has(p.address, q.to) || has(p.name, q.to)))) return false;
+      if (q.subject && !ms.some((m) => has(m.subject, q.subject))) return false;
+      return !(q.after || q.before) || ms.some(inRange);
+    };
+    let items = [];
     for (const c of all) {
       if (candidates && !candidates.has(c.id)) continue;
       if (q.attachment && !c.hasAttachments) continue;
@@ -1273,16 +1310,11 @@
       if (tagIds && !c.tags.some((t2) => tagIds.includes(t2))) continue;
       if (named && !named.some((g) => groupShows(c, g))) continue;
       if (q.in && q.in !== "all" && c.status !== q.in) continue;
-      if (byHeaders) {
-        const ms = db2.conversation(accountId, c.id)?.messages ?? [];
-        const hay = ms.flatMap((m) => [m.subject, m.from, m.fromName, ...m.recipients.flatMap((p) => [p.address, p.name])]).join("\n").toLowerCase();
-        if (!q.words.every((w) => hay.includes(w))) continue;
-        if (q.from && !ms.some((m) => person2(m, q.from))) continue;
-        if (q.to && !ms.some((m) => m.recipients.some((p) => q.to === "me" ? p.address === self : has(p.address, q.to) || has(p.name, q.to)))) continue;
-        if (q.subject && !ms.some((m) => has(m.subject, q.subject))) continue;
-        if ((q.after || q.before) && !ms.some(inRange)) continue;
-      }
       items.push(c);
+    }
+    if (byHeaders) {
+      const headers = db2.headersOf?.(accountId, items.map((c) => c.id)) ?? new Map(items.map((c) => [c.id, db2.conversation(accountId, c.id)?.messages ?? []]));
+      items = items.filter((c) => fits(c, headers.get(c.id)));
     }
     const shown = shape(named ? items.map(asInGroup) : items, newestFirst, filters);
     return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), counts, tagCounts, folderCounts, groupCounts, total: shown.length, items: forPage(shown.slice(0, limit)) };
@@ -1528,9 +1560,9 @@
   var wakeText = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   function snoozeChoices(now = /* @__PURE__ */ new Date()) {
     const choices = [];
-    const later = new Date(now.getTime() + 3 * 36e5);
-    later.setMinutes(0, 0, 0);
-    if (later.getDate() === now.getDate() && later.getHours() <= 20) choices.push([t("Later today"), later]);
+    const later2 = new Date(now.getTime() + 3 * 36e5);
+    later2.setMinutes(0, 0, 0);
+    if (later2.getDate() === now.getDate() && later2.getHours() <= 20) choices.push([t("Later today"), later2]);
     choices.push([t("Tomorrow"), at(addDays(now, 1), 9)]);
     const monday = at(addDays(now, (8 - now.getDay()) % 7 || 7), 9);
     if (monday.getTime() - now.getTime() > 2 * 864e5) choices.push([t("Next week"), monday]);
@@ -2340,7 +2372,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     draw();
     return [
-      h("p", { class: "hint" }, t("Texts for answers you write often. In a mail, choose Reply Templates to put one in.")),
+      h("p", { class: "hint" }, `${t("Texts for answers you write often. In a mail, choose Reply Templates to put one in.")} ${t("Changes here are saved at once.")}`),
       list2,
       h("button", { type: "button", onclick: async () => {
         if (await editReply()) draw();
@@ -3226,9 +3258,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }, CHECK_EVERY_MS);
     return button;
   }
-  async function versionSection() {
-    let info = await checkUpdate(true);
-    if (!info.available) return "";
+  function versionSection(current) {
+    let info = {};
     const status = h("p", { class: "hint update-status", role: "status" });
     const install = h("button", { type: "button", class: "primary", hidden: true });
     const notes = h("a", { href: info.page ?? "#", target: "_blank", rel: "noopener", hidden: true }, t("What’s new"));
@@ -3240,20 +3271,21 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       notes.hidden = !info.newer || !info.page;
       if (info.page) notes.href = info.page;
     };
-    const checkButton = h("button", { type: "button", onclick: async () => {
+    const check = async () => {
       checkButton.disabled = true;
       status.replaceChildren(spinner(), t("Checking for a new version…"));
       info = await checkUpdate(true);
       checkButton.disabled = false;
       if (!info.available) info = { error: t("The update server is not reachable. Try again later.") };
       draw();
-    } }, t("Check for update"));
-    draw();
+    };
+    const checkButton = h("button", { type: "button", onclick: check }, t("Check for update"));
+    check();
     return h(
       "fieldset",
       { class: "notify-settings version-settings" },
       h("legend", {}, t("Version")),
-      h("p", {}, t("eUnite Inbox {version}", { version: info.current })),
+      h("p", {}, t("eUnite Inbox {version}", { version: current })),
       status,
       h("div", { class: "backup-row" }, install, checkButton, notes),
       h("p", { class: "hint" }, t("New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in."))
@@ -3390,6 +3422,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     h("input", { type: "checkbox", id: name, checked: appearance(name) === "on", onchange: (e) => setAppearance(name, e.target.checked ? "on" : "off") }),
     label
   );
+  function later(legend, load3) {
+    const waiting = h("fieldset", { class: "notify-settings" }, h("legend", {}, legend), h("p", { class: "hint loading-line", role: "status" }, spinner(), t("Loading…")));
+    load3().then(
+      (element) => element ? waiting.replaceWith(element) : waiting.remove(),
+      (error) => waiting.querySelector("p").replaceWith(h("p", { class: "problem", role: "status" }, error.message))
+    );
+    return waiting;
+  }
   var restorePicker = h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: restore });
   var restoreButton = () => h("button", { type: "button", onclick: () => restorePicker.click() }, t("Restore from a file…"));
   async function restore() {
@@ -3436,8 +3476,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     } catch {
       status = { available: false };
     }
-    if (!status.available) return { element: "", save: async () => {
-    } };
+    if (!status.available) return "";
     const line = h("p", { class: "hint remember-status" });
     const forgetButton = h("button", { type: "button", hidden: !status.saved, onclick: async () => {
       try {
@@ -3453,19 +3492,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       forgetButton.hidden = !status.saved;
     };
     draw();
-    return {
-      element: h("fieldset", { class: "notify-settings remember-settings" }, h("legend", {}, t("Sign-in on this PC")), line, forgetButton),
-      async save() {
-      }
-    };
+    return h("fieldset", { class: "notify-settings remember-settings" }, h("legend", {}, t("Sign-in on this PC")), line, forgetButton);
   }
   async function mailboxSection() {
-    let info;
-    try {
-      info = await api("GET", "mailbox");
-    } catch {
-      return "";
-    }
+    const info = await api("GET", "mailbox");
     const n = (value) => (value ?? 0).toLocaleString(lang());
     const name = (f) => f.sent ? t("Sent") : f.path.toUpperCase() === "INBOX" ? t("Inbox") : f.path;
     const lines = info.folders.map((f) => h(
@@ -3580,22 +3610,23 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       panels
     );
   }
-  async function openSettings(session = {}) {
+  function openSettings(session = {}) {
     const before = Object.fromEntries(Object.keys(APPEARANCE).map((name) => [name, appearance(name)]));
     let editor = null;
-    let unavailable = "";
-    try {
-      editor = signatureEditor(await loadSignature());
-    } catch (error) {
-      unavailable = `${t("The signature cannot be loaded right now.")} ${error.message}`;
-    }
+    const signature2 = h("div", { class: "signature-slot" }, h("p", { class: "hint loading-line", role: "status" }, spinner(), t("Loading…")));
+    loadSignature().then(
+      (html) => {
+        editor = signatureEditor(html);
+        signature2.replaceChildren(editor.element);
+      },
+      (error) => signature2.replaceChildren(h("p", { class: "problem" }, `${t("The signature cannot be loaded right now.")} ${error.message}`))
+    );
     let saved = false;
     const language = h("select", { id: "language" }, LANGUAGES.map(([value, label]) => h("option", { value, lang: value, selected: lang() === value }, label)));
     let yearsChosen = false;
     const years = h("select", { id: "calendar", onchange: () => {
       yearsChosen = true;
     } }, [["gregory", t("Gregorian (2026)")], ["buddhist", t("Buddhist (2569)")]].map(([value, label]) => h("option", { value, selected: calendar() === value }, label)));
-    const [signIn, version, mailbox2] = await Promise.all([rememberSection(), versionSection(), mailboxSection()]);
     const delay = h("select", { id: "send-delay" }, DELAYS.map((v) => h("option", { value: String(v), selected: v === sendDelay() }, v ? t("{n} seconds", { n: v }) : t("Off: send at once"))));
     const support = h("input", { type: "checkbox", id: "support-mode", checked: supportMode() });
     const plain = !supportMode();
@@ -3628,6 +3659,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         ] },
         { id: "notifications", label: t("Notifications"), icon: "bell", content: notifications.content },
         { id: "appearance", label: t("Appearance"), icon: "image", content: [
+          h("p", { class: "hint" }, t("You see changes on this page at once. Save keeps them, Cancel undoes them.")),
           h(
             "fieldset",
             { class: "themes" },
@@ -3676,7 +3708,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             { class: "signature-settings" },
             h("legend", {}, t("Signature")),
             h("p", { class: "hint" }, t("Added below your message in new mails, replies and forwards. Paste your company logo straight into it, or choose Image.")),
-            editor ? editor.element : h("p", { class: "problem" }, unavailable)
+            signature2
           ),
           h(
             "fieldset",
@@ -3689,8 +3721,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         ] },
         { id: "replies", label: t("Reply Templates"), icon: "reply", content: [h("fieldset", { class: "replies-settings" }, h("legend", {}, t("Reply Templates")), repliesList())] },
         { id: "account", label: t("Account and data"), icon: "archive", content: [
-          signIn.element,
-          mailbox2,
+          later(t("Sign-in on this PC"), rememberSection),
+          later(t("Mailbox"), mailboxSection),
           h(
             "fieldset",
             { class: "replies-settings" },
@@ -3699,11 +3731,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             h("div", { class: "backup-row" }, h("a", { class: "button-link", href: "/api/backup", download: "" }, t("Export to a file")), restoreButton(), restorePicker)
           )
         ] },
-        version && { id: "version", label: t("Version"), icon: "refresh", content: [version] }
+        session.version && { id: "version", label: t("Version"), icon: "refresh", content: [versionSection(session.version)] }
       ].filter(Boolean)),
       onSubmit: async () => {
         if (editor) await saveSignature(editor.html());
-        await signIn.save();
         notifications.save();
         write2(SEND_DELAY, delay.value);
         saved = true;
@@ -6181,8 +6212,10 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
   }
   var filterQuery = () => Object.entries(state.filters).filter(([, on]) => on).map(([key]) => `&${key}=true`).join("");
   var FOLDER_PAGE = 50;
+  var textSearch = null;
   async function loadList() {
     const ticket = ++request;
+    textSearch?.abort();
     const { category, query, limit, tag, group, folder, filed } = state;
     const current = () => ticket === request && ui;
     try {
@@ -6193,8 +6226,10 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
         list = { ...local, server: null, loaded: true, ...kept };
         drawList();
         if (kept) return;
+        textSearch = new AbortController();
+        const { signal } = textSearch;
         try {
-          const found = await api("GET", `search?q=${encodeURIComponent(query)}`);
+          const found = await api("GET", `search?q=${encodeURIComponent(query)}`, void 0, { signal });
           if (!current()) return;
           const known = new Set(list.matched ?? list.items.map((c) => c.id));
           list.server = found.items.filter((m) => !m.conversationId || !known.has(m.conversationId));
@@ -6204,6 +6239,15 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
           list.server = error;
         }
         drawList();
+        const bare = Array.isArray(list.server) ? list.server.filter((m) => m.excerpt === void 0).slice(0, 25) : [];
+        if (!bare.length) return;
+        try {
+          const { items } = await api("POST", "search/excerpts", { q: query, items: bare.map(({ folder: path, uid }) => ({ folder: path, uid })) }, { signal });
+          if (!current() || !items.length) return;
+          for (const m of bare) m.excerpt = items.find((x) => x.uid === m.uid && x.folder === m.folder)?.excerpt;
+          drawList();
+        } catch {
+        }
         return;
       }
       if (category === "scheduled") {

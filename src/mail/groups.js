@@ -34,6 +34,30 @@ export function outsideAddresses(messages, { self, teamDomains = [] }) {
   return [...found];
 }
 
+/**
+ * The same answer as inGroup() for many conversations and groups: looks each address up instead of comparing it with
+ * every member. @returns {(addresses: string[]) => number[]} the ids of the groups they are in, in the groups' order
+ */
+export function groupFinder(groups) {
+  const byMember = new Map(); // '@abc.com' or 'john@smith.com' -> positions in `groups`
+  groups.forEach((g, at) => { for (const m of g.members) byMember.set(m, [...(byMember.get(m) ?? []), at]); });
+  const known = new Map(); // address -> positions
+  const parent = (domain) => (domain.includes('.') ? domain.slice(domain.indexOf('.') + 1) : '');
+  const find = (address) => {
+    const found = [...(byMember.get(address) ?? [])];
+    for (let domain = domainOf(address); domain; domain = parent(domain)) found.push(...(byMember.get(`@${domain}`) ?? [])); // mail.abc.com, abc.com, com
+    return found;
+  };
+  return (addresses) => {
+    const at = new Set();
+    for (const address of addresses) {
+      if (!known.has(address)) known.set(address, find(address));
+      for (const i of known.get(address)) at.add(i);
+    }
+    return [...at].sort((a, b) => a - b).map((i) => groups[i].id);
+  };
+}
+
 /** Whether any of the addresses is a member: the same address, or an address at the domain or one of its subdomains. */
 export function inGroup(addresses, members) {
   return addresses.some((address) => {

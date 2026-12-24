@@ -226,6 +226,7 @@ export async function createServer(config, { logger = true, remember = null, upd
     canSchedule: Boolean(config.zimbraUrl),
     lastSync: req.mailbox.lastSync,
     online: req.mailbox.online,
+    version: updater?.current ?? null, // only where the app can update itself (Settings → Version)
   }));
 
   // The agent's Fetch button: read the mail server now instead of waiting for the next round.
@@ -407,7 +408,7 @@ export async function createServer(config, { logger = true, remember = null, upd
 
   // ---- groups: conversations by client domain or address, matched on every read (src/mail/groups.js) ----
 
-  // filter: Waiting for Respond / Responded, shown by the group only (groupShows in src/mail/view.js); never the categories.
+  // filter: Waiting for Respond / Responded, shown by the group only (filterLets in src/mail/view.js); never the categories.
   const groupFilter = { type: 'object', additionalProperties: false, properties: { awaiting: { type: 'boolean' }, answered: { type: 'boolean' } } };
   const groupBody = { type: 'object', properties: { name: tagName, members: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 320 } }, filter: groupFilter, color: tagColor } };
   const cleanMembers = (members) => {
@@ -531,11 +532,22 @@ export async function createServer(config, { logger = true, remember = null, upd
     const { q, unread, attachments, reverse } = req.query;
     return searchConversations(config, db, req.mailbox, q, 200, Date.now(), { unread, attachments, reverse });
   });
+  /** Aborts when the page stops waiting for this answer. */
+  const whileWanted = (reply) => {
+    const gone = new AbortController();
+    reply.raw.once('close', () => { if (!reply.raw.writableEnded) gone.abort(); });
+    return gone.signal;
+  };
   // Slower: the mail text, on the mail server.
-  app.get('/api/search', { schema: searchQuery }, async (req) => {
+  app.get('/api/search', { schema: searchQuery }, async (req, reply) => {
     const q = parseQuery(req.query.q);
-    const found = localOnly(q) ? { items: [], limited: false } : await req.mailbox.search(q);
+    const found = localOnly(q) ? { items: [], limited: false } : await req.mailbox.search(q, whileWanted(reply));
     return { ...found, terms: q.terms };
+  });
+  // After the results: a piece of the text of the newest ones. A POST only because it names many mails.
+  app.post('/api/search/excerpts', { schema: { body: { type: 'object', required: ['q', 'items'], properties: { q: { type: 'string', minLength: 2, maxLength: 200 }, items: { type: 'array', maxItems: 100, items: { type: 'object', required: ['folder', 'uid'], properties: { folder: { type: 'string' }, uid: { type: 'integer', minimum: 1 } } } } } } } }, async (req, reply) => {
+    const { words } = parseQuery(req.body.q);
+    return { items: words.length ? await req.mailbox.excerpts(req.body.items, words, whileWanted(reply)) : [] };
   });
 
   // ---- folders as they are on the mail server ----

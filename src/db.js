@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS conversation_folder (
 CREATE INDEX IF NOT EXISTS conversation_folder_folder ON conversation_folder (folder_id);
 -- Groups the agent made: a name and its members, each a domain ('@abc.com') or one address. Matched on every read
 -- (src/mail/groups.js), never stored per conversation. awaiting/answered: the group's filter (Waiting for Respond,
--- Responded; groupShows in src/mail/view.js); neither or both shows every conversation.
+-- Responded; filterLets in src/mail/view.js); neither or both shows every conversation.
 CREATE TABLE IF NOT EXISTS groups (
   id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id), name TEXT NOT NULL,
   awaiting INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0, color TEXT NOT NULL DEFAULT 'gray'
@@ -382,6 +382,16 @@ export function openDatabase(dataDir) {
       const messages = q('SELECT * FROM messages WHERE account_id = ? AND conversation_id = ? ORDER BY received_at, id').all(accountId, id).map(toMessage);
       const tags = q('SELECT tag_id FROM conversation_tags WHERE account_id = ? AND conversation_id = ? ORDER BY tag_id').all(accountId, id).map((r) => r.tag_id);
       return { id, manual: toManual(row), tags, userFolder: folderOf(accountId, id), messages };
+    },
+
+    /** What a search looks at, for many conversations in one go: Map(conversation id -> its mails, oldest first). */
+    headersOf(accountId, ids) {
+      const found = new Map(ids.map((id) => [id, []]));
+      const sql = 'SELECT conversation_id AS id, mine, from_name, from_address, recipients, subject, received_at FROM messages WHERE account_id = ?';
+      // Few: each through the index. Many: one pass over the account's mails is quicker than thousands of look-ups.
+      const rows = ids.length <= 3000 ? q(`${sql} AND conversation_id IN (SELECT value FROM json_each(?)) ORDER BY received_at, id`).all(accountId, JSON.stringify(ids)) : q(`${sql} ORDER BY received_at, id`).all(accountId);
+      for (const r of rows) found.get(r.id)?.push({ mine: !!r.mine, fromName: r.from_name, from: r.from_address, recipients: JSON.parse(r.recipients), subject: r.subject, receivedAt: r.received_at });
+      return found;
     },
 
     /** Which conversations changed since the last call: a Set of ids, or 'all'. The first call is always 'all'. */

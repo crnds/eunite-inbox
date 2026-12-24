@@ -499,8 +499,10 @@ async function navigate() {
 const filterQuery = () => Object.entries(state.filters).filter(([, on]) => on).map(([key]) => `&${key}=true`).join('');
 const FOLDER_PAGE = 50;
 
+let textSearch = null; // ends the search on the mail server when another list is wanted
 async function loadList() {
   const ticket = ++request;
+  textSearch?.abort();
   const { category, query, limit, tag, group, folder, filed } = state;
   const current = () => ticket === request && ui;
   try {
@@ -513,14 +515,25 @@ async function loadList() {
       list = { ...local, server: null, loaded: true, ...kept };
       drawList();
       if (kept) return;
+      textSearch = new AbortController();
+      const { signal } = textSearch;
       try {
-        const found = await api('GET', `search?q=${encodeURIComponent(query)}`);
+        const found = await api('GET', `search?q=${encodeURIComponent(query)}`, undefined, { signal });
         if (!current()) return;
         const known = new Set(list.matched ?? list.items.map((c) => c.id));
         list.server = found.items.filter((m) => !m.conversationId || !known.has(m.conversationId));
         list.serverLimited = found.limited;
       } catch (error) { if (!current()) return; list.server = error; }
       drawList();
+      // The words around what was found follow, so the results do not wait for them.
+      const bare = Array.isArray(list.server) ? list.server.filter((m) => m.excerpt === undefined).slice(0, 25) : [];
+      if (!bare.length) return;
+      try {
+        const { items } = await api('POST', 'search/excerpts', { q: query, items: bare.map(({ folder: path, uid }) => ({ folder: path, uid })) }, { signal });
+        if (!current() || !items.length) return;
+        for (const m of bare) m.excerpt = items.find((x) => x.uid === m.uid && x.folder === m.folder)?.excerpt;
+        drawList();
+      } catch { /* the results are there without them */ }
       return;
     }
     if (category === 'scheduled') {

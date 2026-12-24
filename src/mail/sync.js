@@ -504,10 +504,10 @@ export class Mailbox extends EventEmitter {
 
   /**
    * Searches the mail server itself, so it also finds mail that is not loaded yet or sits in other folders.
-   * The newest SEARCH_LIMIT mails come back; `limited` says there were more. The newest SNIPPETS also bring a short
-   * piece of their text around the word searched for (fetched in part, never stored, the mail stays unread).
+   * The newest SEARCH_LIMIT mails come back; `limited` says there were more. `signal`: once aborted (the agent searches
+   * for something else, or left), the folders not looked at yet are skipped, so the connection is free sooner.
    */
-  async search(q) {
+  async search(q, signal) {
     const results = [];
     let limited = false;
     // IMAP searches by whole days, and imapflow writes the day of a time in UTC: send the local day, then check the exact times.
@@ -520,7 +520,9 @@ export class Mailbox extends EventEmitter {
     };
     if (!Object.keys(criteria).length) return { items: results, limited };
     for (const folder of [...this.folders].reverse()) {
+      if (signal?.aborted) break;
       await this.#inFolder(folder, async (client) => {
+        if (signal?.aborted) return; // it waited for the connection meanwhile
         const all = (await client.search(criteria, { uid: true })) || [];
         if (all.length > SEARCH_LIMIT) limited = true;
         const uids = all.slice(-SEARCH_LIMIT);
@@ -536,17 +538,21 @@ export class Mailbox extends EventEmitter {
     }
     results.sort((a, b) => b.receivedAt - a.receivedAt);
     if (results.length > SEARCH_LIMIT) limited = true;
-    const items = results.slice(0, SEARCH_LIMIT);
-    if (q.words.length) await this.#excerpts(items.slice(0, SNIPPETS), q.words).catch((e) => this.#warn('search excerpts', e));
-    return { items, limited };
+    return { items: results.slice(0, SEARCH_LIMIT), limited };
   }
 
-  /** Adds `excerpt` to each result: the start of its source, parsed, and the text around the first word searched for. */
-  async #excerpts(items, words) {
+  /**
+   * A short piece of each mail's text around the first word searched for: [{folder, uid, excerpt}], for SNIPPETS mails at most.
+   * Asked for after the results are on the screen. Fetched in part, never stored, the mail stays unread.
+   */
+  async excerpts(refs, words, signal) {
+    const items = refs.slice(0, SNIPPETS).map(({ folder, uid }) => ({ folder, uid }));
     const byFolder = new Map();
     for (const r of items) byFolder.set(r.folder, [...(byFolder.get(r.folder) ?? []), r]);
     for (const [folder, found] of byFolder) {
+      if (signal?.aborted) break;
       await this.#inFolder(folder, async (client) => {
+        if (signal?.aborted) return;
         const byUid = new Map(found.map((r) => [r.uid, r]));
         for await (const item of client.fetch(found.map((r) => r.uid).join(','), { uid: true, source: { start: 0, maxLength: SNIPPET_BYTES } }, { uid: true })) {
           const r = byUid.get(item.uid);
@@ -558,6 +564,7 @@ export class Mailbox extends EventEmitter {
         }
       });
     }
+    return items.filter((r) => r.excerpt);
   }
 
   // ---- saving sent mail ----
