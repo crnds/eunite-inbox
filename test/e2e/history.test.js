@@ -23,6 +23,8 @@ after(async () => { await server?.app.close(); mail?.stop(); });
 
 test('the newest mail shows at once and the rest of the mailbox follows', async () => {
   assert.equal((await ann.signIn(ANN)).status, 200);
+  // The page asks this right after signing in: mail that was already there must be known, or it would be announced as new.
+  assert.ok((await ann.get('/api/arrivals')).body.ids.length > 0);
   const first = await ann.list('new');
   assert.equal(first.loadingOlder, true);
   assert.equal(first.items[0].subject, 'Re: Contract');

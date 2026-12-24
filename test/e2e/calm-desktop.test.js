@@ -133,6 +133,33 @@ test('a new mail costs few requests, and rows that did not change stay the same 
   assert.ok(asked.length <= 4, `asked: ${asked.join(', ')}`);
 });
 
+test('the words around a result still come when a filter is clicked before they arrive', async () => {
+  let first = true;
+  await page.route('**/api/search/excerpts', async (route) => { if (first) { first = false; await pause(3000); } await route.continue().catch(() => {}); });
+  try {
+    await page.evaluate(() => { location.hash = '#/search/text'; });
+    await page.locator('.rows .row-subject', { hasText: 'First question' }).waitFor();
+    await page.getByRole('button', { name: 'Newest first' }).click();
+    await page.locator('.row-excerpt', { hasText: 'Text of First question' }).waitFor({ timeout: 2500 });
+  } finally { await page.unroute('**/api/search/excerpts'); }
+  await page.evaluate(() => { location.hash = '#/new'; });
+  await row('Second question').waitFor();
+});
+
+test('after the session ended during an action, signing in again brings a list that keeps up', async () => {
+  await page.route('**/api/conversations/read', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"Sign in to continue."}' }));
+  await page.getByRole('checkbox', { name: 'Select Second question' }).click();
+  await page.locator('.tool-more').click();
+  await page.getByRole('menuitem', { name: 'Mark as unread' }).or(page.getByRole('button', { name: 'Mark as unread' })).first().click();
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.unroute('**/api/conversations/read');
+  await page.getByLabel('Email').fill(ANN);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await row('Second question').waitFor();
+  await arrive('Mail after signing in again');
+  await row('Mail after signing in again').waitFor();
+});
+
 test('the app quits at once, also while GitHub does not answer', async () => {
   await page.evaluate(() => { fetch('/api/update?check=1').catch(() => {}); });
   await pause(200);

@@ -74,6 +74,7 @@ const KINDS = ['mail', 'tags', 'groups', 'folders'];
 const changedKinds = new Set(); // what the next one is about
 /** `what`: mail, tags, groups, folders (the agent's own), several with commas, or all. The list and the open conversation are always asked again. */
 export function refresh(what = 'all') {
+  if (!app.ui) return Promise.resolve(); // signed out: signing in loads everything
   for (const kind of what.split(',')) changedKinds.add(kind);
   refreshing ??= (async () => {
     try {

@@ -29,8 +29,10 @@ export function conversationRoutes(app, { config, db }) {
   });
 
   // For noticing new mail: every unread conversation that waits for the agent, and the newest of them to show.
-  app.get('/api/arrivals', { schema: { querystring: { type: 'object', properties: { plain: { type: 'boolean' } } } } }, async (req) => (
-    { ...listArrivals(config, db, req.mailbox, Date.now(), req.query.plain), loadingOlder: req.mailbox.loadingOlder }));
+  app.get('/api/arrivals', { schema: { querystring: { type: 'object', properties: { plain: { type: 'boolean' } } } } }, async (req) => {
+    if (!db.folder(req.mailbox.account.id, config.incomingFolders[0])) await req.mailbox.sync(); // the very first visit: what is there already is not new
+    return { ...listArrivals(config, db, req.mailbox, Date.now(), req.query.plain), loadingOlder: req.mailbox.loadingOlder };
+  });
 
   app.get('/api/conversations/:id', { schema: { params: idParams } }, async (req) => {
     const found = showConversation(config, db, req.mailbox, req.params.id);

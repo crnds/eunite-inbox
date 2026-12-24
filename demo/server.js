@@ -249,7 +249,6 @@ function answerTags(method, path, body) {
     if (n.length > 40) throw new Refusal(400, 'Tag names can be up to 40 characters.');
     return n;
   };
-  const filterOf = (f, was = { awaiting: false, answered: false }) => (f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was);
   const taken = (name, except) => tags.some((t) => t.id !== except && t.name.toLowerCase() === name.toLowerCase());
   if (path === 'tags' && method === 'GET') return { items: [...tags].sort(byName), colors: COLORS };
   if (path === 'tags' && method === 'POST') {
@@ -288,6 +287,7 @@ function answerGroups(method, path, body) {
     if (isTeamMember(m, config.teamDomains)) throw new Refusal(400, `${m} is your team’s own address, so it would match almost every conversation.`);
     return m;
   }))].sort();
+  const filterOf = (f, was = { awaiting: false, answered: false }) => (f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was);
   const taken = (name, except) => groups.some((g) => g.id !== except && g.name.toLowerCase() === name.toLowerCase());
   if (path === 'groups' && method === 'GET') return { items: [...groups].sort(byName) };
   if (path === 'groups' && method === 'POST') {

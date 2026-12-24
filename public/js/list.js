@@ -22,6 +22,18 @@ const FOLDER_PAGE = 50;
 
 let retryLater = 0;
 let textSearch = null; // ends the search on the mail server when another list is wanted
+/** The words around what the mail server found follow the results, so these do not wait for them. */
+async function addExcerpts(query, current) {
+  const bare = Array.isArray(app.list.server) ? app.list.server.slice(0, 25).filter((m) => m.excerpt === undefined) : [];
+  if (!bare.length) return;
+  try {
+    const { items } = await api('POST', 'search/excerpts', { q: query, items: bare.map(({ folder, uid }) => ({ folder, uid })) }, { signal: textSearch.signal });
+    if (!current()) return;
+    for (const m of bare) m.excerpt = items.find((x) => x.uid === m.uid && x.folder === m.folder)?.excerpt ?? '';
+    drawList();
+  } catch { /* the results are there without them */ }
+}
+
 /** `background`: nobody asked for it, so when it fails the list on the screen stays, and it is tried again soon. */
 export async function loadList({ background = false } = {}) {
   const ticket = ++app.request;
@@ -37,9 +49,9 @@ export async function loadList({ background = false } = {}) {
       if (!current()) return;
       app.list = { ...local, server: null, loaded: true, ...kept };
       drawList();
-      if (kept) return;
       textSearch = new AbortController();
       const { signal } = textSearch;
+      if (kept) { addExcerpts(query, current); return; } // those a filter click cut off
       try {
         const found = await api('GET', `search?q=${encodeURIComponent(query)}`, undefined, { signal });
         if (!current()) return;
@@ -48,15 +60,7 @@ export async function loadList({ background = false } = {}) {
         app.list.serverLimited = found.limited;
       } catch (error) { if (!current()) return; app.list.server = error; }
       drawList();
-      // The words around what was found follow, so the results do not wait for them.
-      const bare = Array.isArray(app.list.server) ? app.list.server.filter((m) => m.excerpt === undefined).slice(0, 25) : [];
-      if (!bare.length) return;
-      try {
-        const { items } = await api('POST', 'search/excerpts', { q: query, items: bare.map(({ folder: path, uid }) => ({ folder: path, uid })) }, { signal });
-        if (!current() || !items.length) return;
-        for (const m of bare) m.excerpt = items.find((x) => x.uid === m.uid && x.folder === m.folder)?.excerpt;
-        drawList();
-      } catch { /* the results are there without them */ }
+      addExcerpts(query, current);
       return;
     }
     if (category === 'scheduled') {

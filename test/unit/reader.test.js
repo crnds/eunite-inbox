@@ -90,3 +90,21 @@ test('it closes after 5 minutes without a mail opened, and for good with the mai
   await reader.source('INBOX', 1);
   assert.equal(clients.length, 2, 'nothing opens again');
 });
+
+test('a long download is left alone when another mail is opened meanwhile, and the connection does not end under it', async (t) => {
+  const { reader, clients, tick } = setup(t, { asleep: true }); // it cannot answer a check while it sends a mail
+  await reader.source('INBOX', 1);
+  await settle();
+  let arrive;
+  const { fetchOne } = clients[0];
+  clients[0].fetchOne = () => new Promise((resolve) => { arrive = () => resolve({ source: Buffer.from('big') }); });
+  const big = reader.source('INBOX', 2);
+  await settle();
+  tick(6 * MINUTE);
+  clients[0].fetchOne = fetchOne;
+  assert.equal((await reader.source('INBOX', 3)).toString(), 'mail 3');
+  arrive();
+  assert.equal((await big).toString(), 'big');
+  assert.equal(clients.length, 1);
+  assert.equal(clients[0].closed, false);
+});

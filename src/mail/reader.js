@@ -13,6 +13,7 @@ export class Reader {
   #closed = false;
   #retryAt = 0;
   #usedAt = 0;
+  #reading = 0;    // mails being read now; the check and the idle end wait for them
   #timer = null;
 
   /** @param {{create: () => ImapFlow, warn: (error: Error) => void}} o create: a client that is not connected yet */
@@ -25,9 +26,10 @@ export class Reader {
   async source(folder, uid) {
     const client = this.#client;
     if (!client?.usable) { this.#open(folder); return null; }
-    if (Date.now() - this.#usedAt > CHECK_AFTER_MS && !(await this.#alive(client))) { this.drop(); this.#open(folder); return null; }
+    if (!this.#reading && Date.now() - this.#usedAt > CHECK_AFTER_MS && !(await this.#alive(client))) { this.drop(); this.#open(folder); return null; }
     this.#used();
     let lock;
+    this.#reading += 1;
     try {
       lock = await client.getMailboxLock(folder, { readOnly: true });
       const item = await client.fetchOne(String(uid), { uid: true, source: true }, { uid: true });
@@ -36,7 +38,11 @@ export class Reader {
       if (!this.#closed) this.#warn(error);
       if (this.#client === client) this.drop();
       return null;
-    } finally { lock?.release(); }
+    } finally {
+      lock?.release();
+      this.#reading -= 1;
+      if (this.#client === client) this.#used();
+    }
   }
 
   /** Ends the connection; the next mail opens another. */
@@ -52,7 +58,7 @@ export class Reader {
   #used() {
     this.#usedAt = Date.now();
     clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => this.drop(), IDLE_MS);
+    this.#timer = setTimeout(() => { if (this.#reading) this.#used(); else this.drop(); }, IDLE_MS);
     this.#timer.unref?.();
   }
 

@@ -1978,7 +1978,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (n.length > 40) throw new Refusal(400, "Tag names can be up to 40 characters.");
       return n;
     };
-    const filterOf2 = (f, was = { awaiting: false, answered: false }) => f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was;
     const taken = (name, except) => tags.some((t2) => t2.id !== except && t2.name.toLowerCase() === name.toLowerCase());
     if (path === "tags" && method === "GET") return { items: [...tags].sort(byName), colors: COLORS };
     if (path === "tags" && method === "POST") {
@@ -2016,6 +2015,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (isTeamMember(m, config.teamDomains)) throw new Refusal(400, `${m} is your team’s own address, so it would match almost every conversation.`);
       return m;
     }))].sort();
+    const filterOf = (f, was = { awaiting: false, answered: false }) => f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was;
     const taken = (name, except) => groups.some((g) => g.id !== except && g.name.toLowerCase() === name.toLowerCase());
     if (path === "groups" && method === "GET") return { items: [...groups].sort(byName) };
     if (path === "groups" && method === "POST") {
@@ -5777,6 +5777,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var KINDS = ["mail", "tags", "groups", "folders"];
   var changedKinds = /* @__PURE__ */ new Set();
   function refresh(what = "all") {
+    if (!app.ui) return Promise.resolve();
     for (const kind of what.split(",")) changedKinds.add(kind);
     refreshing ??= (async () => {
       try {
@@ -6324,6 +6325,17 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var FOLDER_PAGE = 50;
   var retryLater = 0;
   var textSearch = null;
+  async function addExcerpts(query, current) {
+    const bare = Array.isArray(app.list.server) ? app.list.server.slice(0, 25).filter((m) => m.excerpt === void 0) : [];
+    if (!bare.length) return;
+    try {
+      const { items } = await api("POST", "search/excerpts", { q: query, items: bare.map(({ folder, uid }) => ({ folder, uid })) }, { signal: textSearch.signal });
+      if (!current()) return;
+      for (const m of bare) m.excerpt = items.find((x) => x.uid === m.uid && x.folder === m.folder)?.excerpt ?? "";
+      drawList();
+    } catch {
+    }
+  }
   async function loadList({ background = false } = {}) {
     const ticket = ++app.request;
     textSearch?.abort();
@@ -6336,9 +6348,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         if (!current()) return;
         app.list = { ...local, server: null, loaded: true, ...kept };
         drawList();
-        if (kept) return;
         textSearch = new AbortController();
         const { signal } = textSearch;
+        if (kept) {
+          addExcerpts(query, current);
+          return;
+        }
         try {
           const found = await api("GET", `search?q=${encodeURIComponent(query)}`, void 0, { signal });
           if (!current()) return;
@@ -6350,15 +6365,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           app.list.server = error;
         }
         drawList();
-        const bare = Array.isArray(app.list.server) ? app.list.server.filter((m) => m.excerpt === void 0).slice(0, 25) : [];
-        if (!bare.length) return;
-        try {
-          const { items } = await api("POST", "search/excerpts", { q: query, items: bare.map(({ folder: path, uid }) => ({ folder: path, uid })) }, { signal });
-          if (!current() || !items.length) return;
-          for (const m of bare) m.excerpt = items.find((x) => x.uid === m.uid && x.folder === m.folder)?.excerpt;
-          drawList();
-        } catch {
-        }
+        addExcerpts(query, current);
         return;
       }
       if (category === "scheduled") {

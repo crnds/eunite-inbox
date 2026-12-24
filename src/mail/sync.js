@@ -21,7 +21,7 @@ const SEARCH_LIMIT = 100;
 const SNIPPETS = 25;          // search results that bring a piece of their text
 const SNIPPET_BYTES = 32_768; // how much of each mail is read for it
 const PARSE_CACHE_MS = 30 * 60 * 1000; // opened mails stay in memory (never on disk), so going back to one is instant
-const SCHEDULED_CACHE_MS = 2 * 60 * 1000; // a mail waiting to go out can still change under the same id
+const SHORT_CACHE_MS = 2 * 60 * 1000; // scheduled mails, which change, and folders whose rebuild the app would not notice
 const PARSE_CACHE_BYTES = 40 * 1024 * 1024;
 const SENT_NAMES = ['sent', 'sent items', 'sent messages', 'inbox.sent', 'inbox/sent', 'inbox.sent items'];
 const BROWSE_PAGE = 50;
@@ -131,6 +131,7 @@ export class Mailbox extends EventEmitter {
     const t = setTimeout(() => { this.#timers.delete(t); if (!this.#closed) work(); }, ms);
     t.unref();
     this.#timers.add(t);
+    return t;
   }
 
   #every(ms, work) { this.#later(ms, () => { work(); this.#every(ms, work); }); }
@@ -411,7 +412,8 @@ export class Mailbox extends EventEmitter {
   /** Parses the full mail. Kept in memory, because opening one mail needs it two or three times and agents go back to mails. */
   async read(folder, uid) {
     // With the folder's UIDVALIDITY: after a rebuild the same uid may be another mail.
-    const key = `${folder}\n${uid}\n${this.db.folder(this.account.id, folder)?.uidvalidity ?? ''}`;
+    const { uidvalidity } = this.db.folder(this.account.id, folder) ?? {}; // known only for the synced folders
+    const key = `${folder}\n${uid}\n${uidvalidity ?? ''}`;
     const hit = this.#parsed.get(key);
     if (hit) { // used now, so the last to go when room is needed
       this.#parsed.delete(key);
@@ -421,15 +423,16 @@ export class Mailbox extends EventEmitter {
     const source = await this.source(folder, uid);
     const parsed = await simpleParser(source, { skipImageLinks: true, skipTextToHtml: true, skipTextLinks: true });
     parsed.attachments ??= [];
-    const entry = { parsed, size: source.length };
-    this.#parsed.set(key, entry);
+    const forget = (k) => { clearTimeout(this.#parsed.get(k)?.timer); this.#timers.delete(this.#parsed.get(k)?.timer); this.#parsed.delete(k); }; // the timer too: it would hold on to the mail
+    forget(key); // read twice at the same moment
+    const timer = this.#later(uidvalidity && folder !== SCHEDULED_FOLDER ? PARSE_CACHE_MS : SHORT_CACHE_MS, () => forget(key));
+    this.#parsed.set(key, { parsed, size: source.length, timer });
     let total = [...this.#parsed.values()].reduce((sum, e) => sum + e.size, 0);
     for (const [k, e] of this.#parsed) {
       if (total <= PARSE_CACHE_BYTES || k === key) break;
-      this.#parsed.delete(k);
+      forget(k);
       total -= e.size;
     }
-    this.#later(folder === SCHEDULED_FOLDER ? SCHEDULED_CACHE_MS : PARSE_CACHE_MS, () => { if (this.#parsed.get(key) === entry) this.#parsed.delete(key); });
     return parsed;
   }
 
