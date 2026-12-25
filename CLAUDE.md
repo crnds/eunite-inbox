@@ -54,6 +54,7 @@ A rule that changes is changed in both places, here and there.
 - **What the parts of the page share is in `app`** (`public/js/state.js`). The files import each other: use another file's `const` only inside functions.
 - **Unchanged rows keep their element** (`placeRows()`, `public/js/rows.js`); look the conversation up when acting. A background refresh that fails keeps the list.
 - **A mail opens in one step**: the old one stays until the next is complete (`showOpen()`, `public/js/reading.js`). Never move an element that holds a mail frame: the frame loads again.
+- **A preview is one `<dialog>` inside `.shell`**, a window or a fourth column (`public/js/preview.js`): turn it with `setModal()`, never move it. Another conversation closes it.
 - **Settings opens at once**; its parts load by themselves. Never save a signature that has not loaded.
 - **Hover styles go inside `@media (hover: hover)`.** What is drawn with a background or a shadow needs a line in the `forced-colors` block (`app.css`), or it is gone in Windows contrast themes. Text is never smaller than .75rem.
 - **Sizes are in rem**, only borders, hairline gaps and radii in px. Appearance is set before paint by `theme.js`; its defaults are there and in `APPEARANCE` (`settings.js`): keep the two in step.

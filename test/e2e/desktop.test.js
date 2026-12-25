@@ -852,7 +852,7 @@ test('the mail server\'s folders are listed small under the categories; delete g
 async function buttonsOnTop(name) {
   const dialog = page.locator('dialog[open]');
   await page.waitForTimeout(400); // the dialog has opened
-  const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head .icon-button'].map((s) => dialog.locator(s).boundingBox()));
+  const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head .icon-button:last-child'].map((s) => dialog.locator(s).boundingBox()));
   assert.ok(download.x + download.width < x.x && Math.abs(x.x + x.width - head.x - head.width) < 2 && x.y + x.height <= head.y + head.height + 1, `${name}: Download and × at the top right`);
   assert.equal(await dialog.locator('.dialog-actions').count(), 0);
   const strip = await dialog.locator('.dialog-notice').evaluateAll((all) => all.map((e) => { const [box, outer] = [e.getBoundingClientRect(), e.closest('dialog').getBoundingClientRect()]; const [above, below] = [e.previousElementSibling, e.nextElementSibling]; return [box.left - outer.left, outer.right - box.right].every((gap) => gap <= 2) && above.matches('.dialog-head') && above.getBoundingClientRect().bottom <= box.top && box.bottom <= below.getBoundingClientRect().top && e.textContent.startsWith('This is only a preview.'); }));
@@ -959,7 +959,7 @@ test('a PDF opens wide with its pages small at the side: a click or the arrow ke
   await page.waitForTimeout(400); // the dialog has opened
   assert.equal(await dialog.evaluate((e) => e.offsetWidth), 1600);
   assert.equal(await page.evaluate(() => document.activeElement.className), 'viewer-pane', 'the keyboard scrolls the pages, Enter does not download');
-  const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head .icon-button'].map((s) => dialog.locator(s).boundingBox()));
+  const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head .icon-button:last-child'].map((s) => dialog.locator(s).boundingBox()));
   assert.ok(download.x + download.width < x.x && x.x + x.width <= head.x + head.width + 1 && x.y + x.height <= head.y + head.height + 1, 'Download, then ×, at the top right, however long the name');
   const lines = await thumbs.evaluateAll((els) => els.map((e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom, e.lastChild.getBoundingClientRect().bottom]));
   assert.ok(lines.every(([, bottom, number], i) => number <= bottom && (!i || lines[i - 1][1] <= lines[i][0])), 'each small page has its own place, with its number under it');
@@ -1243,6 +1243,132 @@ test('an attachment card opens the preview, Download saves the file; a file with
   await page.setViewportSize(size ?? { width: 1280, height: 800 });
 });
 
+test('previews can open beside the mail: a fourth column where it fits, a window where it does not, one file in the place it had', async () => {
+  const a4 = [595, 842];
+  const files = [
+    { filename: 'offer.pdf', content: pdfOf([a4, a4, a4, a4, a4]), contentType: 'application/pdf' }, { filename: 'letter.docx', content: await docx(Array.from({ length: 80 }, (_, i) => paragraph(`Line ${i} of the letter`)).join('')) },
+    { filename: 'photo.png', content: greyPng(1200, 800) }, { filename: 'notes.txt', content: 'Some notes\n'.repeat(200) }, { filename: 'staff.csv', content: 'Name,Code\nKim,007\n' }];
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Files beside', text: 'Please check the files.\n'.repeat(12), attachments: files });
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Another talk', text: 'x' });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.evaluate(() => { location.hash = '#/all'; });
+  await page.getByRole('link', { name: /Files beside/ }).click();
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await openSettings('Appearance');
+  await page.getByRole('combobox', { name: 'Open previews' }).selectOption('beside');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  const shown = page.locator('.file-preview[open]');
+  const column = page.locator('.file-preview.beside[open]');
+  const modal = () => page.locator('.file-preview:modal').count();
+  const card = (name) => page.getByRole('button', { name: `Preview ${name}` });
+  const columns = () => page.evaluate(() => ['.queue', '.reading', '.file-preview[open]'].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.right)]));
+  const where = () => shown.locator('.viewer-where').textContent();
+  const picture = (name) => page.screenshot({ path: path.join(import.meta.dirname, `../../test-results/beside-${name}.png`) });
+
+  // The card that was clicked stays where it was, though the mail gets narrower.
+  await card('offer.pdf').scrollIntoViewIfNeeded();
+  const before = (await card('offer.pdf').boundingBox()).y;
+  await card('offer.pdf').click();
+  await column.locator('.pdf-page canvas').first().waitFor();
+  await page.waitForTimeout(600);
+  assert.ok(Math.abs((await card('offer.pdf').boundingBox()).y - before) < 40, 'the card is still there');
+  const [list, reading, file] = await columns();
+  assert.ok(list[1] <= reading[0] + 1 && reading[1] <= file[0] + 1 && file[1] <= 1500, `side by side: ${[list, reading, file]}`);
+  assert.ok(Math.abs((reading[1] - reading[0]) - (file[1] - file[0])) < 12, `the mail and the file are equally wide: ${[reading, file]}`);
+  assert.equal(await modal(), 0);
+  assert.ok(await page.evaluate(() => document.querySelector('.attachment-main').getBoundingClientRect().bottom <= document.querySelector('.answer.offer').getBoundingClientRect().top), 'and not under the reply bar');
+  await picture('pdf');
+
+  // The mail can be answered with the file beside it.
+  await page.locator('.answer.offer').getByRole('button', { name: 'Reply', exact: true }).click();
+  await settles(() => page.evaluate(() => !!document.activeElement.closest('.composer')), true, 'the reply has the focus, not the file');
+  await page.keyboard.type('Page 3 is wrong');
+  await page.getByText('Page 3 is wrong').waitFor();
+  assert.equal(await column.count(), 1);
+
+  // To a window and back: the same page at the same zoom, and nothing drawn from the start.
+  await column.getByRole('button', { name: 'Zoom in' }).click();
+  await column.locator('.pdf-page').nth(2).evaluate((e) => { e.parentElement.scrollTop = e.offsetTop; });
+  await settles(where, 'Page 3 of 5');
+  await shown.evaluate((e) => { e.dataset.same = 'yes'; });
+  await column.getByRole('button', { name: 'Show in a window' }).click();
+  await settles(modal, 1);
+  await page.waitForTimeout(400);
+  assert.deepEqual([await where(), await shown.locator('.viewer-zoom').textContent(), await shown.getAttribute('data-same')], ['Page 3 of 5', '125%', 'yes']);
+  assert.equal(await page.evaluate(() => localStorage.getItem('eunite-inbox-preview')), 'window', 'the button is the setting');
+  await shown.getByRole('button', { name: 'Show beside the mail' }).click();
+  await settles(modal, 0);
+  await page.waitForTimeout(400);
+  assert.deepEqual([await where(), await shown.getAttribute('data-same')], ['Page 3 of 5', 'yes']);
+  await page.getByText('Page 3 is wrong').waitFor();
+
+  // Too narrow for four columns: a window, without the button; wide again: the column.
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await settles(modal, 1);
+  assert.equal(await shown.locator('.preview-turn').isVisible(), false);
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await settles(modal, 0);
+  await column.waitFor();
+
+  // Its border: the arrow keys, and back with a double click.
+  const width = async () => { const [, , [left, right]] = await columns(); return right - left; };
+  const even = await width();
+  const handle = page.getByRole('separator', { name: 'Resize the preview' });
+  await handle.focus();
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await width(), even + 16);
+  const edge = await handle.boundingBox();
+  await page.mouse.move(edge.x + 5, edge.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + 25, edge.y + 200, { steps: 4 });
+  await page.mouse.up();
+  assert.ok(Math.abs(await width() - (even - 4)) <= 2, `dragged: ${await width()}, was ${even}`);
+  await handle.dblclick();
+  assert.ok(Math.abs(await width() - even) <= 1);
+
+  // A Word file takes its place, and is not loaded again when it is turned into a window.
+  await card('letter.docx').click();
+  const inside = page.frameLocator('.document-frame');
+  await inside.getByText('Line 3 of the letter').waitFor();
+  assert.equal(await shown.count(), 1);
+  await shown.locator('.document-frame').evaluate((f) => { f.contentWindow.stays = true; });
+  await picture('word');
+  await column.getByRole('button', { name: 'Show in a window' }).click();
+  await settles(modal, 1);
+  assert.equal(await shown.locator('.document-frame').evaluate((f) => f.contentWindow.stays), true);
+  await shown.getByRole('button', { name: 'Show beside the mail' }).click();
+  await settles(modal, 0);
+  assert.equal(await shown.locator('.document-frame').evaluate((f) => f.contentWindow.stays), true);
+  assert.ok(await inside.locator('section').first().evaluate((e) => e.getBoundingClientRect().right <= innerWidth + 1), 'the page fits the column');
+
+  for (const [name, ready] of [['photo.png', '1200 × 800 pixels'], ['notes.txt', /Some notes/], ['staff.csv', '007']]) {
+    await card(name).click();
+    await column.getByText(ready).first().waitFor();
+    assert.ok(await column.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight), `${name} stays in its column`);
+    await picture(name.split('.')[0]);
+  }
+  await discard(page.locator('.composer'));
+
+  // Escape in the column closes it; then × does; then another mail does, here with the left-hand key.
+  await column.locator('.viewer-pane').focus();
+  await page.keyboard.press('Escape');
+  await shown.waitFor({ state: 'detached' });
+  await card('photo.png').click();
+  await column.getByRole('button', { name: 'Close' }).click();
+  await shown.waitFor({ state: 'detached' });
+  await card('photo.png').click();
+  await column.getByText('1200 × 800 pixels').waitFor();
+  const address = await page.evaluate(() => location.hash);
+  await page.keyboard.press('e');
+  await settles(() => page.evaluate((was) => location.hash !== was, address), true, 'the shortcuts work beside a preview');
+  await shown.waitFor({ state: 'detached' });
+
+  await page.evaluate(() => { localStorage.removeItem('eunite-inbox-preview'); });
+  await page.setViewportSize(size ?? { width: 1280, height: 800 });
+});
+
 test('ticked conversations are forwarded together, each mail as a file, in one new mail', async () => {
   for (const [n, subject] of [[1, 'Together one'], [2, 'Together two'], [3, 'Together three']]) await deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject, text: `text ${n}` });
   await page.getByRole('button', { name: 'Fetch new mail' }).click();
@@ -1439,7 +1565,7 @@ test('in a medium window the drawer opens with every row where its icon was, and
     const [row, icon] = [e, e.querySelector('.icon')].map((x) => x.getBoundingClientRect());
     return [e.querySelector('.nav-label').textContent, [row.top + row.height / 2, icon.left + icon.width / 2]];
   })));
-  const menu = page.locator('.topbar > .icon-button').first();
+  const menu = page.locator('.topbar-start > .icon-button');
   const icons = await rows();
   await page.screenshot({ path: path.join(import.meta.dirname, '../../test-results/drawer-closed.png') });
   await menu.click();
@@ -1465,11 +1591,11 @@ test('Compose mail starts at the edge of the list at every width, whether the si
     measured[width] = Math.round(await off());
     await page.screenshot({ path: path.join(import.meta.dirname, `../../test-results/topbar-${width}.png`), clip: { x: 0, y: 0, width, height: 160 } });
   }
-  await page.locator('.topbar > .icon-button').first().click(); // collapsed
+  await page.locator('.topbar-start > .icon-button').click(); // collapsed
   await page.waitForTimeout(350);
   measured.collapsed = Math.round(await off());
   assert.equal(await page.locator('.shell.slim').count(), 1);
-  await page.locator('.topbar > .icon-button').first().click();
+  await page.locator('.topbar-start > .icon-button').click();
   if (size) await page.setViewportSize(size);
   assert.ok(Object.values(measured).every((x) => Math.abs(x) <= 2), JSON.stringify(measured));
 });
@@ -1944,12 +2070,17 @@ test('Update Version: one click installs the new release and the agent stays sig
     await update.waitFor({ timeout: 30_000 }); // the top bar checks 10 s after start
     // In a narrow window it takes the place of the last fetch time, and never lies over the search box.
     const size = page.viewportSize();
-    for (const [width, both] of [[900, false], [1279, false], [1280, true]]) {
+    // Whatever the text size: with a large one it once covered the search at 900 to 1440px.
+    const textSize = (value) => page.evaluate((v) => { document.documentElement.dataset.text = v; }, value);
+    for (const [width, both, text] of [[900, false, 'small'], [1279, false, 'small'], [1280, true, 'small'], [900, false, 'larger'], [1280, false, 'larger'], [1440, false, 'larger']]) {
       await page.setViewportSize({ width, height: 800 });
-      assert.equal(await page.locator('.last-fetch').isVisible(), both, `last fetch at ${width}px`);
-      const [search, pill] = [await page.locator('.search').boundingBox(), await update.boundingBox()];
-      assert.ok(pill.x >= search.x + search.width, `the button is beside the search box at ${width}px`);
+      await textSize(text);
+      assert.equal(await page.locator('.last-fetch').isVisible(), both, `last fetch at ${width}px, ${text} text`);
+      const [compose, search, pill] = [await page.locator('.compose').boundingBox(), await page.locator('.search').boundingBox(), await update.boundingBox()];
+      assert.ok(pill.x >= search.x + search.width && search.x >= compose.x + compose.width, `the search has its own place at ${width}px, ${text} text`);
+      assert.ok(search.width >= 300, `and room to type: ${search.width}px at ${width}px, ${text} text`);
     }
+    await textSize('small');
     await page.setViewportSize(size ?? { width: 1280, height: 800 });
     feed.body = Buffer.from('a new eUnite Inbos');
     await update.click();

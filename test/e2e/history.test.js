@@ -5,7 +5,7 @@ import { startMailServer, startApp, deliverMany, Agent } from '../tools/greenmai
 
 const ANN = 'ann@team.test';
 const KIM = 'kim@client.test';
-const OLD = 1200; // more than two batches
+const OLD = 3000; // six batches: with fewer the last one can be in before a slow computer has asked for the first list
 
 let mail; let server; let ann;
 
@@ -13,7 +13,7 @@ before(async () => {
   mail = await startMailServer({ users: [ANN, KIM], offset: 16000 });
   // The oldest mail starts a conversation that the newest mail continues.
   const items = [[{ from: KIM, to: ANN, subject: 'Contract', text: 'x', messageId: '<contract@client.test>' }, 24 * 400]];
-  for (let i = 1; i < OLD; i += 1) items.push([{ from: `c${i}@client.test`, to: ANN, subject: `Question ${i}`, text: 'x' }, 24 * 400 - i * 7]);
+  for (let i = 1; i < OLD; i += 1) items.push([{ from: `c${i}@client.test`, to: ANN, subject: `Question ${i}`, text: 'x' }, 24 * 400 - i * 2.8]);
   items.push([{ from: KIM, to: ANN, subject: 'Re: Contract', text: 'y', inReplyTo: '<contract@client.test>', references: '<contract@client.test>' }, 1]);
   await deliverMany(mail, ANN, 'INBOX', items);
   server = await startApp(mail, { port: 18096, allowed: ANN });

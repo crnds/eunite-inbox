@@ -86,13 +86,14 @@ export function openMenu(anchor, label, items) {
  * A modal dialog with a title, a body and buttons. `onSubmit` runs for the submit button;
  * return false (or throw) from it to keep the dialog open. `other` is a third way out, at the left: {label, run}.
  * `tools` (elements): a dialog to look at something, with these and × beside the title and no buttons at the bottom.
+ * `host` and `modal`: not over the page but a part of it, inside `host` (class `beside`); setModal() turns the one into the other.
  */
-export function openDialog({ title, body, submit, danger = false, cancel = t('Cancel'), other, onSubmit, onClose, wide = false, kind = '', tools, notice }) {
+export function openDialog({ title, body, submit, danger = false, cancel = t('Cancel'), other, onSubmit, onClose, wide = false, kind = '', tools, notice, host = document.body, modal = true }) {
   const titleId = `dialog-${Math.random().toString(36).slice(2)}`;
   const problem = h('p', { class: 'problem', role: 'alert' });
   const button = submit && h('button', { type: 'submit', class: danger ? 'danger' : 'primary' }, submit);
   const third = other && h('button', { type: 'button', class: 'other danger-text', onclick: () => { other.run(); dialog.close(); } }, other.label);
-  const closer = tools && h('button', { type: 'button', class: 'icon-button small', title: t('Close'), 'aria-label': t('Close'), onclick: () => dialog.close() }, icon('close'));
+  const closer = tools && h('button', { type: 'button', class: 'icon-button small', title: t('Close'), 'aria-label': t('Close'), onclick: () => shown.close() }, icon('close'));
   const form = h('form', { class: 'dialog-form', novalidate: true },
     tools ? h('header', { class: 'dialog-head' }, h('h2', { id: titleId, title }, title), tools, closer) : h('h2', { id: titleId }, title),
     notice && h('p', { class: 'dialog-notice', id: `${titleId}-notice` }, icon('info'), h('span', {}, notice)),
@@ -114,9 +115,21 @@ export function openDialog({ title, body, submit, danger = false, cancel = t('Ca
     if (button.isConnected) button.disabled = false;
     if (third) third.disabled = false;
   });
-  dialog.addEventListener('close', () => { leave(dialog); onClose?.(); });
-  document.body.append(dialog);
-  dialog.showModal();
+  let turned = 0; // closed only to be opened in the other way: not the end
+  dialog.addEventListener('close', () => { if (turned) { turned -= 1; return; } leave(dialog); onClose?.(); });
+  const show = (over) => { dialog.classList.toggle('beside', !over); if (over) dialog.showModal(); else dialog.show(); };
+  const shown = {
+    element: dialog, problem, close: () => dialog.close(),
+    setModal(over) {
+      const focused = document.activeElement;
+      turned += 1;
+      dialog.close();
+      show(over);
+      if (focused?.isConnected && (!over || dialog.contains(focused))) focused.focus({ preventScroll: true });
+    },
+  };
+  host.append(dialog);
+  show(modal);
   if (tools && !dialog.querySelector('[autofocus]')) closer.focus(); // not the first tool: Enter would run it
-  return { element: dialog, problem, close: () => dialog.close() };
+  return shown;
 }

@@ -281,6 +281,8 @@ label { font-weight: 500; }
 .resizer { grid-row: 3; z-index: 5; justify-self: start; width: .625rem; margin: 0 0 .5rem -.3125rem; cursor: col-resize; touch-action: none; }
 .resizer-nav { grid-column: 2; }
 .resizer-list { grid-column: 3; }
+.resizer-preview { grid-column: 4; }
+.shell:not(:has(> .beside[open])) .resizer-preview { display: none; }
 .resizer::after { content: ""; display: block; width: 2px; height: 100%; margin-left: .25rem; border-radius: 1px; background: transparent; }
 .resizer:focus-visible::after, .resizer.active::after { background: var(--primary); }
 @media (hover: hover) { .resizer:hover::after { background: var(--primary); } }
@@ -289,10 +291,14 @@ label { font-weight: 500; }
 .resizing, .resizing * { cursor: col-resize !important; user-select: none; }
 .resizing iframe { pointer-events: none; }  /* the mail frame would swallow the drag */
 .shell.slim { --nav-w: 5rem; }
-.topbar { position: relative; grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; min-width: 0; padding: 0 1rem 0 1.25rem; }
+/* The search is centred on the screen, whatever the sidebar and list widths: both sides are equally wide. A side that needs more than its half
+   (the Update button, large text) moves the search over, and only then makes it smaller; nothing ever lies over it. The left side counts as
+   Compose mail is at rest: opened by the pointer it may cover the edge of the search, or the search would jump. */
+.topbar { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(calc(var(--nav-w) + 1.75rem), 1fr) minmax(12rem, min(30rem, 42vw)) minmax(max-content, 1fr); align-items: center; gap: .75rem; min-width: 0; padding: 0 1rem 0 1.25rem; }
+.topbar-start { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .topbar .brand { width: calc(var(--nav-w) - 3.75rem); min-width: 0; overflow: hidden; }
 .slim .topbar .brand { visibility: hidden; } /* collapsed sidebar: no room for the logo, so none of it shows; its place stays, so the search does not move */
-.search { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(30rem, 42vw); }  /* centred on the screen, whatever the sidebar and list widths */
+.search { position: relative; min-width: 0; }
 .search .icon { position: absolute; left: .875rem; top: 50%; translate: 0 -50%; color: var(--text-3); pointer-events: none; }
 .search input { min-height: 2.75rem; padding-left: 2.75rem; border-color: var(--border); border-radius: 9999px; background: var(--surface); }
 @media (hover: hover) { .search input:hover { border-color: var(--border-strong); } }
@@ -325,7 +331,7 @@ mark.tall { padding-top: .25em; }
 .next-try { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .connection button { min-height: 2rem; padding: 0 .75rem; }
 .connection .spinner { width: .875rem; height: .875rem; }
-.topbar-end { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
+.topbar-end { display: flex; align-items: center; gap: .25rem; justify-self: end; }
 .last-fetch { margin-right: .25rem; color: var(--text-3); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fetch[aria-busy] .icon { opacity: .5; }
 /* "Update to 0.12.0", then "Updating 60%": a blue pill, meant to be noticed. */
@@ -335,6 +341,7 @@ mark.tall { padding-top: .25em; }
   .update-button { margin-right: 0; }
   .update-button:not([hidden]) ~ .last-fetch { display: none; }
 }
+@media (max-width: 1599px) { :is([data-text="large"], [data-text="larger"]) .update-button:not([hidden]) ~ .last-fetch { display: none; } }
 .phone-only { display: none; }
 @keyframes spin { to { rotate: 360deg; } }
 .avatar { width: 2.25rem; height: 2.25rem; min-height: 2.25rem; margin-left: .25rem; padding: 0; border: 0; border-radius: 9999px; background: var(--primary); color: var(--on-primary); font-weight: 600; font-size: .9375rem; }
@@ -631,12 +638,34 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .pdf-thumb[aria-current] { background: var(--tint); color: var(--primary-text); font-weight: 500; }
 .pdf-thumb:focus-visible { outline-offset: -2px; }
 .pdf-thumb-page { flex: none; overflow: hidden; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px var(--border); }
-@media (max-width: 640px) {
+@container preview (max-width: 38rem) {
   .strip-toggle, .pdf-strip { display: none; }
   .file-viewer:has(> .pdf-strip:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
   .viewer-tools:has(.strip-toggle:not([hidden])) { padding-left: 1rem; }
 }
 .image-pane { align-content: safe center; }
+/* Beside the mail: a fourth column. The list gives way first, then the mail and the file share the room; preview.js opens it only where the least
+   widths fit (17.5 + 24 + 24rem). It is still the <dialog>, opened as a part of the page. */
+.file-preview { container: preview / inline-size; }
+.shell:has(> .beside[open]) {
+  --list-now: max(17.5rem, min(var(--list-w), calc(100% - var(--nav-w) - 48rem)));
+  grid-template-columns: var(--nav-w) var(--list-now) minmax(0, 1fr)
+    max(24rem, min(var(--preview-chosen, calc((100% - var(--nav-w) - var(--list-now)) / 2)), calc(100% - var(--nav-w) - var(--list-now) - 24rem)));
+}
+.shell:has(> .beside[open]) > .reading { margin-right: 0; border-right: 0; border-radius: 0; }
+.shell > .dialog.wide.beside { position: relative; inset: auto; grid-row: 3; grid-column: 4; width: auto; max-width: none; height: auto; min-width: 0; min-height: 0; max-height: none; margin: 0 .5rem .5rem 0; border-radius: 0 var(--radius-panel) var(--radius-panel) 0; box-shadow: none; scale: 1; transition: opacity .16s ease; }
+.shell > .dialog.wide.beside:not([open]) { display: none; transition: none; }
+.dialog.wide.beside .dialog-form { height: 100%; max-height: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: .75rem; overflow: hidden; padding: .75rem; }
+.dialog.wide.beside .dialog-form:has(> .dialog-notice) { grid-template-rows: auto auto minmax(0, 1fr); }
+.dialog.wide.beside .dialog-body { min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.beside h2 { font-size: .9375rem; }
+.beside .dialog-notice { margin: 0 -.75rem; padding-inline: .75rem; }
+.beside .preview-text { min-height: 0; max-height: none; }
+/* A narrow preview: the name of the file needs the room, so Copy and Download are their icons. */
+@container preview (max-width: 34rem) {
+  .preview-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :is(.preview-download, .preview-copy) { min-width: 0; padding: 0 .5rem; }
+}
 /* Excel files: a grid like Excel's on white paper, in both themes, since the file's fill colours are chosen for white. */
 .sheet-preview .viewer-tools { padding-left: .5rem; }
 .sheet-tabs { display: flex; gap: .25rem; min-width: 0; padding: 2px; overflow: auto hidden; }
@@ -1013,7 +1042,7 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
   .shell { position: relative; }
   .nav-open .sidebar { position: absolute; grid-area: 1 / 1 / -1 / -1; border-top: 3rem solid var(--surface); padding: .25rem .75rem 1rem 1rem; }
   .nav-open .tags-head { min-height: calc(var(--sb-head) + .5rem); } /* as tall as its line and space among the icons */
-  .nav-open .topbar > .icon-button { position: relative; z-index: 1000; }
+  .nav-open .topbar-start > .icon-button { position: relative; z-index: 1000; }
 }
 
 /* Phone and small tablet: one pane at a time; the sidebar is a drawer. */
@@ -1021,9 +1050,10 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
   .compose { width: 2.5rem; padding: 0; justify-content: center; }
   .compose-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .shell { grid-template: 3.5rem auto minmax(0, 1fr) / minmax(0, 1fr); background: var(--surface); }
-  .topbar { padding: 0 .5rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .topbar { display: flex; gap: .5rem; padding: 0 .5rem; border-bottom: 1px solid var(--border); background: var(--surface); }
   .topbar .brand, .last-fetch, .resizer { display: none; }
-  .search { position: relative; left: auto; top: auto; translate: none; flex: 1; width: auto; order: 1; }
+  .topbar-start { display: contents; }
+  .search { flex: 1; order: 1; }
   .compose { margin-left: 0; order: 2; }
   .topbar-end { order: 3; }
   .connection { margin-top: .5rem; }
@@ -1096,7 +1126,7 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 
 /* Print: the open conversation only, every mail opened. */
 @media print {
-  body.printing .topbar, body.printing .sidebar, body.printing .queue, body.printing .resizer, body.printing .answer, body.printing .thread-actions,
+  body.printing .shell > .dialog, body.printing .topbar, body.printing .sidebar, body.printing .queue, body.printing .resizer, body.printing .answer, body.printing .thread-actions,
   body.printing .turn-actions, body.printing .back, body.printing .connection, body.printing #toast, body.printing .images, body.printing .attachment-get { display: none !important; }
   body.printing, body.printing #app, body.printing .shell { display: block; height: auto; background: #fff; }
   body.printing .reading { display: block; margin: 0; border: 0; overflow: visible; background: #fff; }
@@ -1223,6 +1253,8 @@ select:open::picker(select) { opacity: 1; }
 .icon-done { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.25'/%3E%3Cpath d='m8.5 12.25 2.5 2.5 4.75-5'/%3E%3C/svg%3E"); }
 .icon-other { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13.5 6.2 6.6A1.5 1.5 0 0 1 7.6 5.5h8.8a1.5 1.5 0 0 1 1.4 1.1L20 13.5V17a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17z'/%3E%3Cpath d='M4 13.5h4.5l1 2h5l1-2H20'/%3E%3C/svg%3E"); }
 .icon-menu { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3C/svg%3E"); }
+.icon-beside { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='14' rx='2'/%3E%3Cpath d='M14.5 5v14'/%3E%3C/svg%3E"); }
+.icon-window { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='14' rx='2'/%3E%3Cpath d='M3.5 9h17'/%3E%3C/svg%3E"); }
 .icon-sidebar { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='14' rx='2'/%3E%3Cpath d='M9.5 5v14'/%3E%3C/svg%3E"); }
 .icon-search { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='m15 15 5 5'/%3E%3C/svg%3E"); }
 .icon-settings { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.39 5.07L10.38 2.54L13.62 2.54L14.61 5.07L15.05 5.26L17.54 4.16L19.84 6.46L18.74 8.95L18.93 9.39L21.46 10.38L21.46 13.62L18.93 14.61L18.74 15.05L19.84 17.54L17.54 19.84L15.05 18.74L14.61 18.93L13.62 21.46L10.38 21.46L9.39 18.93L8.95 18.74L6.46 19.84L4.16 17.54L5.26 15.05L5.07 14.61L2.54 13.62L2.54 10.38L5.07 9.39L5.26 8.95L4.16 6.46L6.46 4.16L8.95 5.26Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); }

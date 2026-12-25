@@ -21,6 +21,7 @@ import { loadUserFolders, newFolder } from './own-folders.js';
 import { drawList, DROP_TARGETS, acceptDrops, step, focusRow, scoped, searchLists } from './list.js';
 import { syncPicks, bulkMove, bulkForward, toggleUnread, move } from './batch.js';
 import { loadScheduled } from './reading.js';
+import { closePreview } from './preview.js';
 import { appReachable, connectionBanner, connectionChanged, checkArrivals, drawLastFetch, fetchNow, refresh } from './live.js';
 
 const root = document.getElementById('app');
@@ -30,6 +31,7 @@ const root = document.getElementById('app');
 /** The sign-in form. `email` fills the address in, e.g. after a remembered password stopped working. */
 function showSignIn(message = '', { email: address = '' } = {}) {
   app.events?.close();
+  closePreview();
   app.events = null; app.ui = null; app.thread = null; app.settings = null;
   forgetSignature(); // the next sign-in may be another account
   const problem = h('p', { class: 'problem', role: 'alert' }, message);
@@ -87,6 +89,7 @@ async function signedOut() {
   if (resuming) return;
   resuming = true;
   app.events?.close();
+  closePreview();
   app.events = null; app.ui = null; app.thread = null;
   try { if (!(await resume())) showSignIn(t('You were signed out. Sign in again to continue.')); } finally { resuming = false; }
 }
@@ -152,9 +155,10 @@ async function start() {
   let searchForm;
   app.ui.shell = h('div', { class: `shell${navCollapsed() ? ' nav-collapsed' : ''}` },
     h('header', { class: 'topbar' },
-      app.ui.menu,
-      h('p', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('span', { class: 'brand-name' }, 'eUnite Inbox')),
-      compose,
+      h('div', { class: 'topbar-start' },
+        app.ui.menu,
+        h('p', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('span', { class: 'brand-name' }, 'eUnite Inbox')),
+        compose),
       searchForm = h('form', { class: 'search', role: 'search', onsubmit: (e) => { e.preventDefault(); const q = scoped(search.value.trim()); if (q.length >= 2) go(`#/search/${encodeURIComponent(q)}`); else if (!q) go(`#/${HOME}`); } }, icon('search'), search,
         h('button', { type: 'button', class: 'icon-button small clear-search', title: t('Clear search'), 'aria-label': t('Clear search'), onclick: () => { search.value = ''; search.focus(); if (app.state.category === 'search') go(`#/${HOME}`); } }, icon('close')),
         h('button', { type: 'button', class: 'icon-button small search-options-button', title: t('Search options'), 'aria-label': t('Search options'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
@@ -179,10 +183,15 @@ async function start() {
     h('button', { type: 'button', class: 'avatar', title: app.settings.email, 'aria-label': t('Account: {email}', { email: app.settings.email }), 'aria-haspopup': 'true', onclick: (e) => accountMenu(e.currentTarget) }, initial));
   const { shell } = app.ui;
   const [sidebar, queue] = [shell.querySelector('.sidebar'), shell.querySelector('.queue')];
-  const room = () => shell.clientWidth - sidebar.getBoundingClientRect().width - 360; // keep the reading pane readable
+  const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const besideMail = () => shell.querySelector(':scope > .beside[open]');
+  const room = () => shell.clientWidth - sidebar.getBoundingClientRect().width - (besideMail() ? 48 * rem() : 360); // keep the reading pane readable, and a file beside it
   shell.append(
     resizer({ shell, pane: sidebar, variable: '--nav-chosen', key: 'nav', label: t('Resize the sidebar'), min: 240, max: () => 400 }),
-    resizer({ shell, pane: queue, variable: '--list-chosen', key: 'list', label: t('Resize the conversation list'), min: 280, max: () => Math.min(720, room()) }));
+    resizer({ shell, pane: queue, variable: '--list-chosen', key: 'list', label: t('Resize the conversation list'), min: 280, max: () => Math.min(720, room()) }),
+    // The preview beside the mail comes and goes: its handle asks for it each time. The whole column counts, with the margin at its right.
+    resizer({ shell, pane: { id: 'preview-column', getBoundingClientRect: () => ({ width: shell.clientWidth - (besideMail()?.getBoundingClientRect().left ?? shell.clientWidth) }) }, variable: '--preview-chosen', key: 'preview', label: t('Resize the preview'), min: 24 * rem(), end: true,
+      max: () => shell.clientWidth - sidebar.getBoundingClientRect().width - queue.getBoundingClientRect().width - 24 * rem() }));
   recentSearches(search, app.settings.email, (q) => go(`#/search/${encodeURIComponent(q)}`), async (text) => (await api('GET', `contacts?q=${encodeURIComponent(text)}`)).items);
   root.replaceChildren(app.ui.shell);
   updateNav();

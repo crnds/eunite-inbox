@@ -458,7 +458,9 @@ function answer(method, url, body) {
   throw new Refusal(404, 'Not part of the demo.');
 }
 
+const realFetch = window.fetch.bind(window);
 window.fetch = async (input, { method = 'GET', body } = {}) => {
+  if (String(input).startsWith('blob:')) return realFetch(input); // the preview of a sample file
   const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
   await new Promise((r) => setTimeout(r, method === 'GET' ? 60 : 250));
   try {

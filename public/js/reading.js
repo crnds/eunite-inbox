@@ -14,6 +14,7 @@ import { chooseFolder } from './own-folders.js';
 import { drawSelection } from './list.js';
 import { moveMail, mailAction, toggleUnread, move } from './batch.js';
 import { refresh } from './live.js';
+import { closePreview } from './preview.js';
 
 // ---- schedule send: mails the mail server sends later ----
 
@@ -114,6 +115,7 @@ function swapIn(element) {
 }
 
 export async function showOpen() {
+  closePreview(); // a file belongs to the mail beside it
   app.thread = null;
   const { open } = app.state;
   if (!open) { closeNewMail(); fill(placeholder(t('Choose a conversation to read it.'))); return; }

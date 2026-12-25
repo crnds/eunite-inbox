@@ -21,6 +21,7 @@ const write = (key, value) => { try { localStorage.setItem(key, value); } catch 
 const APPEARANCE = { theme: [THEME, ['light', 'dark', 'system'], 'light'], density: ['eunite-inbox-density', ['comfortable', 'compact'], 'compact'], text: ['eunite-inbox-text', ['xsmall', 'small', 'normal', 'large', 'larger'], 'small'],
   highContrast: ['eunite-inbox-contrast', ['on', 'off'], 'off'], // on top of the light or the dark theme
   mark: ['eunite-inbox-mark', ['yellow', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'], 'yellow'], // behind keywords and found words; the colours are in app.css
+  preview: ['eunite-inbox-preview', ['window', 'beside'], 'window'], // where an attachment is shown (preview.js)
   layout: ['eunite-inbox-layout', ['two', 'one'], 'two'],
   sidebar: ['eunite-inbox-sidebar', ['compact', 'tightest'], 'tightest'],
   showGroups: ['eunite-inbox-show-groups', ['on', 'off'], 'on'], // the sidebar sections
@@ -292,6 +293,9 @@ export function openSettings(session = {}) {
           h('div', { class: 'appearance-row' },
             h('div', {}, h('label', { for: 'sidebar-spacing' }, t('Sidebar spacing')), select('sidebar-spacing', 'sidebar', [['compact', t('Compact')], ['tightest', t('Tightest')]])),
             h('div', {}, h('label', { for: 'list-layout' }, t('List layout')), select('list-layout', 'layout', [['two', t('Two lines')], ['one', t('One line')]]))),
+          h('div', { class: 'appearance-row' },
+            h('div', {}, h('label', { for: 'open-previews' }, t('Open previews')), select('open-previews', 'preview', [['window', t('In a window')], ['beside', t('Beside the mail')]]))),
+          h('p', { class: 'hint' }, t('Where a file opens when you click it in a mail. In a window too narrow for a fourth column it opens in a window.')),
           h('p', { class: 'hint' }, t('Saved on this computer only.'))),
         highlightSection(),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Sidebar sections')),

@@ -498,6 +498,13 @@
     "List density": "ความหนาแน่นของรายการ",
     "Comfortable": "สบายตา",
     "Compact: more on screen": "กระชับ: เห็นได้มากขึ้น",
+    "Open previews": "เปิดตัวอย่างไฟล์",
+    "In a window": "ในหน้าต่าง",
+    "Beside the mail": "ข้างอีเมล",
+    "Where a file opens when you click it in a mail. In a window too narrow for a fourth column it opens in a window.": "ตำแหน่งที่ไฟล์จะเปิดเมื่อคลิกไฟล์ในอีเมล ถ้าหน้าจอแคบเกินไปสำหรับคอลัมน์ที่สี่ ไฟล์จะเปิดในหน้าต่างแทน",
+    "Show beside the mail": "แสดงข้างอีเมล",
+    "Show in a window": "แสดงในหน้าต่าง",
+    "Resize the preview": "ปรับความกว้างของตัวอย่างไฟล์",
     "List layout": "รูปแบบรายการอีเมล",
     "Two lines": "สองบรรทัด",
     "One line": "หนึ่งบรรทัด",
@@ -1469,7 +1476,7 @@
     const person2 = (m, needle) => needle === "me" ? m.mine : has(m.from, needle) || has(m.fromName, needle);
     const byHeaders = q.words.length || q.from || q.to || q.subject || q.before || q.after;
     const inRange = (m) => (q.after === void 0 || m.receivedAt >= q.after) && (q.before === void 0 || m.receivedAt < q.before);
-    const fits2 = (c, ms) => {
+    const fits3 = (c, ms) => {
       const hay = ms.flatMap((m) => [m.subject, m.from, m.fromName, ...m.recipients.flatMap((p) => [p.address, p.name])]).join("\n").toLowerCase();
       if (!q.words.every((w) => hay.includes(w))) return false;
       if (q.from && !ms.some((m) => person2(m, q.from))) return false;
@@ -1491,7 +1498,7 @@
     }
     if (byHeaders) {
       const headers = db2.headersOf?.(accountId, items.map((c) => c.id)) ?? new Map(items.map((c) => [c.id, db2.conversation(accountId, c.id)?.messages ?? []]));
-      items = items.filter((c) => fits2(c, headers.get(c.id)));
+      items = items.filter((c) => fits3(c, headers.get(c.id)));
     }
     const shown = shape(named ? items.map(asInGroup) : items, newestFirst, filters);
     return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), ...answer(found, shown, limit) };
@@ -1678,7 +1685,7 @@
     buttons2[0]?.focus();
     return menu;
   }
-  function openDialog({ title, body, submit, danger = false, cancel = t("Cancel"), other, onSubmit, onClose, wide = false, kind = "", tools, notice }) {
+  function openDialog({ title, body, submit, danger = false, cancel = t("Cancel"), other, onSubmit, onClose, wide = false, kind = "", tools, notice, host = document.body, modal = true }) {
     const titleId = `dialog-${Math.random().toString(36).slice(2)}`;
     const problem = h("p", { class: "problem", role: "alert" });
     const button = submit && h("button", { type: "submit", class: danger ? "danger" : "primary" }, submit);
@@ -1686,7 +1693,7 @@
       other.run();
       dialog.close();
     } }, other.label);
-    const closer = tools && h("button", { type: "button", class: "icon-button small", title: t("Close"), "aria-label": t("Close"), onclick: () => dialog.close() }, icon("close"));
+    const closer = tools && h("button", { type: "button", class: "icon-button small", title: t("Close"), "aria-label": t("Close"), onclick: () => shown.close() }, icon("close"));
     const form = h(
       "form",
       { class: "dialog-form", novalidate: true },
@@ -1720,14 +1727,36 @@
       if (button.isConnected) button.disabled = false;
       if (third) third.disabled = false;
     });
+    let turned = 0;
     dialog.addEventListener("close", () => {
+      if (turned) {
+        turned -= 1;
+        return;
+      }
       leave(dialog);
       onClose?.();
     });
-    document.body.append(dialog);
-    dialog.showModal();
+    const show = (over) => {
+      dialog.classList.toggle("beside", !over);
+      if (over) dialog.showModal();
+      else dialog.show();
+    };
+    const shown = {
+      element: dialog,
+      problem,
+      close: () => dialog.close(),
+      setModal(over) {
+        const focused = document.activeElement;
+        turned += 1;
+        dialog.close();
+        show(over);
+        if (focused?.isConnected && (!over || dialog.contains(focused))) focused.focus({ preventScroll: true });
+      }
+    };
+    host.append(dialog);
+    show(modal);
     if (tools && !dialog.querySelector("[autofocus]")) closer.focus();
-    return { element: dialog, problem, close: () => dialog.close() };
+    return shown;
   }
 
   // public/js/snooze.js
@@ -1760,9 +1789,9 @@
       { label: t("Choose a date and time…"), icon: "calendar", run: () => pickTime(words3, at(addDays(/* @__PURE__ */ new Date(), 1), 9), onPick) }
     ]);
   }
-  function pickSendTime(onPick, current = null) {
-    const title = current ? t("Change time") : t("Schedule send");
-    pickTime({ title, submit: title, hint: t("The mail server sends it then, even when this app is closed and the computer is off.") }, current > Date.now() ? new Date(current) : nextMorning(), onPick);
+  function pickSendTime(onPick, current2 = null) {
+    const title = current2 ? t("Change time") : t("Schedule send");
+    pickTime({ title, submit: title, hint: t("The mail server sends it then, even when this app is closed and the computer is off.") }, current2 > Date.now() ? new Date(current2) : nextMorning(), onPick);
   }
   function pickTime({ title, submit, hint }, start2, onPick) {
     const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
@@ -2396,7 +2425,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     throw new Refusal(404, "Not part of the demo.");
   }
+  var realFetch = window.fetch.bind(window);
   window.fetch = async (input, { method = "GET", body } = {}) => {
+    if (String(input).startsWith("blob:")) return realFetch(input);
     const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
     await new Promise((r) => setTimeout(r, method === "GET" ? 60 : 250));
     try {
@@ -2986,8 +3017,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       run("insertHTML", serialize(box, compose ? "edit" : null));
     };
     const keepCursor = (menu) => menu.element.addEventListener("mousedown", (e) => e.preventDefault());
-    function choose(button, label2, choices, current, act, end = false) {
-      const items = choices.map(([value, words3]) => h("button", { type: "button", class: "menu-item", "aria-current": value === current ? "true" : null, onclick: () => {
+    function choose(button, label2, choices, current2, act, end = false) {
+      const items = choices.map(([value, words3]) => h("button", { type: "button", class: "menu-item", "aria-current": value === current2 ? "true" : null, onclick: () => {
         menu.close();
         act(value);
       } }, words3));
@@ -3055,8 +3086,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       document.addEventListener("selectionchange", drawColors);
       area.addEventListener("input", drawColors);
     }
-    function chooseColor(button, label2, none, palette, current, act) {
-      const choice2 = (name, attributes, ...content) => h("button", { type: "button", "aria-current": name === current ? "true" : null, onclick: () => {
+    function chooseColor(button, label2, none, palette, current2, act) {
+      const choice2 = (name, attributes, ...content) => h("button", { type: "button", "aria-current": name === current2 ? "true" : null, onclick: () => {
         menu.close();
         act(name);
       }, ...attributes }, content);
@@ -4113,7 +4144,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }, CHECK_EVERY_MS);
     return button;
   }
-  function versionSection(current) {
+  function versionSection(current2) {
     let info = {};
     const status = h("p", { class: "hint update-status", role: "status" });
     const install = h("button", { type: "button", class: "primary", hidden: true });
@@ -4140,7 +4171,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       "fieldset",
       { class: "notify-settings version-settings" },
       h("legend", {}, t("Version")),
-      h("p", {}, t("eUnite Inbox {version}", { version: current })),
+      h("p", {}, t("eUnite Inbox {version}", { version: current2 })),
       status,
       h("div", { class: "backup-row" }, install, checkButton, notes),
       h("p", { class: "hint" }, t("New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in."))
@@ -4223,6 +4254,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     // on top of the light or the dark theme
     mark: ["eunite-inbox-mark", ["yellow", "orange", "green", "teal", "blue", "purple", "pink"], "yellow"],
     // behind keywords and found words; the colours are in app.css
+    preview: ["eunite-inbox-preview", ["window", "beside"], "window"],
+    // where an attachment is shown (preview.js)
     layout: ["eunite-inbox-layout", ["two", "one"], "two"],
     sidebar: ["eunite-inbox-sidebar", ["compact", "tightest"], "tightest"],
     showGroups: ["eunite-inbox-show-groups", ["on", "off"], "on"],
@@ -4569,6 +4602,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
               h("div", {}, h("label", { for: "sidebar-spacing" }, t("Sidebar spacing")), select("sidebar-spacing", "sidebar", [["compact", t("Compact")], ["tightest", t("Tightest")]])),
               h("div", {}, h("label", { for: "list-layout" }, t("List layout")), select("list-layout", "layout", [["two", t("Two lines")], ["one", t("One line")]]))
             ),
+            h(
+              "div",
+              { class: "appearance-row" },
+              h("div", {}, h("label", { for: "open-previews" }, t("Open previews")), select("open-previews", "preview", [["window", t("In a window")], ["beside", t("Beside the mail")]]))
+            ),
+            h("p", { class: "hint" }, t("Where a file opens when you click it in a mail. In a window too narrow for a fourth column it opens in a window.")),
             h("p", { class: "hint" }, t("Saved on this computer only."))
           ),
           highlightSection(),
@@ -4648,7 +4687,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 
   // public/js/resize.js
   var STEP = 16;
-  function resizer({ shell, pane, variable, key, label, min, max }) {
+  function resizer({ shell, pane, variable, key, label, min, max, end = false }) {
+    const way = end ? -1 : 1;
     const clamp = (width2) => Math.round(Math.min(Math.max(width2, min), Math.max(min, max())));
     const handle = h("div", {
       class: `resizer resizer-${key}`,
@@ -4678,7 +4718,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       handle.classList.add("active");
     });
     handle.addEventListener("pointermove", (e) => {
-      if (start2) set(start2.width + e.clientX - start2.x);
+      if (start2) set(start2.width + (e.clientX - start2.x) * way);
     });
     const stop = () => {
       if (!start2) return;
@@ -4697,7 +4737,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
     handle.addEventListener("keydown", (e) => {
       const step2 = e.shiftKey ? STEP * 4 : STEP;
-      const to = { ArrowLeft: width() - step2, ArrowRight: width() + step2, Home: min, End: max() }[e.key];
+      const to = { ArrowLeft: width() - step2 * way, ArrowRight: width() + step2 * way, Home: min, End: max() }[e.key];
       if (to === void 0) return;
       e.preventDefault();
       saveWidth(key, set(to));
@@ -4741,7 +4781,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (!active() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target;
       if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-      if (document.querySelector("dialog[open], .popover:not([data-leaving])")) return;
+      if (document.querySelector("dialog:modal, .popover:not([data-leaving])")) return;
       const run = actions[e.key];
       if (run && run(e) !== false) e.preventDefault();
     });
@@ -4784,8 +4824,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     return category || group || tag ? { in: category, group, tag } : null;
   }
   var withoutScope = (text) => [...String(text ?? "").matchAll(TOKENS)].filter(([, key]) => !SCOPES.includes(key?.toLowerCase())).map(([whole]) => whole).join(" ");
-  function openSearchOptions(anchor, alignTo, current, lists, search) {
-    const fields = readQuery(current);
+  function openSearchOptions(anchor, alignTo, current2, lists, search) {
+    const fields = readQuery(current2);
     const field = (id, label, value, type = "text") => {
       const input = h("input", { id: `search-${id}`, type, value, autocomplete: "off", spellcheck: "false" });
       return { input, element: h("div", { class: "search-field" }, h("label", { for: input.id }, label), input) };
@@ -5324,7 +5364,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const list = h("ul", { class: "member-list", "aria-label": words3.list });
     const shown = () => members.filter((m) => !rows.get(key(m)).hidden);
     const removeButton = (m) => rows.get(key(m)).querySelector("button");
-    const current = (m) => {
+    const current2 = (m) => {
       for (const el of list.querySelectorAll('button[tabindex="0"]')) el.setAttribute("tabindex", "-1");
       if (m) removeButton(m).setAttribute("tabindex", "0");
     };
@@ -5344,7 +5384,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (!found.length) {
         nothing.textContent = !wanted ? words3.none : words3.read(wanted).items.length ? t("Not in this group yet. Press Enter to add it.") : words3.noMatch;
       }
-      current(found[0]);
+      current2(found[0]);
       return wanted ? found : [];
     };
     const remove = (m) => {
@@ -5361,7 +5401,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         entry.focus();
         return;
       }
-      current(next);
+      current2(next);
       removeButton(next).focus({ preventScroll: true });
       rows.get(key(next)).scrollIntoView({ block: "nearest" });
     };
@@ -5437,7 +5477,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const all = shown();
       const next = all[all.findIndex((m) => removeButton(m) === event.target) + step2];
       if (next) {
-        current(next);
+        current2(next);
         removeButton(next).focus();
       }
     });
@@ -5716,7 +5756,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     let task = null;
     let zoom = 2;
     let closed = false;
-    let current = null;
+    let current2 = null;
     let chosen2 = null;
     let resizing = null;
     let thumbnails = Promise.resolve();
@@ -5808,20 +5848,20 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const bottom = top + pages.clientHeight;
       if (chosen2 && (chosen2.box.offsetTop >= bottom || chosen2.box.offsetTop + chosen2.box.offsetHeight <= top)) chosen2 = null;
       const next = chosen2 ?? shown.findLast((item) => item.box.offsetTop <= top + pages.clientHeight / 3) ?? shown[0];
-      if (next === current) return;
-      if (current) {
-        current.thumb.removeAttribute("aria-current");
-        current.thumb.tabIndex = -1;
+      if (next === current2) return;
+      if (current2) {
+        current2.thumb.removeAttribute("aria-current");
+        current2.thumb.tabIndex = -1;
       }
-      current = next;
-      current.thumb.setAttribute("aria-current", "true");
-      current.thumb.tabIndex = 0;
-      where.textContent = t("Page {page} of {pages}", { page: current.number, pages: doc.numPages });
+      current2 = next;
+      current2.thumb.setAttribute("aria-current", "true");
+      current2.thumb.tabIndex = 0;
+      where.textContent = t("Page {page} of {pages}", { page: current2.number, pages: doc.numPages });
       reveal();
     }
     function reveal() {
-      if (!current || strip.hidden) return;
-      const { offsetTop: top, offsetHeight: height } = current.thumb;
+      if (!current2 || strip.hidden) return;
+      const { offsetTop: top, offsetHeight: height } = current2.thumb;
       const space = rem() / 2;
       if (top - space < strip.scrollTop) strip.scrollTop = top - space;
       else if (top + height + space > strip.scrollTop + strip.clientHeight) strip.scrollTop = top + height + space - strip.clientHeight;
@@ -5833,10 +5873,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     function layout() {
       if (closed || !shown.length || !pages.clientWidth) return;
-      const past = current && pages.scrollTop - current.box.offsetTop;
-      const share = current && past / current.box.offsetHeight;
+      const past = current2 && pages.scrollTop - current2.box.offsetTop;
+      const share = current2 && past / current2.box.offsetHeight;
       shown.forEach(fitBox);
-      if (current) pages.scrollTop = current.box.offsetTop + (past < 0 ? past : share * current.box.offsetHeight);
+      if (current2) pages.scrollTop = current2.box.offsetTop + (past < 0 ? past : share * current2.box.offsetHeight);
       frame.showZoom(ZOOMS[zoom], zoom === 0, zoom === ZOOMS.length - 1);
       for (const item of shown) if (item.near) draw(item);
       showWhere();
@@ -5855,7 +5895,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     strip.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-      const index = shown.indexOf(current);
+      const index = shown.indexOf(current2);
       const next = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: shown.length - 1 }[e.key];
       if (next === void 0) return;
       e.preventDefault();
@@ -6273,6 +6313,153 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     } };
   }
 
+  // public/js/preview.js
+  var PREVIEW_TEXT_BYTES = 512 * 1024;
+  var VIEWERS = { pdf: pdfViewer, image: imageViewer, sheet: sheetViewer, table: sheetViewer, document: documentViewer };
+  var LEAST_REM = 17.5 + 24 + 24;
+  var STILL_MS = 500;
+  function copyButton() {
+    let text = "";
+    let timer2 = null;
+    const said = h("span", { class: "sr", role: "status" });
+    const show = (name, label) => {
+      button.title = label;
+      button.replaceChildren(icon(name), h("span", { class: "preview-label" }, label));
+    };
+    const button = h("button", { type: "button", class: "preview-copy", disabled: true, onclick: () => {
+      const done = copyText(text);
+      show(done ? "done" : "copy", done ? t("Copied") : t("Could not copy"));
+      said.textContent = button.textContent;
+      clearTimeout(timer2);
+      timer2 = setTimeout(() => {
+        show("copy", t("Copy"));
+        said.textContent = "";
+      }, 2e3);
+    } });
+    show("copy", t("Copy"));
+    return { elements: [said, button], ready(all) {
+      text = all;
+      button.disabled = !all;
+    } };
+  }
+  function fits2() {
+    const { shell } = app.ui;
+    const sidebar = parseFloat(getComputedStyle(shell).gridTemplateColumns);
+    return shell.clientWidth - sidebar >= LEAST_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  }
+  function holdStill(anchor) {
+    const pane = app.ui?.reading;
+    if (!pane?.contains(anchor)) return;
+    const at2 = anchor.getBoundingClientRect().top;
+    const keep = () => {
+      if (!anchor.isConnected) return;
+      const { top, height } = anchor.getBoundingClientRect();
+      const from = pane.querySelector(".thread > header")?.getBoundingClientRect().bottom ?? 0;
+      const to = pane.querySelector(".answer.offer")?.getBoundingClientRect().top ?? pane.getBoundingClientRect().bottom;
+      pane.scrollTop += top - Math.max(from + 8, Math.min(at2, to - height - 8));
+    };
+    const watcher = new ResizeObserver(keep);
+    const stop = () => {
+      watcher.disconnect();
+      for (const type of ["wheel", "touchmove", "pointerdown", "keydown"]) removeEventListener(type, stop, true);
+    };
+    for (const type of ["wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(type, stop, { capture: true, passive: true });
+    watcher.observe(pane);
+    for (const el of pane.querySelectorAll(".paper, .turn, .thread > header, .answer.offer")) watcher.observe(el);
+    setTimeout(stop, STILL_MS);
+  }
+  var current = null;
+  var closePreview = () => current?.close();
+  function preview(ref, a, anchor) {
+    closePreview();
+    const url = source.previewUrl(ref, a.index);
+    let body;
+    const copy2 = a.preview === "text" || a.preview === "table" ? copyButton() : null;
+    const viewer = VIEWERS[a.preview]?.(url, a.name, copy2?.ready);
+    if (viewer) body = viewer.element;
+    else {
+      body = h("pre", { class: "preview-text", tabindex: "0" }, t("Loading…"));
+      fetch(url).then((r) => r.ok ? r.text() : Promise.reject(new Error(t("This file cannot be shown.")))).then((text) => {
+        body.textContent = text.length > PREVIEW_TEXT_BYTES ? `${text.slice(0, PREVIEW_TEXT_BYTES)}
+…` : text;
+        copy2.ready(text);
+      }, (e) => {
+        body.textContent = e.message;
+      });
+    }
+    const { shell } = app.ui;
+    const size = t("Download ({size})", { size: fileSize(a.size) });
+    let wanted = appearance("preview") === "beside";
+    let beside = wanted && fits2();
+    const turn = h("button", { type: "button", class: "icon-button small preview-turn", onclick: () => {
+      wanted = !beside;
+      setAppearance("preview", wanted ? "beside" : "window");
+      look();
+      turn.focus();
+    } });
+    const drawTurn = () => {
+      const label = beside ? t("Show in a window") : t("Show beside the mail");
+      turn.title = label;
+      turn.setAttribute("aria-label", label);
+      turn.replaceChildren(icon(beside ? "window" : "beside"));
+      turn.hidden = !beside && !fits2();
+    };
+    const look = () => {
+      if (current !== shown) return;
+      if (shell.classList.contains("resizing")) {
+        addEventListener("pointerup", () => setTimeout(look), { once: true });
+        return;
+      }
+      const over = [...document.querySelectorAll("dialog:modal")].find((el) => el !== shown.element);
+      if (over) {
+        over.addEventListener("close", () => setTimeout(look), { once: true });
+        return;
+      }
+      const next = wanted && fits2();
+      if (next !== beside) {
+        beside = next;
+        holdStill(anchor);
+        shown.setModal(!beside);
+      }
+      drawTurn();
+    };
+    const watcher = new ResizeObserver(look);
+    if (beside) holdStill(anchor);
+    drawTurn();
+    const shown = openDialog({
+      title: a.name,
+      wide: true,
+      host: shell,
+      modal: !beside,
+      body,
+      kind: `file-preview ${viewer ? `viewer-preview ${a.preview === "table" ? "sheet" : a.preview}-preview` : "text-preview"}`,
+      notice: ["sheet", "table", "document"].includes(a.preview) ? t("This is only a preview. Layout and content may look different; open the real file for accuracy.") : null,
+      tools: [...copy2?.elements ?? [], h("a", { class: "preview-download", href: source.attachmentUrl(ref, a.index), download: a.name, title: size }, icon("download"), h("span", { class: "preview-label" }, size)), turn],
+      onClose() {
+        if (current === shown) current = null;
+        watcher.disconnect();
+        removeEventListener("eunite-appearance", look);
+        viewer?.close();
+      }
+    });
+    const { close } = shown;
+    shown.close = () => {
+      if (current === shown) current = null;
+      if (beside) holdStill(anchor);
+      close();
+    };
+    shown.element.addEventListener("keydown", (e) => {
+      if (beside && e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        shown.close();
+      }
+    });
+    current = shown;
+    watcher.observe(shell);
+    watcher.observe(shell.querySelector(".sidebar"));
+    addEventListener("eunite-appearance", look);
+  }
+
   // public/js/mailto.js
   var decode = (text) => {
     try {
@@ -6340,7 +6527,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (e.newState === "closed") anchor.remove();
     });
   }
-  var PREVIEW_TEXT_BYTES = 512 * 1024;
   function standing(c, autoDoneDays) {
     const ago = Math.max(0, Date.now() - c.since);
     const who = personName(c.people[0]);
@@ -6357,61 +6543,13 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (c.status === "done") return c.reason === "auto-closed" ? t("Closed automatically after {days} days without a reply from {who}.", { days: autoDoneDays, who }) : t("Marked done {time} ago.", { time });
     return c.reason === "manual" ? t("Moved here by you. No reply expected.") : t("Automated mail. No reply expected.");
   }
-  var VIEWERS = { pdf: pdfViewer, image: imageViewer, sheet: sheetViewer, table: sheetViewer, document: documentViewer };
-  function copyButton() {
-    let text = "";
-    let timer2 = null;
-    const said = h("span", { class: "sr", role: "status" });
-    const show = (name, label) => button.replaceChildren(icon(name), label);
-    const button = h("button", { type: "button", class: "preview-copy", disabled: true, onclick: () => {
-      const done = copyText(text);
-      show(done ? "done" : "copy", done ? t("Copied") : t("Could not copy"));
-      said.textContent = button.textContent;
-      clearTimeout(timer2);
-      timer2 = setTimeout(() => {
-        show("copy", t("Copy"));
-        said.textContent = "";
-      }, 2e3);
-    } });
-    show("copy", t("Copy"));
-    return { elements: [said, button], ready(all) {
-      text = all;
-      button.disabled = !all;
-    } };
-  }
-  async function preview(ref, a) {
-    const url = source.previewUrl(ref, a.index);
-    let body;
-    const copy2 = a.preview === "text" || a.preview === "table" ? copyButton() : null;
-    const viewer = VIEWERS[a.preview]?.(url, a.name, copy2?.ready);
-    if (viewer) body = viewer.element;
-    else {
-      body = h("pre", { class: "preview-text" }, t("Loading…"));
-      fetch(url).then((r) => r.ok ? r.text() : Promise.reject(new Error(t("This file cannot be shown.")))).then((text) => {
-        body.textContent = text.length > PREVIEW_TEXT_BYTES ? `${text.slice(0, PREVIEW_TEXT_BYTES)}
-…` : text;
-        copy2.ready(text);
-      }, (e) => {
-        body.textContent = e.message;
-      });
-    }
-    openDialog({
-      title: a.name,
-      wide: true,
-      kind: viewer ? `viewer-preview ${a.preview === "table" ? "sheet" : a.preview}-preview` : "",
-      onClose: () => viewer?.close(),
-      body,
-      notice: ["sheet", "table", "document"].includes(a.preview) ? t("This is only a preview. Layout and content may look different; open the real file for accuracy.") : null,
-      tools: [...copy2?.elements ?? [], h("a", { class: "preview-download", href: source.attachmentUrl(ref, a.index), download: a.name }, icon("download"), t("Download ({size})", { size: fileSize(a.size) }))]
-    });
-  }
   function attachmentCard(ref, a, pattern) {
     const { kind, label } = fileKind(a.name, a.type);
     const typeIcon = () => h("span", { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind]));
     const square = a.preview === "image" ? h("span", { class: "file-thumb" }, h("img", { src: source.previewUrl(ref, a.index), alt: "", loading: "lazy", decoding: "async", onerror: () => square.replaceWith(typeIcon()) })) : typeIcon();
     const what = [square, h("span", { class: "attachment-text" }, h("span", { class: "attachment-name" }, markedBy(a.name, pattern)), h("small", {}, [label, fileSize(a.size)].filter(Boolean).join(" · ")))];
     const file = { href: source.attachmentUrl(ref, a.index), download: a.name, title: t("Download {name}", { name: a.name }), "aria-label": t("Download {name}", { name: a.name }) };
-    return h("li", { class: "attachment" }, a.preview ? [h("button", { type: "button", class: "attachment-main", title: t("Preview {name}", { name: a.name }), "aria-label": t("Preview {name}", { name: a.name }), onclick: () => preview(ref, a) }, what), h("a", { ...file, class: "attachment-get" }, t("Download"))] : h("a", { ...file, class: "attachment-main only" }, what, h("span", { class: "attachment-get" }, t("Download"))));
+    return h("li", { class: "attachment" }, a.preview ? [h("button", { type: "button", class: "attachment-main", title: t("Preview {name}", { name: a.name }), "aria-label": t("Preview {name}", { name: a.name }), onclick: (e) => preview(ref, a, e.currentTarget) }, what), h("a", { ...file, class: "attachment-get" }, t("Download"))] : h("a", { ...file, class: "attachment-main only" }, what, h("span", { class: "attachment-get" }, t("Download"))));
   }
   var ThreadView = class {
     #words = null;
@@ -7021,6 +7159,7 @@ ${rhythm}` : rhythm;
     for (const part of element.querySelectorAll(":scope > header, :scope > header > .thread-top")) headSize.observe(part);
   }
   async function showOpen() {
+    closePreview();
     app.thread = null;
     const { open } = app.state;
     if (!open) {
@@ -7037,29 +7176,29 @@ ${rhythm}` : rhythm;
     const view = new ThreadView({ settings: { ...app.settings, support: SUPPORT2 }, onScheduled: scheduledNow, onScheduledAction: scheduledAction, onSaved: draftSaved, onContinue: continueDraft, onMove: move, onBack: () => go(base()), onSent: sent, tagById, onPickTags: chooseTags, onSetTags: setTags, onUnread: toggleUnread, onAction: mailAction, onMailto: showNewMail, userFolder: (id) => app.userFolders.find((f) => f.id === id), onPickFolder: (anchor, c) => chooseFolder(anchor, [c]), role: open.id ? null : open.folder === SCHEDULED_FOLDER ? "scheduled" : app.folders.find((f) => f.path === open.folder)?.role ?? null });
     app.thread = view;
     const { reading } = app.ui;
-    const current = () => app.thread === view && app.ui?.reading === reading;
+    const current2 = () => app.thread === view && app.ui?.reading === reading;
     for (const el of [...reading.children]) if (el.classList.contains("arriving")) el.remove();
     else el.inert = true;
     reading.setAttribute("aria-busy", "true");
     const slow = setTimeout(() => {
-      if (current()) fill2(placeholder(t("Loading…")));
+      if (current2()) fill2(placeholder(t("Loading…")));
     }, PATIENCE_MS2);
     try {
       const data = open.id ? await api("GET", `conversations/${open.id}`) : await loadSingle(open);
-      if (!current()) return;
+      if (!current2()) return;
       clearTimeout(slow);
       view.element.classList.add("arriving");
       view.update(data);
       view.showScheduled(app.scheduled.items);
       reading.append(view.element);
       await Promise.race([view.ready(), pause(PATIENCE_MS2)]);
-      if (!current()) return;
+      if (!current2()) return;
       swapIn(view.element);
       view.title.focus({ preventScroll: true });
       if (toResume && toResume.conversationId === open.id) view.resumeReply(toResume.key);
       toResume = null;
     } catch (error) {
-      if (current()) fill2(h("div", { class: "placeholder" }, h("p", {}, error.message), h("button", { type: "button", onclick: () => go(base()) }, t("Back to list"))));
+      if (current2()) fill2(h("div", { class: "placeholder" }, h("p", {}, error.message), h("button", { type: "button", onclick: () => go(base()) }, t("Back to list"))));
     } finally {
       clearTimeout(slow);
     }
@@ -7390,15 +7529,15 @@ ${rhythm}` : rhythm;
   function bulkTags(anchor) {
     const items = chosen();
     const onAll = app.tags.filter((tg) => items.every((c) => c.tags.includes(tg.id))).map((tg) => tg.id);
-    let current = new Set(onAll);
+    let current2 = new Set(onAll);
     pickTags(anchor, {
       tags: app.tags,
       selected: onAll,
       onCreate: (name) => newTag(name),
       async onChange(ids) {
         const next = new Set(ids);
-        const added = [...next].filter((id) => !current.has(id));
-        const removed = [...current].filter((id) => !next.has(id));
+        const added = [...next].filter((id) => !current2.has(id));
+        const removed = [...current2].filter((id) => !next.has(id));
         try {
           await Promise.all(chosen().map((c) => {
             const set = new Set(c.tags);
@@ -7406,7 +7545,7 @@ ${rhythm}` : rhythm;
             for (const id of removed) set.delete(id);
             return api("PUT", `conversations/${c.id}/tags`, { tags: [...set] });
           }));
-          current = next;
+          current2 = next;
           await loadList();
         } catch (error) {
           toast(error.message);
@@ -7452,12 +7591,12 @@ ${rhythm}` : rhythm;
   var FOLDER_PAGE = 50;
   var retryLater = 0;
   var textSearch = null;
-  async function addExcerpts(query, current) {
+  async function addExcerpts(query, current2) {
     const bare = Array.isArray(app.list.server) ? app.list.server.slice(0, 25).filter((m) => m.excerpt === void 0) : [];
     if (!bare.length) return;
     try {
       const { items } = await api("POST", "search/excerpts", { q: query, items: bare.map(({ folder, uid }) => ({ folder, uid })) }, { signal: textSearch.signal });
-      if (!current()) return;
+      if (!current2()) return;
       for (const m of bare) m.excerpt = items.find((x) => x.uid === m.uid && x.folder === m.folder)?.excerpt ?? "";
       drawList();
     } catch {
@@ -7467,37 +7606,37 @@ ${rhythm}` : rhythm;
     const ticket = ++app.request;
     textSearch?.abort();
     const { category, query, limit, tag, group, folder, filed } = app.state;
-    const current = () => ticket === app.request && app.ui;
+    const current2 = () => ticket === app.request && app.ui;
     try {
       if (category === "search") {
         const kept = app.list.query === query && app.list.server && !(app.list.server instanceof Error) ? { server: app.list.server, serverLimited: app.list.serverLimited } : null;
         const local = await api("GET", `search/local?q=${encodeURIComponent(query)}${filterQuery()}`);
-        if (!current()) return;
+        if (!current2()) return;
         app.list = { ...local, server: null, loaded: true, ...kept };
         drawList();
         textSearch = new AbortController();
         const { signal } = textSearch;
         if (kept) {
-          addExcerpts(query, current);
+          addExcerpts(query, current2);
           return;
         }
         try {
           const found = await api("GET", `search?q=${encodeURIComponent(query)}`, void 0, { signal });
-          if (!current()) return;
+          if (!current2()) return;
           const known = new Set(app.list.matched ?? app.list.items.map((c) => c.id));
           app.list.server = found.items.filter((m) => !m.conversationId || !known.has(m.conversationId));
           app.list.serverLimited = found.limited;
         } catch (error) {
-          if (!current()) return;
+          if (!current2()) return;
           app.list.server = error;
         }
         drawList();
-        addExcerpts(query, current);
+        addExcerpts(query, current2);
         return;
       }
       if (category === "scheduled") {
         await loadScheduled(!app.list.loaded);
-        if (!current()) return;
+        if (!current2()) return;
         if (app.scheduled.error) throw app.scheduled.error;
         app.list = { ...app.list, items: [], total: 0, loaded: true, loadingOlder: false };
         drawList();
@@ -7513,18 +7652,18 @@ ${rhythm}` : rhythm;
           total = data2.total;
           if ((page + 1) * FOLDER_PAGE >= total) break;
         }
-        if (!current()) return;
+        if (!current2()) return;
         app.list = { ...app.list, items, total, loaded: true, loadingOlder: false };
         drawList();
         return;
       }
       const from = category === "filed" ? `userFolder=${filed}` : category === "tag" ? `tag=${tag}` : category === "group" ? `group=${group}` : `category=${category}`;
       const data = await api("GET", `conversations?${from}&limit=${limit}${filterQuery()}${SUPPORT2 ? "" : "&plain=true"}`);
-      if (!current()) return;
+      if (!current2()) return;
       app.list = { ...data, total: data.total ?? data.items.length, loaded: true };
       drawList();
     } catch (error) {
-      if (!current()) return;
+      if (!current2()) return;
       if (background && app.list.loaded && error.status !== 404) {
         clearTimeout(retryLater);
         retryLater = setTimeout(() => {
@@ -7534,7 +7673,7 @@ ${rhythm}` : rhythm;
       }
       app.ui.rows.replaceChildren(h("li", { class: "empty" }, error.message, " ", h("button", { type: "button", class: "link", onclick: () => loadList() }, t("Try again"))));
     } finally {
-      if (current() && (category === "search" || category === "folder" || category === "scheduled") && !Object.keys(app.list.counts ?? {}).length) {
+      if (current2() && (category === "search" || category === "folder" || category === "scheduled") && !Object.keys(app.list.counts ?? {}).length) {
         api("GET", `conversations?category=${HOME}&limit=1${SUPPORT2 ? "" : "&plain=true"}`).then((d) => {
           if (!app.ui) return;
           app.list.counts = d.counts;
@@ -8467,6 +8606,7 @@ ${rhythm}` : rhythm;
   var root = document.getElementById("app");
   function showSignIn(message = "", { email: address = "" } = {}) {
     app.events?.close();
+    closePreview();
     app.events = null;
     app.ui = null;
     app.thread = null;
@@ -8545,6 +8685,7 @@ ${rhythm}` : rhythm;
     if (resuming) return;
     resuming = true;
     app.events?.close();
+    closePreview();
     app.events = null;
     app.ui = null;
     app.thread = null;
@@ -8630,9 +8771,13 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
       h(
         "header",
         { class: "topbar" },
-        app.ui.menu,
-        h("p", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }), h("span", { class: "brand-name" }, "eUnite Inbox")),
-        compose,
+        h(
+          "div",
+          { class: "topbar-start" },
+          app.ui.menu,
+          h("p", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }), h("span", { class: "brand-name" }, "eUnite Inbox")),
+          compose
+        ),
         searchForm = h(
           "form",
           { class: "search", role: "search", onsubmit: (e) => {
@@ -8698,10 +8843,23 @@ ${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawe
     );
     const { shell } = app.ui;
     const [sidebar, queue] = [shell.querySelector(".sidebar"), shell.querySelector(".queue")];
-    const room = () => shell.clientWidth - sidebar.getBoundingClientRect().width - 360;
+    const rem2 = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const besideMail = () => shell.querySelector(":scope > .beside[open]");
+    const room = () => shell.clientWidth - sidebar.getBoundingClientRect().width - (besideMail() ? 48 * rem2() : 360);
     shell.append(
       resizer({ shell, pane: sidebar, variable: "--nav-chosen", key: "nav", label: t("Resize the sidebar"), min: 240, max: () => 400 }),
-      resizer({ shell, pane: queue, variable: "--list-chosen", key: "list", label: t("Resize the conversation list"), min: 280, max: () => Math.min(720, room()) })
+      resizer({ shell, pane: queue, variable: "--list-chosen", key: "list", label: t("Resize the conversation list"), min: 280, max: () => Math.min(720, room()) }),
+      // The preview beside the mail comes and goes: its handle asks for it each time. The whole column counts, with the margin at its right.
+      resizer({
+        shell,
+        pane: { id: "preview-column", getBoundingClientRect: () => ({ width: shell.clientWidth - (besideMail()?.getBoundingClientRect().left ?? shell.clientWidth) }) },
+        variable: "--preview-chosen",
+        key: "preview",
+        label: t("Resize the preview"),
+        min: 24 * rem2(),
+        end: true,
+        max: () => shell.clientWidth - sidebar.getBoundingClientRect().width - queue.getBoundingClientRect().width - 24 * rem2()
+      })
     );
     recentSearches(search, app.settings.email, (q) => go(`#/search/${encodeURIComponent(q)}`), async (text) => (await api("GET", `contacts?q=${encodeURIComponent(text)}`)).items);
     root.replaceChildren(app.ui.shell);

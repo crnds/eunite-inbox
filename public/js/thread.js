@@ -1,17 +1,14 @@
-import { copyText, h, api, markedBy, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast, exactDate } from './util.js';
+import { h, api, markedBy, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast, exactDate } from './util.js';
 import { keywordPattern } from './keywords.js';
 import { markFrame } from './mark-frame.js';
 import { MOVES, FOLDER_ROLES, unanswered } from './labels.js';
 import { answer } from './composer.js';
-import { icon, openDialog, openMenu } from './ui.js';
+import { icon, openMenu } from './ui.js';
 import { tagChip } from './tags.js';
 import { scheduledNote, SCHEDULED_FOLDER } from './scheduled.js';
 import { snoozeMenu, wakeText } from './snooze.js';
 import { t } from './i18n.js';
-import { pdfViewer } from './pdf-viewer.js';
-import { sheetViewer } from './sheet-viewer.js';
-import { documentViewer } from './document-viewer.js';
-import { imageViewer } from './image-viewer.js';
+import { preview } from './preview.js';
 import { fileKind, FILE_ICONS } from './file-kind.js';
 import { parseMailto } from './mailto.js';
 import { folderIcon } from './user-folders.js';
@@ -55,7 +52,6 @@ function pictureMenu(frame, event, img) {
   const menu = openMenu(anchor, t('Picture'), items);
   menu.element.addEventListener('toggle', (e) => { if (e.newState === 'closed') anchor.remove(); });
 }
-const PREVIEW_TEXT_BYTES = 512 * 1024;
 
 function standing(c, autoDoneDays) {
   const ago = Math.max(0, Date.now() - c.since);
@@ -74,42 +70,6 @@ function standing(c, autoDoneDays) {
   return c.reason === 'manual' ? t('Moved here by you. No reply expected.') : t('Automated mail. No reply expected.');
 }
 
-/** The viewer for each kind the server names in `preview` (src/mail/preview.js); 'text' is shown as it is. */
-const VIEWERS = { pdf: pdfViewer, image: imageViewer, sheet: sheetViewer, table: sheetViewer, document: documentViewer };
-/** Copy, for a text or CSV preview: `ready(text)` turns it on once the file is there. It copies the whole file, also when only its start is shown. */
-function copyButton() {
-  let text = '';
-  let timer = null;
-  const said = h('span', { class: 'sr', role: 'status' });
-  const show = (name, label) => button.replaceChildren(icon(name), label);
-  const button = h('button', { type: 'button', class: 'preview-copy', disabled: true, onclick: () => {
-    const done = copyText(text);
-    show(done ? 'done' : 'copy', done ? t('Copied') : t('Could not copy'));
-    said.textContent = button.textContent;
-    clearTimeout(timer);
-    timer = setTimeout(() => { show('copy', t('Copy')); said.textContent = ''; }, 2000);
-  } });
-  show('copy', t('Copy'));
-  return { elements: [said, button], ready(all) { text = all; button.disabled = !all; } };
-}
-
-/** An attachment shown in a dialog instead of downloaded. */
-async function preview(ref, a) {
-  const url = source.previewUrl(ref, a.index);
-  let body;
-  const copy = a.preview === 'text' || a.preview === 'table' ? copyButton() : null;
-  const viewer = VIEWERS[a.preview]?.(url, a.name, copy?.ready);
-  if (viewer) body = viewer.element;
-  else {
-    body = h('pre', { class: 'preview-text' }, t('Loading…'));
-    fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(t('This file cannot be shown.')))))
-      .then((text) => { body.textContent = text.length > PREVIEW_TEXT_BYTES ? `${text.slice(0, PREVIEW_TEXT_BYTES)}\n…` : text; copy.ready(text); }, (e) => { body.textContent = e.message; });
-  }
-  openDialog({ title: a.name, wide: true, kind: viewer ? `viewer-preview ${a.preview === 'table' ? 'sheet' : a.preview}-preview` : '', onClose: () => viewer?.close(), body,
-    notice: ['sheet', 'table', 'document'].includes(a.preview) ? t('This is only a preview. Layout and content may look different; open the real file for accuracy.') : null,
-    tools: [...copy?.elements ?? [], h('a', { class: 'preview-download', href: source.attachmentUrl(ref, a.index), download: a.name }, icon('download'), t('Download ({size})', { size: fileSize(a.size) }))] });
-}
-
 /** One attachment: a square with its type's icon (or, for a picture that may be previewed, the picture itself), its name and size, and Download. */
 function attachmentCard(ref, a, pattern) {
   const { kind, label } = fileKind(a.name, a.type);
@@ -121,7 +81,7 @@ function attachmentCard(ref, a, pattern) {
   const file = { href: source.attachmentUrl(ref, a.index), download: a.name, title: t('Download {name}', { name: a.name }), 'aria-label': t('Download {name}', { name: a.name }) };
   // The card opens the preview and Download saves the file; without a preview the whole card is the download.
   return h('li', { class: 'attachment' }, a.preview
-    ? [h('button', { type: 'button', class: 'attachment-main', title: t('Preview {name}', { name: a.name }), 'aria-label': t('Preview {name}', { name: a.name }), onclick: () => preview(ref, a) }, what), h('a', { ...file, class: 'attachment-get' }, t('Download'))]
+    ? [h('button', { type: 'button', class: 'attachment-main', title: t('Preview {name}', { name: a.name }), 'aria-label': t('Preview {name}', { name: a.name }), onclick: (e) => preview(ref, a, e.currentTarget) }, what), h('a', { ...file, class: 'attachment-get' }, t('Download'))]
     : h('a', { ...file, class: 'attachment-main only' }, what, h('span', { class: 'attachment-get' }, t('Download'))));
 }
 

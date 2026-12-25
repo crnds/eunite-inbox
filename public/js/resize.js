@@ -7,9 +7,11 @@ const STEP = 16;
 /**
  * A separator that sets a CSS variable on `shell` to the width of `pane`.
  * Arrow keys move it too; a double click goes back to the default width.
- * @param {{shell: HTMLElement, pane: HTMLElement, variable: string, key: string, label: string, min: number, max: () => number}} options
+ * `end`: the pane is at the right of its handle, so it grows to the left.
+ * @param {{shell: HTMLElement, pane: HTMLElement, variable: string, key: string, label: string, min: number, max: () => number, end?: boolean}} options
  */
-export function resizer({ shell, pane, variable, key, label, min, max }) {
+export function resizer({ shell, pane, variable, key, label, min, max, end = false }) {
+  const way = end ? -1 : 1;
   const clamp = (width) => Math.round(Math.min(Math.max(width, min), Math.max(min, max())));
   const handle = h('div', {
     class: `resizer resizer-${key}`, role: 'separator', tabindex: '0', 'aria-orientation': 'vertical',
@@ -33,7 +35,7 @@ export function resizer({ shell, pane, variable, key, label, min, max }) {
     shell.classList.add('resizing');
     handle.classList.add('active');
   });
-  handle.addEventListener('pointermove', (e) => { if (start) set(start.width + e.clientX - start.x); });
+  handle.addEventListener('pointermove', (e) => { if (start) set(start.width + (e.clientX - start.x) * way); });
   const stop = () => {
     if (!start) return;
     start = null;
@@ -51,7 +53,7 @@ export function resizer({ shell, pane, variable, key, label, min, max }) {
   });
   handle.addEventListener('keydown', (e) => {
     const step = e.shiftKey ? STEP * 4 : STEP;
-    const to = { ArrowLeft: width() - step, ArrowRight: width() + step, Home: min, End: max() }[e.key];
+    const to = { ArrowLeft: width() - step * way, ArrowRight: width() + step * way, Home: min, End: max() }[e.key];
     if (to === undefined) return;
     e.preventDefault();
     saveWidth(key, set(to));

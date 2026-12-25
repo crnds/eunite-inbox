@@ -32,13 +32,13 @@ export function showShortcuts() {
   });
 }
 
-/** `actions` maps a key to a function. Keys are ignored while typing, in dialogs and in menus. */
+/** `actions` maps a key to a function. Keys are ignored while typing, in dialogs and in menus; a preview beside the mail is no dialog in their way. */
 export function installShortcuts(actions, active) {
   document.addEventListener('keydown', (e) => {
     if (!active() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target;
     if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-    if (document.querySelector('dialog[open], .popover:not([data-leaving])')) return;
+    if (document.querySelector('dialog:modal, .popover:not([data-leaving])')) return;
     const run = actions[e.key];
     if (run && run(e) !== false) e.preventDefault();
   });
