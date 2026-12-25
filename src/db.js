@@ -1,9 +1,10 @@
-// All storage. Holds headers and manual moves only; mail bodies are never written here.
+// All storage. Holds headers, attachment names and manual moves only; mail bodies are never written here.
 // Every query is scoped by account id.
 import { DatabaseSync } from 'node:sqlite';
 import { chmodSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { baseSubject, isReplySubject, matchBySubject } from './mail/threads.js';
+import { keywordKey, MAX_KEYWORDS } from '../public/js/keywords.js';
 
 const SCHEMA = `
 -- since: mail older than this was in the mailbox long before the agent started using the app.
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS messages (
   subject TEXT NOT NULL, subject_key TEXT NOT NULL, received_at INTEGER NOT NULL,
   auto INTEGER NOT NULL, seen INTEGER NOT NULL, has_attachments INTEGER NOT NULL,
   backfilled INTEGER NOT NULL DEFAULT 0, -- older mail loaded after newer: it never ends a manual move
+  files TEXT, -- the attachments' names, a JSON list, for the keywords of groups; null: not read yet
   UNIQUE (account_id, folder, uid)
 );
 CREATE INDEX IF NOT EXISTS messages_conversation ON messages (account_id, conversation_id);
@@ -71,7 +73,7 @@ CREATE INDEX IF NOT EXISTS conversation_folder_folder ON conversation_folder (fo
 -- Responded; filterLets in src/mail/view.js); neither or both shows every conversation.
 CREATE TABLE IF NOT EXISTS groups (
   id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id), name TEXT NOT NULL,
-  awaiting INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0, color TEXT NOT NULL DEFAULT 'gray'
+  awaiting INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0, color TEXT NOT NULL DEFAULT 'gray', combine TEXT NOT NULL DEFAULT 'both'
 );
 CREATE UNIQUE INDEX IF NOT EXISTS groups_name ON groups (account_id, name COLLATE NOCASE);
 -- The team's starting groups (DEFAULT_GROUPS) this account was given, by name: each once, so one the agent
@@ -84,6 +86,23 @@ CREATE TABLE IF NOT EXISTS group_members (
   group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
   member TEXT NOT NULL,
   PRIMARY KEY (group_id, member)
+) WITHOUT ROWID;
+-- A group's keywords, as typed (public/js/keywords.js). groups.combine: with members too, 'both' must fit or 'either' is enough.
+CREATE TABLE IF NOT EXISTS group_keywords (
+  account_id INTEGER NOT NULL,
+  group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  keyword TEXT NOT NULL,
+  PRIMARY KEY (group_id, keyword)
+) WITHOUT ROWID;
+-- Which mails have a keyword (lower case) in their text, never the text itself. By folder and uid, not by message row, so mail
+-- that is loaded later has its hits already. keyword_scans: how far a folder was looked through (src/mail/keyword-scan.js).
+CREATE TABLE IF NOT EXISTS keyword_hits (
+  account_id INTEGER NOT NULL, folder TEXT NOT NULL, uid INTEGER NOT NULL, keyword TEXT NOT NULL,
+  PRIMARY KEY (account_id, folder, uid, keyword)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS keyword_scans (
+  account_id INTEGER NOT NULL, folder TEXT NOT NULL, keyword TEXT NOT NULL, through INTEGER NOT NULL,
+  PRIMARY KEY (account_id, folder, keyword)
 ) WITHOUT ROWID;
 -- The agent's signature, cleaned HTML with pasted images as data: URLs. Not mail: nothing from the server.
 CREATE TABLE IF NOT EXISTS signatures (
@@ -140,6 +159,7 @@ const toMessage = (r) => ({
   seen: !!r.seen,
   hasAttachments: !!r.has_attachments,
   backfilled: !!r.backfilled,
+  files: r.files ? JSON.parse(r.files) : [],
 });
 
 /** Brings a database made by an older version up to date. */
@@ -152,6 +172,8 @@ function upgrade(db) {
   if (!has('accounts', 'poll_seconds')) db.exec('ALTER TABLE accounts ADD COLUMN poll_seconds INTEGER');
   if (!has('groups', 'awaiting')) db.exec('ALTER TABLE groups ADD COLUMN awaiting INTEGER NOT NULL DEFAULT 0; ALTER TABLE groups ADD COLUMN answered INTEGER NOT NULL DEFAULT 0');
   if (!has('groups', 'color')) db.exec("ALTER TABLE groups ADD COLUMN color TEXT NOT NULL DEFAULT 'gray'"); // one of TAG_COLORS
+  if (!has('groups', 'combine')) db.exec("ALTER TABLE groups ADD COLUMN combine TEXT NOT NULL DEFAULT 'both'"); // 'both' or 'either'
+  if (!has('messages', 'files')) db.exec('ALTER TABLE messages ADD COLUMN files TEXT');
   // position: the order the agent gave their groups and tags in the sidebar; 0 everywhere means by name.
   if (!has('groups', 'position')) db.exec('ALTER TABLE groups ADD COLUMN position INTEGER NOT NULL DEFAULT 0');
   if (!has('user_folders', 'position')) db.exec('ALTER TABLE user_folders ADD COLUMN position INTEGER NOT NULL DEFAULT 0');
@@ -193,10 +215,11 @@ export function openDatabase(dataDir) {
 
   /** The account's groups by name, each with its members in alphabetical order (domains first). */
   function groupsOf(accountId) {
-    const groups = q('SELECT id, name, color, awaiting, answered FROM groups WHERE account_id = ? ORDER BY position, name COLLATE NOCASE, id').all(accountId)
-      .map((g) => ({ id: g.id, name: g.name, color: g.color, members: [], filter: { awaiting: !!g.awaiting, answered: !!g.answered } }));
+    const groups = q('SELECT id, name, color, awaiting, answered, combine FROM groups WHERE account_id = ? ORDER BY position, name COLLATE NOCASE, id').all(accountId)
+      .map((g) => ({ id: g.id, name: g.name, color: g.color, members: [], keywords: [], match: g.combine, filter: { awaiting: !!g.awaiting, answered: !!g.answered } }));
     const byId = new Map(groups.map((g) => [g.id, g]));
     for (const r of q('SELECT group_id, member FROM group_members WHERE account_id = ? ORDER BY member').all(accountId)) byId.get(r.group_id)?.members.push(r.member);
+    for (const r of q('SELECT group_id, keyword FROM group_keywords WHERE account_id = ? ORDER BY keyword COLLATE NOCASE').all(accountId)) byId.get(r.group_id)?.keywords.push(r.keyword);
     return groups;
   }
   /** Where a new group or tag goes: last once the agent has put them in an order, else by name (0). */
@@ -216,6 +239,19 @@ export function openDatabase(dataDir) {
   const setMembers = (accountId, groupId, members) => {
     q('DELETE FROM group_members WHERE group_id = ? AND account_id = ?').run(groupId, accountId);
     for (const m of new Set(members)) q('INSERT INTO group_members (account_id, group_id, member) VALUES (?, ?, ?)').run(accountId, groupId, m);
+  };
+  /** Each keyword once, however it is spelled. */
+  const setKeywords = (accountId, groupId, keywords) => {
+    q('DELETE FROM group_keywords WHERE group_id = ? AND account_id = ?').run(groupId, accountId);
+    for (const k of new Map(keywords.map((x) => [keywordKey(x), x])).values()) q('INSERT INTO group_keywords (account_id, group_id, keyword) VALUES (?, ?, ?)').run(accountId, groupId, k);
+  };
+  const setMatch = (accountId, groupId, match) => q('UPDATE groups SET combine = ? WHERE id = ? AND account_id = ?').run(match === 'either' ? 'either' : 'both', groupId, accountId);
+  /** The keywords of all groups, each once, lower case. */
+  const keywordsOf = (accountId) => [...new Set(q('SELECT keyword FROM group_keywords WHERE account_id = ?').all(accountId).map((r) => keywordKey(r.keyword)))];
+  /** What was found for keywords no group has any more goes. */
+  const forgetKeywords = (accountId) => {
+    const kept = JSON.stringify(keywordsOf(accountId));
+    for (const table of ['keyword_hits', 'keyword_scans']) q(`DELETE FROM ${table} WHERE account_id = ? AND keyword NOT IN (SELECT value FROM json_each(?))`).run(accountId, kept);
   };
 
   const userFoldersOf = (accountId) => q('SELECT id, parent_id AS parent, name, color FROM user_folders WHERE account_id = ? ORDER BY position, name COLLATE NOCASE, id').all(accountId).map((r) => ({ ...r }));
@@ -298,9 +334,9 @@ export function openDatabase(dataDir) {
     touch(accountId, conversationId);
     const row = q(`INSERT OR IGNORE INTO messages
       (account_id, conversation_id, folder, uid, message_id, mine, from_name, from_address, reply_to, recipients,
-       subject, subject_key, received_at, auto, seen, has_attachments, backfilled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+       subject, subject_key, received_at, auto, seen, has_attachments, backfilled, files) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(accountId, conversationId, m.folder, m.uid, m.messageId, +m.mine, m.fromName, m.from, JSON.stringify(m.replyTo),
-        JSON.stringify(m.recipients), m.subject, baseSubject(m.subject), m.receivedAt, m.auto, +m.seen, +m.hasAttachments, +!!m.backfilled);
+        JSON.stringify(m.recipients), m.subject, baseSubject(m.subject), m.receivedAt, m.auto, +m.seen, +m.hasAttachments, +!!m.backfilled, m.files ? JSON.stringify(m.files) : null);
     if (!row.changes) return;
     for (const ref of new Set([m.messageId, ...m.links])) {
       q('INSERT OR IGNORE INTO links (account_id, ref, message_row) VALUES (?,?,?)').run(accountId, ref, row.lastInsertRowid);
@@ -332,13 +368,18 @@ export function openDatabase(dataDir) {
       return transaction(() => {
         const emptied = new Set();
         if (folders.some((f) => f.reset)) touchAll(accountId);
-        for (const f of folders) if (f.reset) q('UPDATE messages SET uid = NULL WHERE account_id = ? AND folder = ?').run(accountId, f.path);
+        for (const f of folders) {
+          if (!f.reset) continue;
+          q('UPDATE messages SET uid = NULL WHERE account_id = ? AND folder = ?').run(accountId, f.path);
+          for (const table of ['keyword_hits', 'keyword_scans']) q(`DELETE FROM ${table} WHERE account_id = ? AND folder = ?`).run(accountId, f.path); // the uids are other mails now
+        }
         for (const m of [...added].sort((a, b) => a.receivedAt - b.receivedAt)) addMessage(accountId, self, m);
         for (const id of removed) {
           const conversation = conversationOf(accountId, id);
           if (conversation === undefined) continue;
           touch(accountId, conversation);
           emptied.add(conversation);
+          q('DELETE FROM keyword_hits WHERE account_id = ? AND (folder, uid) IN (SELECT folder, uid FROM messages WHERE id = ? AND account_id = ?)').run(accountId, id, accountId);
           q('DELETE FROM messages WHERE id = ? AND account_id = ?').run(id, accountId);
         }
         for (const s of seen) {
@@ -362,10 +403,10 @@ export function openDatabase(dataDir) {
       });
     },
 
-    /** @returns {Array<{id:number, manual:object|null, tags:number[], messages:object[]}>} */
+    /** @returns {Array<{id:number, manual:object|null, tags:number[], keywords:string[], messages:object[]}>} keywords: of groups, found in the text of its mails */
     conversations(accountId) {
       const byId = new Map(q('SELECT * FROM conversations WHERE account_id = ?').all(accountId)
-        .map((c) => [c.id, { id: c.id, manual: toManual(c), tags: [], userFolder: null, messages: [] }]));
+        .map((c) => [c.id, { id: c.id, manual: toManual(c), tags: [], userFolder: null, keywords: [], messages: [] }]));
       for (const row of q('SELECT conversation_id, folder_id FROM conversation_folder WHERE account_id = ?').all(accountId)) {
         const found = byId.get(row.conversation_id);
         if (found) found.userFolder = row.folder_id;
@@ -376,6 +417,8 @@ export function openDatabase(dataDir) {
       for (const row of q('SELECT conversation_id, tag_id FROM conversation_tags WHERE account_id = ? ORDER BY tag_id').all(accountId)) {
         byId.get(row.conversation_id)?.tags.push(row.tag_id);
       }
+      for (const row of q(`SELECT DISTINCT m.conversation_id AS id, h.keyword FROM keyword_hits h
+        JOIN messages m ON m.account_id = h.account_id AND m.folder = h.folder AND m.uid = h.uid WHERE h.account_id = ?`).all(accountId)) byId.get(row.id)?.keywords.push(row.keyword);
       return [...byId.values()].filter((c) => c.messages.length);
     },
 
@@ -384,7 +427,9 @@ export function openDatabase(dataDir) {
       if (!row) return null;
       const messages = q('SELECT * FROM messages WHERE account_id = ? AND conversation_id = ? ORDER BY received_at, id').all(accountId, id).map(toMessage);
       const tags = q('SELECT tag_id FROM conversation_tags WHERE account_id = ? AND conversation_id = ? ORDER BY tag_id').all(accountId, id).map((r) => r.tag_id);
-      return { id, manual: toManual(row), tags, userFolder: folderOf(accountId, id), messages };
+      const keywords = q(`SELECT DISTINCT h.keyword FROM messages m JOIN keyword_hits h ON h.account_id = m.account_id AND h.folder = m.folder AND h.uid = m.uid
+        WHERE m.account_id = ? AND m.conversation_id = ?`).all(accountId, id).map((r) => r.keyword); // in the text of its mails
+      return { id, manual: toManual(row), tags, userFolder: folderOf(accountId, id), keywords, messages };
     },
 
     /** What a search looks at, for many conversations in one go: Map(conversation id -> its mails, oldest first). */
@@ -435,7 +480,7 @@ export function openDatabase(dataDir) {
       return {
         tags: q('SELECT name, color FROM tags WHERE account_id = ? ORDER BY position, name').all(accountId).map((r) => ({ ...r })),
         folders: (function inOrder(parent) { return allFolders.filter((x) => x.parent === parent).flatMap((x) => [{ path: pathOf(x.id), color: x.color }, ...inOrder(x.id)]); })(null),
-        groups: groupsOf(accountId).map(({ name, color, members, filter }) => ({ name, color, members, filter })),
+        groups: groupsOf(accountId).map(({ name, color, members, keywords, match, filter }) => ({ name, color, members, keywords, match, filter })),
         replies: q('SELECT name, body FROM replies WHERE account_id = ? ORDER BY name').all(accountId).map((r) => ({ ...r })),
         signature: q('SELECT html FROM signatures WHERE account_id = ?').get(accountId)?.html ?? '',
         conversations,
@@ -474,10 +519,13 @@ export function openDatabase(dataDir) {
           if (!id) {
             id = Number(q('INSERT INTO groups (account_id, name, color, position) VALUES (?, ?, ?, ?)').run(accountId, g.name, g.color ?? 'gray', nextPosition('groups', accountId)).lastInsertRowid);
             setFilter(accountId, id, g.filter); // a group already here keeps its own filter
+            setMatch(accountId, id, g.match);
             groupIds.set(g.name.toLowerCase(), id);
             result.groups += 1;
           }
           for (const m of g.members) q('INSERT OR IGNORE INTO group_members (account_id, group_id, member) VALUES (?, ?, ?)').run(accountId, id, m);
+          const here = q('SELECT keyword FROM group_keywords WHERE group_id = ? AND account_id = ?').all(id, accountId).map((r) => r.keyword);
+          if (g.keywords?.length) setKeywords(accountId, id, [...g.keywords, ...here].slice(-MAX_KEYWORDS)); // in the spelling that is here
         }
         for (const r of data.replies) {
           if (q('SELECT 1 FROM replies WHERE account_id = ? AND name = ? AND body = ?').get(accountId, r.name, r.body)) continue;
@@ -661,29 +709,73 @@ export function openDatabase(dataDir) {
     setTagOrder: (accountId, ids) => saveOrder('tags', accountId, ids),
 
     /** @throws DuplicateGroup */
-    createGroup(accountId, name, members, filter, color = 'gray') {
+    createGroup(accountId, name, members, filter, color = 'gray', keywords = [], match = 'both') {
       return transaction(() => {
         let id;
         try { id = Number(q('INSERT INTO groups (account_id, name, color, position) VALUES (?, ?, ?, ?)').run(accountId, name, color, nextPosition('groups', accountId)).lastInsertRowid); } catch (error) { throw duplicateGroup(error); }
         setMembers(accountId, id, members);
+        setKeywords(accountId, id, keywords);
+        setMatch(accountId, id, match);
         setFilter(accountId, id, filter);
         return groupsOf(accountId).find((g) => g.id === id);
       });
     },
 
     /** @returns the changed group, or null when this account has no such group. @throws DuplicateGroup */
-    updateGroup(accountId, id, { name, members, filter, color }) {
+    updateGroup(accountId, id, { name, members, keywords, match, filter, color }) {
       return transaction(() => {
         if (!q('SELECT 1 FROM groups WHERE id = ? AND account_id = ?').get(id, accountId)) return null;
         try { if (name !== undefined) q('UPDATE groups SET name = ? WHERE id = ? AND account_id = ?').run(name, id, accountId); } catch (error) { throw duplicateGroup(error); }
         if (color !== undefined) q('UPDATE groups SET color = ? WHERE id = ? AND account_id = ?').run(color, id, accountId);
         if (members !== undefined) setMembers(accountId, id, members);
+        if (keywords !== undefined) { setKeywords(accountId, id, keywords); forgetKeywords(accountId); }
+        if (match !== undefined) setMatch(accountId, id, match);
         if (filter !== undefined) setFilter(accountId, id, filter);
         return groupsOf(accountId).find((g) => g.id === id);
       });
     },
 
-    deleteGroup: (accountId, id) => q('DELETE FROM groups WHERE id = ? AND account_id = ?').run(id, accountId).changes > 0,
+    deleteGroup(accountId, id) {
+      const gone = q('DELETE FROM groups WHERE id = ? AND account_id = ?').run(id, accountId).changes > 0;
+      if (gone) forgetKeywords(accountId);
+      return gone;
+    },
+
+    // ---- the keywords of groups in the mail text (src/mail/keyword-scan.js) ----
+
+    keywords: (accountId) => keywordsOf(accountId),
+    /** How far each keyword was looked for in a folder: Map(keyword -> uid). One that is missing was never looked for there. */
+    keywordScans: (accountId, folder) => new Map(q('SELECT keyword, through FROM keyword_scans WHERE account_id = ? AND folder = ?').all(accountId, folder).map((r) => [r.keyword, r.through])),
+    /** Written only when the keyword was looked for in all of it, so a search that broke off is done again. Not for a keyword that went meanwhile. */
+    setKeywordScan(accountId, folder, keyword, through) {
+      if (keywordsOf(accountId).includes(keyword)) q('INSERT INTO keyword_scans (account_id, folder, keyword, through) VALUES (?,?,?,?) ON CONFLICT DO UPDATE SET through = excluded.through').run(accountId, folder, keyword, through);
+    },
+    /** @param {Array<{uid: number, keyword: string}>} hits @returns whether any of them is new */
+    addKeywordHits(accountId, folder, hits) {
+      return transaction(() => {
+        const wanted = new Set(keywordsOf(accountId));
+        let added = false;
+        for (const { uid, keyword } of hits) {
+          if (!wanted.has(keyword) || !q('INSERT OR IGNORE INTO keyword_hits (account_id, folder, uid, keyword) VALUES (?,?,?,?)').run(accountId, folder, uid, keyword).changes) continue;
+          added = true;
+          touch(accountId, q('SELECT conversation_id AS id FROM messages WHERE account_id = ? AND folder = ? AND uid = ?').get(accountId, folder, uid)?.id);
+        }
+        return added;
+      });
+    },
+    /** The mails of a folder with a uid above `uid`, at most `limit` of them. */
+    uidsAfter: (accountId, folder, uid, limit) => q('SELECT uid FROM messages WHERE account_id = ? AND folder = ? AND uid > ? ORDER BY uid LIMIT ?').all(accountId, folder, uid, limit).map((r) => r.uid),
+    /** Mails with attachments whose names were never read (mail loaded by an older version), newest first. */
+    withoutFileNames: (accountId, folder, limit) => q('SELECT uid FROM messages WHERE account_id = ? AND folder = ? AND uid IS NOT NULL AND has_attachments = 1 AND files IS NULL ORDER BY uid DESC LIMIT ?').all(accountId, folder, limit).map((r) => r.uid),
+    /** @param {Map<number, string[]>} names uid -> file names */
+    setFileNames(accountId, folder, names) {
+      transaction(() => {
+        for (const [uid, files] of names) {
+          q('UPDATE messages SET files = ? WHERE account_id = ? AND folder = ? AND uid = ?').run(JSON.stringify(files), accountId, folder, uid);
+          touch(accountId, q('SELECT conversation_id AS id FROM messages WHERE account_id = ? AND folder = ? AND uid = ?').get(accountId, folder, uid)?.id);
+        }
+      });
+    },
 
     /**
      * The team's starting groups (config.defaultGroups: { name, members, filter, plain }), each given once by name.

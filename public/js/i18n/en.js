@@ -20,6 +20,8 @@ export const EN = {
   '{n} conversations moved to {where}': { one: '1 conversation moved to {where}', other: '{n} conversations moved to {where}' },
   '{n} reply templates': { one: '1 reply template', other: '{n} reply templates' },
   '{n} members': { one: '1 member', other: '{n} members' },
+  '{n} keywords': { one: '1 keyword', other: '{n} keywords' },
+  'Added {n} keywords.': { one: 'Added 1 keyword.', other: 'Added {n} keywords.' },
   '{n} were already in this group.': { one: '1 was already in this group.', other: '{n} were already in this group.' },
   'Added {n} members.': { one: 'Added 1 member.', other: 'Added {n} members.' },
   '{n} seconds': { one: '1 second', other: '{n} seconds' },

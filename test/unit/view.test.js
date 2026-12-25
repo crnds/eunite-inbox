@@ -72,7 +72,7 @@ test('a group lists every conversation with one of its addresses, and its counts
   db.updateGroup(account.id, group.id, { members: ['@abc.com', 'john@smith.com'] }); // no touch(): read fresh
   assert.deepEqual(subjects(), ['S1', 'S2', 'S3', 'S4']);
   assert.equal(listGrouped(config, db, mailbox, group.id + 1, 100, at), null, 'no such group');
-  assert.equal(listGrouped(config, db, mailbox, group.id, 100, at).items[0].addresses, undefined, 'the addresses stay on the server');
+  assert.equal(listGrouped(config, db, mailbox, group.id, 100, at).items[0].forGroups, undefined, 'the addresses stay on the server');
 });
 
 test('a group’s own filter: Waiting for Respond and Responded by who wrote last, however old; the categories do not change', () => {

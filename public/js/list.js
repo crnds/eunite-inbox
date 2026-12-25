@@ -149,6 +149,7 @@ export function drawList() {
         : category === 'filed' ? (app.state.filed ? t('No conversation is in this folder yet. Open one and choose Folder, or drag it here.') : t('Every conversation is in a folder.'))
         : category === 'tag' ? t('No conversation has this tag. Open a conversation and choose Tags to add it.')
           : category === 'group' && groupFilterName(group ?? {}) ? t('No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.', { filter: groupFilterName(group) })
+            : group?.keywords?.length ? (app.list.keywordsPending ? t('No conversation found yet.') : t('No conversation fits the keywords of this group. Edit the group to change them.'))
             : category === 'group' ? t('No conversation with these domains or addresses yet. Edit the group to add more.') : viewOf(category).empty;
   const rows = category === 'scheduled' ? app.scheduled.items.map((m) => scheduledRow(m, /^\d+$/.test(m.id) && `${base()}/m/${m.id}`, scheduledAction)) : app.list.items.map(inFolder ? folderRow : conversationRow);
   if (searching) {
@@ -169,7 +170,8 @@ export function drawList() {
   const more = inFolder ? () => { app.state.limit = app.list.items.length + FOLDER_PAGE; loadList(); } : () => { app.state.limit += PAGE; loadList(); };
   app.ui.more.replaceChildren(app.list.total > app.list.items.length
     ? h('button', { type: 'button', onclick: more }, t('Show more ({n} left)', { n: app.list.total - app.list.items.length })) : '',
-  app.list.loadingOlder && !searching && !inFolder ? h('p', { class: 'loading-older', role: 'status' }, t('Loading older mail…')) : '');
+  app.list.loadingOlder && !searching && !inFolder ? h('p', { class: 'loading-older', role: 'status' }, t('Loading older mail…'))
+    : app.list.keywordsPending && category === 'group' ? h('p', { class: 'loading-older', role: 'status' }, t('Looking for the keywords in older mail…')) : '');
   drawSelection();
   syncPicks();
 }

@@ -22,7 +22,7 @@ A rule that changes is changed in both places, here and there.
 
 ## Safety
 
-- **Passwords stay in memory**: never in the database, logs or error messages. The two exceptions (Sign me in automatically, the update hand-over) are encrypted by the system. Mail bodies are never stored on disk.
+- **Passwords stay in memory**: never in the database, logs or error messages. The two exceptions (Sign me in automatically, the update hand-over) are encrypted by the system. Mail bodies are never stored on disk; for the keywords of groups only which mail has which keyword, and the attachment names.
 - **After SMTP accepts a mail, `/api/send` must not return an error**: agents would send it twice. Use `warnings`. No lost answer may ever lead to a second mail, for scheduled mails and drafts too.
 - **What was written is never dropped without asking** (Save draft / Discard / Cancel).
 - **Every database query takes the account id.** Message ids are never reused.
@@ -41,7 +41,7 @@ A rule that changes is changed in both places, here and there.
 - **One UID SEARCH per folder per round**; the inbox is scanned last; never fetch every flag on every round; do not trust `client.mailbox.uidNext`.
 - **Mails are read over a connection of their own** (`src/mail/reader.js`), which only reads. When it is refused or fails, the first connection does it.
 - **`change` events say what changed** (`mail`, `tags`, `groups`, `folders`). When unsure, give no kind: the page then asks for everything.
-- **Groups are found, never stored per conversation.** `inGroup()` is the reference for `groupFinder()`: change both together. The five categories never look at a group's filter.
+- **Groups are found, never stored per conversation.** By addresses, keywords or both. `inGroup()` is the reference for `groupFinder()`: change both together. What counts as a keyword found lives only in `public/js/keywords.js`, for the server and the page. The five categories never look at a group's filter.
 - **Tags, folders and groups exist only in this app**, never on the mail server. Read/unread does go to the mail server.
 - **Schedule send is done by the mail server (Zimbra), never by a timer here.** A scheduled mail is known by its MIME boundary, not by its Message-ID.
 - **A draft must never go out twice**: the server is asked each time whether it is still there.

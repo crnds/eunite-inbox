@@ -1630,7 +1630,7 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
   const large = await size();
   assert.ok(large[0] > normal[0] && large[1] > normal[1], `large text makes the buttons bigger too: ${large} vs ${normal}`);
   const look = () => page.evaluate(() => ({ ...document.documentElement.dataset }));
-  const rest = { showGroups: 'on', showFolders: 'on', showTags: 'on', support: 'on', contrast: 'off' }; // not touched here
+  const rest = { showGroups: 'on', showFolders: 'on', showTags: 'on', support: 'on', contrast: 'off', mark: 'yellow' }; // not touched here
   assert.deepEqual(await look(), { ...rest, theme: 'dark', density: 'compact', layout: 'two', sidebar: 'compact', text: 'large' });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light'); // follows the system while the app is open
@@ -1982,6 +1982,111 @@ test('Update Version: one click installs the new release and the agent stays sig
   } finally {
     github.close();
   }
+});
+
+test('keywords of a group: added in its dialog, and marked in the subject, the mail and the file names of its mails only', async () => {
+  const html = '<p>Where is my <b>holiday</b> pay? Holidays are near.</p><p>holiday</p><p>pay</p>';
+  await deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject: 'About Holiday Pay', html, messageId: '<hp1@client.test>', attachments: [{ filename: 'holiday_pay.pdf', content: 'x' }] });
+  await deliver(mail, ANN, 'INBOX', { from: 'lee@else.test', to: ANN, subject: 'Other holiday pay', text: 'holiday pay', messageId: '<hp2@else.test>' });
+  await page.evaluate(() => { location.hash = '#/all'; });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.getByRole('link', { name: /Other holiday pay/ }).waitFor();
+  await page.getByRole('button', { name: 'New group' }).click();
+  const choice = page.getByRole('group', { name: 'Show a conversation when' });
+  await page.getByLabel('Keywords', { exact: true }).first().fill('holiday pay');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.getByLabel('Name', { exact: true }).inputValue(), 'holiday pay');
+  assert.equal(await choice.isVisible(), false, 'nothing to choose yet');
+  await page.getByLabel('Domains and addresses').fill('@client.test');
+  await page.keyboard.press('Enter');
+  assert.equal(await choice.getByRole('radio', { name: /and has a keyword/ }).isChecked(), true);
+  await page.getByRole('button', { name: 'Create group' }).click();
+  await page.getByRole('heading', { name: 'holiday pay' }).waitFor();
+  await page.locator('.rows').getByRole('link', { name: /About Holiday Pay/ }).click();
+  await page.locator('.attachment-name mark').waitFor();
+  const marked = () => page.evaluate(() => ({
+    subject: [...document.querySelectorAll('.thread h1 mark')].map((m) => m.textContent), files: [...document.querySelectorAll('.attachment-name mark')].map((m) => m.textContent),
+    text: [...document.querySelector('.paper iframe').contentWindow.CSS.highlights.get('keyword') ?? []].map(String),
+  }));
+  assert.deepEqual(await marked(), { subject: ['Holiday Pay'], files: ['holiday_pay'], text: ['holiday pay'] }, 'over bold text, not over two paragraphs');
+  assert.equal(await page.locator('.thread h1').textContent(), 'About Holiday Pay');
+  assert.equal(await page.locator('.rows').getByRole('link', { name: /Other holiday pay/ }).count(), 0, 'both must fit');
+
+  // The group changes while the mail is open: the marks follow, and the mail does not load again.
+  await page.evaluate(() => { document.querySelector('.paper iframe').contentWindow.same = true; });
+  await page.getByRole('button', { name: 'Options for group holiday pay' }).click();
+  await page.getByRole('button', { name: 'Edit group' }).click();
+  await page.getByLabel('Keywords', { exact: true }).first().fill('holidays');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await settles(async () => (await marked()).text, ['holiday pay', 'Holidays']);
+  assert.equal(await page.evaluate(() => document.querySelector('.paper iframe').contentWindow.same), true);
+
+  // The highlight colour: tried at once, also in the open mail; Cancel puts it back, Save keeps it.
+  const colours = () => page.evaluate(() => { const page_ = document.querySelector('.paper iframe').contentDocument; return [getComputedStyle(document.querySelector('.thread h1 mark')).backgroundColor, getComputedStyle(page_.body, '::highlight(keyword)').backgroundColor]; });
+  const both = (colour) => [colour, colour];
+  assert.deepEqual(await colours(), both('rgb(253, 230, 138)'));
+  for (const button of ['Cancel', 'Save']) {
+    await openSettings('Appearance');
+    await page.getByRole('group', { name: 'Highlight colour' }).getByRole('radio', { name: 'Green' }).check({ force: true });
+    await settles(colours, both('rgb(134, 239, 172)'), 'at once');
+    await page.getByRole('button', { name: button, exact: true }).click();
+    await settles(colours, both(button === 'Save' ? 'rgb(134, 239, 172)' : 'rgb(253, 230, 138)'), button);
+  }
+
+  // A mail that is not in the group has no marks, whatever is in it.
+  await page.evaluate(() => { location.hash = '#/all'; });
+  await page.locator('.rows').getByRole('link', { name: /Other holiday pay/ }).click();
+  await page.locator('.thread h1', { hasText: 'Other holiday pay' }).waitFor();
+  assert.deepEqual(await marked(), { subject: [], files: [], text: [] });
+  await page.getByRole('button', { name: 'Options for group holiday pay' }).click();
+  await page.getByRole('button', { name: 'Delete group' }).click();
+  await page.locator('dialog').getByRole('button', { name: 'Delete group' }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+});
+
+test('the header stays at the top of the reading pane; in a small window only Back and the subject do', async () => {
+  const size = page.viewportSize() ?? await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const subject = `Long talk ${'about the monthly payroll report '.repeat(12)}`.trim();
+  const long = Array.from({ length: 60 }, (_, i) => `Line ${i}`).join('\n\n');
+  for (const [i, hoursAgo] of [[1, 2], [2, 1]]) await deliver(mail, ANN, 'INBOX', { from: `Kim Lee <${KIM}>`, to: ANN, subject: i === 1 ? subject : `Re: ${subject}`, messageId: `<long${i}@client.test>`, ...i === 2 && { inReplyTo: '<long1@client.test>', references: '<long1@client.test>' }, text: long }, { hoursAgo });
+  await page.evaluate(() => { location.hash = '#/all'; });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('link', { name: /Long talk/ }).click();
+  await page.locator('.turn-actions').nth(1).waitFor();
+  const pane = page.locator('.reading');
+  const top = (selector) => page.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().top - document.querySelector('.reading').getBoundingClientRect().top), selector);
+  const scroll = (to) => pane.evaluate((e, y) => { e.scrollTop = y; }, to);
+  const start = await top('.thread h1');
+  await scroll(1500);
+  assert.equal(await pane.evaluate((e) => e.scrollTop), 1500);
+  const moved = start - await top('.thread h1');
+  assert.ok(moved > 0 && moved <= 13, `the header stays, a little closer to the edge: ${moved}px`);
+  assert.equal(await page.locator('.thread h1').evaluate((e) => Math.round(e.offsetHeight / parseFloat(getComputedStyle(e).lineHeight))), 2, 'a long subject is two lines');
+  assert.equal(await page.locator('.thread h1').getAttribute('title'), subject);
+  await page.getByRole('button', { name: 'Mark done', exact: true }).click({ trial: true }); // nothing covers it
+  const bottom = () => page.locator('.thread > header').evaluate((e) => Math.round((e.offsetHeight ? e : e.firstChild).getBoundingClientRect().bottom));
+
+  // What is scrolled to is not behind the header: a button reached with the keyboard, the reply box.
+  await scroll(100000);
+  await page.locator('.turn-head').nth(1).focus();
+  await page.keyboard.press('Shift+Tab');
+  const focused = await page.evaluate(() => document.activeElement.getBoundingClientRect().top);
+  assert.ok(focused >= await bottom(), `focus at ${focused}, header ends at ${await bottom()}`);
+  await scroll(100000);
+  await page.locator('.answer.offer').getByRole('button', { name: 'Reply', exact: true }).click();
+  await page.locator('.compose-top .composer').waitFor();
+  await settles(async () => (await page.locator('.compose-top .composer').boundingBox()).y >= await bottom(), true, 'the reply box is below the header');
+  await discard();
+
+  await page.setViewportSize({ width: 800, height: 700 });
+  await scroll(1500);
+  assert.ok(await top('.back') >= 0 && await top('.thread h1') >= 0, 'Back and the subject stay');
+  assert.ok(await top('.thread-actions') < 0, 'the buttons scroll away');
+  await page.getByRole('button', { name: 'Back to list' }).click();
+  await page.locator('.reading').waitFor({ state: 'hidden' });
+  await page.setViewportSize(size);
 });
 
 test('a new client mail lands on top of the open conversation, and Collapse all keeps the newest open', async () => {

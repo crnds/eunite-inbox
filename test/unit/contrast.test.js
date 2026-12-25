@@ -22,6 +22,15 @@ const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16
   .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 
+test('highlight colours: the text on each is 7:1 or more, and Settings, theme.js and app.css know the same ones', () => {
+  const marks = Object.fromEntries([...css.matchAll(/^\[data-mark="(\w+)"\] \{ --mark: (#[0-9a-f]{6}); \}$/gm)].map((m) => [m[1], m[2]]));
+  const read = (file) => readFileSync(path.join(import.meta.dirname, '../../public/js', file), 'utf8');
+  const listed = (text) => [...text.matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  assert.deepEqual(listed(/mark: \['eunite-inbox-mark', \[([^\]]*)\]/.exec(read('settings.js'))[1]), Object.keys(marks));
+  assert.deepEqual(['yellow', ...listed(/\[([^\]]*)\]\.includes\(mark\)/.exec(read('theme.js'))[1])], Object.keys(marks));
+  assert.deepEqual(Object.entries(marks).filter(([, back]) => ratio('#0a2540', back) < 7), []);
+});
+
 test('colours in a message: black goes with every pale and medium background, white with every dark one, 4.5:1 or more', () => {
   const low = [];
   const check = (text, back, what) => { if (ratio(text, back) < 4.5) low.push(`${what}: ${ratio(text, back).toFixed(2)}`); };

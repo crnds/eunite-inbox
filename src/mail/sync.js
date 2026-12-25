@@ -10,6 +10,8 @@ import { excerpt } from './excerpt.js';
 import { Zimbra } from './zimbra.js';
 import { Schedule, SCHEDULED_FOLDER } from './schedule.js';
 import { Reader, alive } from './reader.js';
+import { KeywordScan, fileNames } from './keyword-scan.js';
+import { keywordKey } from '../../public/js/keywords.js';
 import { loginFor, tlsOptions } from '../config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -76,6 +78,7 @@ export class Mailbox extends EventEmitter {
   #flagsAt = new Map();  // folder -> when all flags were last read (other servers)
   #flagsDue = new Set(); // folders the server said had flag changes
   #reader;               // a second connection for reading mails, so opening one does not wait for the sync
+  #keywords;             // looks for the keywords of groups in the mail text
   #schedule = null;      // the mails waiting to go out, when the mail server can hold them
   #counted = new Map();  // folder -> the numbers last written to the log
   onServer = new Map();  // folder -> { exists, found }: the server's EXISTS and what its UID SEARCH ALL found, at the last round
@@ -88,6 +91,12 @@ export class Mailbox extends EventEmitter {
     this.sentPath = null;
     this.lastSync = null; // when the mail server was last read completely
     this.#reader = new Reader({ create: () => Mailbox.client(config, address, this.#password, { disableAutoIdle: true }), warn: (e) => this.#warn('reading connection', e) });
+    this.#keywords = new KeywordScan({
+      db, accountId: () => this.account.id, folders: () => this.folders, inFolder: (folder, work) => this.#inFolder(folder, work, { stay: true }), found: () => this.emit('change', 'mail'),
+      // Neither the search nor the server's words about it: they would put the keyword in the log.
+      warn: (error) => { if (this.online) this.log.warn({ account: this.address, code: error.code }, 'looking for keywords failed'); },
+      done: (folder) => { if (!this.#syncing && folder !== this.config.incomingFolders[0]) this.#later(300, () => this.sync().catch((e) => this.#warn('sync', e))); }, // back to the inbox
+    });
   }
 
   get credentials() { return { user: loginFor(this.config, this.address), pass: this.#password }; }
@@ -137,6 +146,7 @@ export class Mailbox extends EventEmitter {
     this.#timers.clear();
     this.#parsed.clear();
     this.#reader.close();
+    this.#keywords.close();
     this.#password = '';
     this.#client?.logout().catch(() => {});
     this.emit('closed');
@@ -268,14 +278,15 @@ export class Mailbox extends EventEmitter {
     if (!this.folders.includes(folder) && !(this.#folderList?.items ?? []).some((f) => f.path === folder)) throw new NotFound('Folder not found');
   }
 
-  async #inFolder(folder, work) {
+  /** `stay`: more steps follow, so there is no need to go back to the inbox after each. */
+  async #inFolder(folder, work, { stay = false } = {}) {
     this.#checkFolder(folder);
     const client = this.#live();
     const lock = await client.getMailboxLock(folder);
     try { return await work(client); } finally {
       lock.release();
       // The server announces new mail only for the open folder, so go back to the inbox.
-      if (!this.#syncing && folder !== this.config.incomingFolders[0]) this.#later(300, () => this.sync().catch((e) => this.#warn('sync', e)));
+      if (!stay && !this.#syncing && folder !== this.config.incomingFolders[0]) this.#later(300, () => this.sync().catch((e) => this.#warn('sync', e)));
     }
   }
 
@@ -310,8 +321,14 @@ export class Mailbox extends EventEmitter {
     // Also when the last batch held nothing new, so the list stops saying "Loading older mail".
     if (this.db.applySync(this.account.id, this.address, changes) || (wasLoading && !this.loadingOlder)) this.emit('change', 'mail');
     this.#logCounts();
+    this.lookForKeywords();
     if (this.loadingOlder) this.#later(LOAD_PAUSE_MS, () => this.sync().catch((e) => this.#warn('sync', e)));
   }
+
+  /** After every round, and when a group got other keywords. Does nothing when all is looked through. */
+  lookForKeywords() { if (this.online && !this.#closed) this.#keywords.run(); }
+  /** Whether older mail is still being looked through for any of these keywords (as typed). */
+  lookingFor(keywords) { return this.#keywords.pending(keywords.map(keywordKey)); }
 
   /**
    * The mailbox numbers, for Settings and for finding out why mail seems to be missing:
@@ -442,6 +459,7 @@ export class Mailbox extends EventEmitter {
       auto: detectAuto(headers, from.address),
       seen: item.flags?.has('\\Seen') ?? false,
       hasAttachments: hasAttachment(item.bodyStructure),
+      files: fileNames(item.bodyStructure),
     };
   }
 

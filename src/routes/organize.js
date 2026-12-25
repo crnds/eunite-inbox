@@ -3,6 +3,7 @@
 import { DuplicateTag, DuplicateGroup, FolderRefused, TAG_COLORS } from '../db.js';
 import { normalizeMember, isTeamMember, MAX_MEMBERS } from '../mail/groups.js';
 import { NotFound } from '../mail/sync.js';
+import { readKeywords, MAX_KEYWORDS } from '../../public/js/keywords.js';
 import { HttpError, idParams } from './shared.js';
 
 export function organizeRoutes(app, { config, db }) {
@@ -102,11 +103,11 @@ export function organizeRoutes(app, { config, db }) {
     return { ok: true };
   });
 
-  // ---- groups: conversations by client domain or address, matched on every read (src/mail/groups.js) ----
+  // ---- groups: conversations by client domain or address and by keyword, matched on every read (src/mail/groups.js) ----
 
   // filter: Waiting for Respond / Responded, shown by the group only (filterLets in src/mail/view.js); never the categories.
   const groupFilter = { type: 'object', additionalProperties: false, properties: { awaiting: { type: 'boolean' }, answered: { type: 'boolean' } } };
-  const groupBody = { type: 'object', properties: { name: tagName, members: { type: 'array', items: { type: 'string', maxLength: 320 } }, filter: groupFilter, color: tagColor } };
+  const groupBody = { type: 'object', properties: { name: tagName, members: { type: 'array', items: { type: 'string', maxLength: 320 } }, keywords: { type: 'array', items: { type: 'string', maxLength: 200 } }, match: { enum: ['both', 'either'] }, filter: groupFilter, color: tagColor } };
   const groupLimit = 512 * 1024; // the usual 64 KB is too little for a long list of members
   const cleanMembers = (members) => {
     if (members.length > MAX_MEMBERS) throw new HttpError(400, 'A group can have up to 1,000 domains and addresses.');
@@ -119,6 +120,12 @@ export function organizeRoutes(app, { config, db }) {
     }
     return clean;
   };
+  const cleanKeywords = (keywords) => {
+    const { keywords: clean, wrong } = readKeywords(keywords.join('\n'));
+    if (wrong.length) throw new HttpError(400, `“${wrong[0].slice(0, 80)}” cannot be a keyword: it needs 2 to 80 characters, with a letter or a number.`);
+    if (clean.length > MAX_KEYWORDS) throw new HttpError(400, 'A group can have up to 50 keywords.');
+    return clean;
+  };
   const groupWork = (work) => {
     try { return work(); } catch (error) {
       if (error instanceof DuplicateGroup) throw new HttpError(409, 'You already have a group with this name.');
@@ -129,8 +136,9 @@ export function organizeRoutes(app, { config, db }) {
   app.get('/api/groups', async (req) => ({ items: db.groups(req.mailbox.account.id) }));
 
   app.post('/api/groups', { bodyLimit: groupLimit, schema: { body: { ...groupBody, required: ['name'] } } }, async (req) => {
-    const group = groupWork(() => db.createGroup(req.mailbox.account.id, cleanName(req.body.name, 'group'), cleanMembers(req.body.members ?? []), req.body.filter, req.body.color));
+    const group = groupWork(() => db.createGroup(req.mailbox.account.id, cleanName(req.body.name, 'group'), cleanMembers(req.body.members ?? []), req.body.filter, req.body.color, cleanKeywords(req.body.keywords ?? []), req.body.match));
     req.mailbox.emit('change', 'groups');
+    req.mailbox.lookForKeywords();
     return group;
   });
 
@@ -140,12 +148,14 @@ export function organizeRoutes(app, { config, db }) {
   });
 
   app.patch('/api/groups/:id', { bodyLimit: groupLimit, schema: { params: idParams, body: groupBody } }, async (req) => {
-    const { name, members, filter, color } = req.body;
+    const { name, members, keywords, match, filter, color } = req.body;
     const group = groupWork(() => db.updateGroup(req.mailbox.account.id, req.params.id, {
-      name: name === undefined ? undefined : cleanName(name, 'group'), members: members === undefined ? undefined : cleanMembers(members), filter, color,
+      name: name === undefined ? undefined : cleanName(name, 'group'), members: members === undefined ? undefined : cleanMembers(members),
+      keywords: keywords === undefined ? undefined : cleanKeywords(keywords), match, filter, color,
     }));
     if (!group) throw new NotFound('This group no longer exists.');
     req.mailbox.emit('change', 'groups');
+    if (keywords) req.mailbox.lookForKeywords();
     return group;
   });
 

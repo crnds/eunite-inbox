@@ -1,4 +1,6 @@
-import { copyText, h, api, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast, exactDate } from './util.js';
+import { copyText, h, api, markedBy, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast, exactDate } from './util.js';
+import { keywordPattern } from './keywords.js';
+import { markFrame } from './mark-frame.js';
 import { MOVES, FOLDER_ROLES, unanswered } from './labels.js';
 import { answer } from './composer.js';
 import { icon, openDialog, openMenu } from './ui.js';
@@ -109,13 +111,13 @@ async function preview(ref, a) {
 }
 
 /** One attachment: a square with its type's icon (or, for a picture that may be previewed, the picture itself), its name and size, and Download. */
-function attachmentCard(ref, a) {
+function attachmentCard(ref, a, pattern) {
   const { kind, label } = fileKind(a.name, a.type);
   const typeIcon = () => h('span', { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind]));
   const square = a.preview === 'image'
     ? h('span', { class: 'file-thumb' }, h('img', { src: source.previewUrl(ref, a.index), alt: '', loading: 'lazy', decoding: 'async', onerror: () => square.replaceWith(typeIcon()) }))
     : typeIcon();
-  const what = [square, h('span', { class: 'attachment-text' }, h('span', { class: 'attachment-name' }, a.name), h('small', {}, [label, fileSize(a.size)].filter(Boolean).join(' · ')))];
+  const what = [square, h('span', { class: 'attachment-text' }, h('span', { class: 'attachment-name' }, markedBy(a.name, pattern)), h('small', {}, [label, fileSize(a.size)].filter(Boolean).join(' · ')))];
   const file = { href: source.attachmentUrl(ref, a.index), download: a.name, title: t('Download {name}', { name: a.name }), 'aria-label': t('Download {name}', { name: a.name }) };
   // The card opens the preview and Download saves the file; without a preview the whole card is the download.
   return h('li', { class: 'attachment' }, a.preview
@@ -130,6 +132,8 @@ function attachmentCard(ref, a) {
  * 'drafts': a draft, to read, go on writing or delete.
  */
 export class ThreadView {
+  #words = null;    // the keywords marked, and their patterns
+  #patterns = null;
   #messages = new Map();
   #composer = null;
 
@@ -148,8 +152,9 @@ export class ThreadView {
     this.answerArea = h('div', { class: 'answer' }); // Reply, Reply all, Forward: pinned at the bottom of the pane
     this.composeArea = h('div', { class: 'answer compose-top', hidden: true }); // the reply box, above the newest mail
     this.element = h('article', { class: 'thread' },
-      h('header', {}, h('button', { type: 'button', class: 'back', onclick: onBack }, icon('back'), t('Back to list')),
-        h('div', { class: 'thread-title' }, this.title, this.chips), this.standing,
+      // The header stays at the top of the pane; in a small window only its first part, .thread-top, does (app.css).
+      h('header', {}, h('div', { class: 'thread-top' }, h('button', { type: 'button', class: 'back', title: t('Back to list'), 'aria-label': t('Back to list'), onclick: onBack }, icon('back')),
+        h('div', { class: 'thread-title' }, this.title, this.chips)), this.standing,
         h('div', { class: 'thread-actions' }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.moreButton)),
       this.scheduled, this.composeArea, this.list, this.answerArea);
   }
@@ -210,7 +215,11 @@ export class ThreadView {
   update(conversation) {
     const first = !this.data;
     this.data = conversation;
-    this.title.textContent = subjectOf(conversation.subject);
+    this.title.title = subjectOf(conversation.subject); // two lines at most on the screen, so all of it is in the tooltip
+    // The keywords of the groups this conversation is in. Mails that are open are marked again only when they changed.
+    const words = (conversation.keywords ?? []).join('\n');
+    if (words !== this.#words) { this.#words = words; this.#patterns = { text: keywordPattern(conversation.keywords), file: keywordPattern(conversation.keywords, { file: true }) }; }
+    this.title.replaceChildren(...[markedBy(this.title.title, this.#patterns.text)].flat());
     this.#drawTags(conversation);
     if (conversation.status) {
       this.element.dataset.status = conversation.status;
@@ -230,7 +239,8 @@ export class ThreadView {
     [...conversation.messages].reverse().forEach((m, at) => {
       const key = mailRef(m);
       keys.add(key);
-      if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at === 0 || (!m.seen && !m.mine), this.role === 'scheduled' || this.role === 'drafts' ? null : (kind) => this.write(kind, m), this.onMailto));
+      if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at === 0 || (!m.seen && !m.mine), this.role === 'scheduled' || this.role === 'drafts' ? null : (kind) => this.write(kind, m), this.onMailto, this.#patterns));
+      this.#messages.get(key).mark(this.#patterns);
       const { element } = this.#messages.get(key);
       if (this.list.children[at] !== element) this.list.insertBefore(element, this.list.children[at] ?? null);
     });
@@ -303,7 +313,8 @@ export class ThreadView {
 
 class MessageView {
   #loaded = false;
-  constructor(message, open, onWrite, onMailto) {
+  constructor(message, open, onWrite, onMailto, patterns) {
+    this.patterns = patterns;
     this.message = message;
     this.onWrite = onWrite;
     this.onMailto = onMailto;
@@ -326,6 +337,15 @@ class MessageView {
     if (open && !this.#loaded) this.ready = this.#load();
   }
 
+  /** Marks the keywords in the mail and in its attachments' names; also in a mail whose frame is still loading. */
+  mark(patterns) {
+    if (patterns === this.patterns) return;
+    this.patterns = patterns;
+    const frame = this.body.querySelector('.paper iframe');
+    if (frame) markFrame(frame, patterns.text);
+    for (const name of this.body.querySelectorAll('.attachment-name')) name.replaceChildren(...[markedBy(name.textContent, patterns.file)].flat());
+  }
+
   async #load() {
     this.#loaded = true;
     const loading = h('p', { class: 'hint' }, t('Loading…'));
@@ -339,6 +359,7 @@ class MessageView {
           resolve();
           const root = frame.contentDocument?.documentElement;
           if (!root) return;
+          markFrame(frame, this.patterns.text);
           frame.contentDocument.addEventListener('contextmenu', (e) => { const img = e.target?.closest?.('img'); if (img) pictureMenu(frame, e, img); });
           // An address in a mail is written to from here, not in the computer's mail app. The right button keeps its menu.
           const writeTo = (e) => {
@@ -361,7 +382,7 @@ class MessageView {
       const moment = (label, time, shown) => h('div', {}, h('dt', {}, label), h('dd', {}, h('time', { datetime: new Date(time).toISOString() }, shown(time))));
       const zipUrl = mail.attachments.length > 1 && source.zipUrl(ref);
       const files = mail.attachments.length > 0 && h('div', { class: 'attachment-block' },
-        h('ul', { class: 'attachments' }, mail.attachments.map((a) => attachmentCard(ref, a))),
+        h('ul', { class: 'attachments' }, mail.attachments.map((a) => attachmentCard(ref, a, this.patterns.file))),
         zipUrl && h('a', { class: 'download-all', href: zipUrl, download: '' }, icon('download'), t('Download all ({n})', { n: mail.attachments.length })));
       const actions = this.onWrite && h('div', { class: 'turn-actions' },
         h('button', { type: 'button', class: 'tool', 'aria-label': t('Reply to this mail'), onclick: () => this.onWrite('reply') }, icon('reply'), t('Reply')),

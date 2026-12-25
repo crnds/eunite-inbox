@@ -19,7 +19,7 @@ function measure(name, rounds, work) {
 const db = openDatabase(':memory:');
 const account = db.account(SELF, now - 30 * DAY);
 const mailbox = { address: SELF, account };
-for (let g = 0; g < GROUPS; g += 1) db.createGroup(account.id, `Client ${g}`, [`@c${g}.test`, `@d${g}.test`]);
+for (let g = 0; g < GROUPS; g += 1) db.createGroup(account.id, `Client ${g}`, g % 4 ? [`@c${g}.test`, `@d${g}.test`] : [], undefined, 'gray', g % 4 ? [] : ['invoice', 'pay stub', `subject ${g}`, 'ใบแจ้งหนี้']); // every fourth by keywords
 
 // Conversations of three mails: the client, the agent, the client again.
 const mail = (i) => {

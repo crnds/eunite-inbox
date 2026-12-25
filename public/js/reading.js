@@ -96,6 +96,12 @@ function fill(content) {
   app.ui.reading.replaceChildren(content);
 }
 
+/** Tells the pane how high the part of the header is that stays at its top, so what is scrolled to does not end up behind it. */
+const headSize = new ResizeObserver(() => {
+  const header = app.thread?.element.querySelector(':scope > header');
+  if (header) app.ui?.reading.style.setProperty('--head', `${header.offsetHeight || header.firstChild.offsetHeight}px`); // 0: a small window, where only .thread-top stays
+});
+
 /** The new conversation takes the place of the old one. Its element is not moved: a frame that moves loads again. */
 function swapIn(element) {
   const { reading } = app.ui;
@@ -103,6 +109,8 @@ function swapIn(element) {
   element.classList.remove('arriving');
   reading.removeAttribute('aria-busy');
   reading.scrollTop = 0;
+  headSize.disconnect();
+  for (const part of element.querySelectorAll(':scope > header, :scope > header > .thread-top')) headSize.observe(part);
 }
 
 export async function showOpen() {

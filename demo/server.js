@@ -5,6 +5,7 @@ import { parseQuery, localOnly } from '../src/mail/query.js';
 import { excerpt } from '../src/mail/excerpt.js';
 import { mailFileNames, mailList } from '../src/mail/forward.js';
 import { normalizeMember, isTeamMember, MAX_MEMBERS } from '../src/mail/groups.js';
+import { isIn, keywordKey, keywordPattern, readKeywords, MAX_KEYWORDS } from '../public/js/keywords.js';
 import { replyRecipients } from '../src/mail/recipients.js';
 import { TEXT_SIZES } from '../src/mail/text-sizes.js';
 import { TEXT_COLORS } from '../src/mail/text-colors.js';
@@ -24,7 +25,7 @@ const COLORS = ['gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pin
 // Sample tags, so the sidebar shows what tags look like. Keyed by thread subject.
 const SAMPLE_TAGS = [['Billing', 'blue', ['Update our invoice address', 'ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้']], ['Payroll', 'purple', ['Payroll export is missing two employees', 'Payslips show the old logo']]];
 // Sample groups, as the team's DEFAULT_GROUPS would give: every conversation with a client's domain.
-const SAMPLE_GROUPS = [['@siamfoods.example', ['@siamfoods.example']], ['Northwind', ['@northwind.example', 'lena@fjordlogistik.example']]];
+const SAMPLE_GROUPS = [['@siamfoods.example', ['@siamfoods.example']], ['Northwind', ['@northwind.example', 'lena@fjordlogistik.example']], ['Payroll words', [], ['payroll', 'payslips', 'november export']]];
 let pollSeconds = 60;
 const streams = new Set();
 const changed = () => streams.forEach((s) => s.dispatchEvent(new Event('change')));
@@ -36,6 +37,7 @@ function makeMail({ from, to, cc = [], bcc = [], subject, text, at, auto = 0, se
   const recipients = [...to, ...cc, ...bcc];
   return {
     id, uid: id, folder: mine ? 'Sent' : 'INBOX', messageId: `<${id}@demo>`, mine, fromName: from.name, from: from.address, replyTo: [],
+    get files() { return this.detail.files.map((f) => f.name); }, // for the keywords of groups, as in the database
     recipients, to: recipients.map((p) => p.address), subject, receivedAt: at, auto, seen: seen || mine, hasAttachments: files.length > 0,
     detail: { from, to, cc, bcc, text, files, image },
   };
@@ -59,12 +61,17 @@ export function reset() {
     return tag;
   });
   nextGroup = 1;
-  groups = SAMPLE_GROUPS.map(([name, members]) => ({ id: nextGroup++, name, color: 'gray', members, filter: { awaiting: false, answered: false } }));
+  groups = SAMPLE_GROUPS.map(([name, members, keywords = []]) => ({ id: nextGroup++, name, color: 'gray', members, keywords, match: 'both', filter: { awaiting: false, answered: false } }));
   archive = [makeMail({ from: person(ARCHIVE.from), to: [person('ann')], subject: ARCHIVE.subject, text: ARCHIVE.text, at: now - ARCHIVE.hours * HOUR })];
 }
 reset();
 
-const db = { conversations: () => conversations, conversation: (_, id) => conversations.find((c) => c.id === id) ?? null, tags: () => tags, groups: () => groups };
+/** The conversation with the keywords in its mail text, which the real server finds beforehand (src/mail/keyword-scan.js). */
+const looked = (c) => {
+  if (c) c.keywords = [...new Set(groups.flatMap((g) => g.keywords).map(keywordKey))].filter((k) => c.messages.some((m) => isIn(keywordPattern([k]), m.detail.text)));
+  return c ?? null;
+};
+const db = { conversations: () => conversations.map(looked), conversation: (_, id) => looked(conversations.find((c) => c.id === id)), tags: () => tags, groups: () => groups };
 
 /** The agent's folders: the same rules as src/db.js, without the depth limit. */
 function answerFolders(method, path, body) {
@@ -292,13 +299,18 @@ function answerGroups(method, path, body) {
       return m;
     }))].sort();
   };
+  const keywordsOf = (list = []) => {
+    const { keywords } = readKeywords(list.join('\n'));
+    if (keywords.length > MAX_KEYWORDS) throw new Refusal(400, 'A group can have up to 50 keywords.');
+    return keywords.sort(new Intl.Collator().compare);
+  };
   const filterOf = (f, was = { awaiting: false, answered: false }) => (f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was);
   const taken = (name, except) => groups.some((g) => g.id !== except && g.name.toLowerCase() === name.toLowerCase());
   if (path === 'groups' && method === 'GET') return { items: [...groups].sort(byName) };
   if (path === 'groups' && method === 'POST') {
     const name = clean(body.name);
     if (taken(name)) throw new Refusal(409, 'You already have a group with this name.');
-    const group = { id: nextGroup++, name, color: COLORS.includes(body.color) ? body.color : 'gray', members: members(body.members), filter: filterOf(body.filter) };
+    const group = { id: nextGroup++, name, color: COLORS.includes(body.color) ? body.color : 'gray', members: members(body.members), keywords: keywordsOf(body.keywords), match: body.match ?? 'both', filter: filterOf(body.filter) };
     groups.push(group);
     changed();
     return group;
@@ -308,7 +320,7 @@ function answerGroups(method, path, body) {
   if (method === 'PATCH') {
     const name = body.name === undefined ? group.name : clean(body.name);
     if (taken(name, group.id)) throw new Refusal(409, 'You already have a group with this name.');
-    Object.assign(group, { name, color: COLORS.includes(body.color) ? body.color : group.color, members: body.members === undefined ? group.members : members(body.members), filter: filterOf(body.filter, group.filter) });
+    Object.assign(group, { name, color: COLORS.includes(body.color) ? body.color : group.color, members: body.members === undefined ? group.members : members(body.members), keywords: body.keywords === undefined ? group.keywords : keywordsOf(body.keywords), match: body.match ?? group.match, filter: filterOf(body.filter, group.filter) });
   } else if (method === 'DELETE') groups = groups.filter((g) => g !== group);
   changed();
   return method === 'DELETE' ? { ok: true } : group;

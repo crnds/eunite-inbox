@@ -490,7 +490,7 @@ test('groups: the team defaults, then every conversation with a domain or an add
 
   // One more address, a new name: the list follows at once.
   const changed = await ann.request('PATCH', `/api/groups/${abc.id}`, { name: 'ABC Company', members: ['@abc.test', 'John@Smith.test'] });
-  assert.deepEqual(changed.body, { id: abc.id, name: 'ABC Company', color: 'gray', members: ['@abc.test', 'john@smith.test'], filter: { awaiting: false, answered: false } });
+  assert.deepEqual(changed.body, { id: abc.id, name: 'ABC Company', color: 'gray', members: ['@abc.test', 'john@smith.test'], keywords: [], match: 'both', filter: { awaiting: false, answered: false } });
   assert.deepEqual((await inGroup(abc.id)).items.map((c) => c.subject).sort(), ['Alice asks', 'Bob asks', 'John asks']);
   assert.deepEqual((await ann.request('PATCH', `/api/groups/${abc.id}`, { name: 'ABC' })).body.members, ['@abc.test', 'john@smith.test'], 'a rename keeps the members');
   // The group's own filter: nobody has been answered yet, so Responded shows nothing and the categories stay the same.
@@ -521,6 +521,55 @@ test('groups: the team defaults, then every conversation with a domain or an add
   assert.equal((await bob.get(`/api/conversations?group=${abc.id}`)).status, 404);
   assert.equal((await ann.request('DELETE', `/api/groups/${made.body.id}`)).status, 200);
   assert.equal((await ann.get(`/api/conversations?group=${made.body.id}`)).status, 404);
+});
+
+test('keywords of a group: in the subject, the mail text and file names, in old and new mail; with addresses both or either', async () => {
+  const put = (n, o) => deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, text: 'x', messageId: `<kw${n}@client.test>`, ...o }, { hoursAgo: 3 });
+  await put(1, { subject: 'KW in text', html: '<p>Where is my <b>pay stub</b>?</p>', text: undefined });
+  await put(2, { subject: 'KW part of a word', text: 'the paystub and pay stubs' });
+  await put(3, { subject: 'KW PAY  STUB' });
+  await put(4, { subject: 'KW file', attachments: [{ filename: 'May_Pay-Stub.pdf', content: 'x' }] });
+  await put(5, { subject: 'KW Thai', text: 'ขอใบแจ้งหนี้ด้วยค่ะ', attachments: [{ filename: 'สลิปเงินเดือน พ.ค.pdf', content: 'x' }] });
+  await put(6, { from: 'lee@else.test', subject: 'KW someone else', text: 'my pay stub' });
+  await ann.request('POST', '/api/sync');
+  const made = (await ann.request('POST', '/api/groups', { name: 'Slips', keywords: [' Pay   Stub ', 'pay stub'] })).body;
+  assert.deepEqual([made.keywords, made.match], [['Pay Stub'], 'both'], 'each once');
+  const settled = async (want, message) => {
+    let subjects;
+    for (let i = 0; i < 60; i += 1) {
+      const { body } = await ann.get(`/api/conversations?group=${made.id}`);
+      subjects = body.items.map((c) => c.subject.replace(/^KW /, '')).sort();
+      if (!body.keywordsPending && String(subjects) === String(want)) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.deepEqual(subjects, want, message);
+  };
+  await settled(['PAY  STUB', 'file', 'in text', 'someone else'], 'old mail');
+  await put(7, { subject: 'KW later', html: '<p>my <b>PAY</b> STUB please</p>', text: undefined });
+  await ann.request('POST', '/api/sync');
+  await settled(['PAY  STUB', 'file', 'in text', 'later', 'someone else'], 'mail that arrives later');
+  const { items } = (await ann.get(`/api/conversations?group=${made.id}`)).body;
+  assert.deepEqual((await ann.get(`/api/conversations/${items[0].id}`)).body.keywords, ['Pay Stub'], 'for the reading pane');
+  await ann.request('PATCH', `/api/groups/${made.id}`, { members: ['lee@else.test'] });
+  await settled(['someone else'], 'both');
+  await ann.request('PATCH', `/api/groups/${made.id}`, { match: 'either' });
+  await settled(['PAY  STUB', 'file', 'in text', 'later', 'someone else'], 'either');
+  await ann.request('PATCH', `/api/groups/${made.id}`, { members: [], keywords: ['ใบแจ้งหนี้'] });
+  await settled(['Thai'], 'Thai in the text');
+  await ann.request('PATCH', `/api/groups/${made.id}`, { keywords: ['เงินเดือน'] });
+  await settled(['Thai'], 'Thai in a file name');
+  // As Outlook writes it: the name in encoded words, in TIS-620.
+  const word = `=?TIS-620?B?${Buffer.from([...'ใบลาออก'].map((c) => c.charCodeAt(0) - 0x0e01 + 0xa1)).toString('base64')}?=.pdf`;
+  await put(8, { raw: `From: ${KIM}\r\nTo: ${ANN}\r\nSubject: KW Outlook\r\nMessage-ID: <kw8@client.test>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Type: application/pdf; name="${word}"\r\nContent-Disposition: attachment; filename="${word}"\r\nContent-Transfer-Encoding: base64\r\n\r\nQUFB\r\n--b--\r\n` });
+  await ann.request('POST', '/api/sync');
+  await ann.request('PATCH', `/api/groups/${made.id}`, { keywords: ['ลาออก'] });
+  await settled(['Outlook'], 'an encoded Thai file name');
+  assert.match((await ann.request('PATCH', `/api/groups/${made.id}`, { keywords: ['a'] })).body.error, /cannot be a keyword/);
+  assert.equal((await ann.request('PATCH', `/api/groups/${made.id}`, { keywords: Array.from({ length: 51 }, (_, i) => `word${i}`) })).status, 400);
+  assert.deepEqual((await bob.get('/api/groups')).body.items.flatMap((g) => g.keywords), [], 'per account');
+  await ann.request('DELETE', `/api/groups/${made.id}`);
+  const { items: all } = (await ann.get('/api/conversations?category=all')).body;
+  await ann.request('POST', '/api/mail/move', { to: 'trash', ids: all.filter((c) => c.subject.startsWith('KW')).map((c) => c.id) }); // the next tests count the lists
 });
 
 test('tags: create, apply, list by tag, rename, delete; private to each agent', async () => {

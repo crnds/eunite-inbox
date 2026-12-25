@@ -127,7 +127,7 @@ function drawSection(listEl, kind, path, { title, count, options, optionsFor, me
 }
 
 const drawGroups = () => app.ui && drawSection(app.ui.groupList, 'group', 'groups', {
-  title: (g) => [g.name, ...g.members].join('\n'), count: groupCount, extraClass: ' group-item',
+  title: (g) => [g.name, ...g.members, ...g.keywords.map((k) => `“${k}”`)].join('\n'), count: groupCount, extraClass: ' group-item',
   options: ({ name }) => t('Options for {name}', { name }), optionsFor: ({ name }) => t('Options for group {name}', { name }), menu: ({ name }) => t('Group {name}', { name }),
   edit: { label: t('Edit group'), run: changeGroup }, remove: { label: t('Delete group'), run: removeGroup },
   empty: t('Add a client’s domain to see all their mail together.'),

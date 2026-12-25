@@ -31,7 +31,7 @@
   --on-primary: #ffffff;
   --on-danger: #ffffff;
   --on-warning: #0a2540;
-  --mark: #fde68a; --on-mark: #0a2540; /* words a search found, in both themes */
+  --on-mark: #0a2540; /* on --mark, in both themes */
   --image-edge: rgb(0 0 0 / .1);
   --danger: #df1b41;
   --danger-hover: #c0123c;
@@ -228,7 +228,8 @@ button.link { min-height: 1.5rem; padding: 0; border: 0; background: none; color
 @media (hover: hover) { .icon-button:hover { background: var(--hover); color: var(--text); border: 0; } }
 .icon-button.small { width: 2rem; height: 2rem; min-height: 2rem; }
 .icon-button.small .icon { width: 1.125rem; height: 1.125rem; }
-input, textarea { width: 100%; min-height: 2.5rem; padding: .5625rem .75rem; border: 1px solid var(--border-field); border-radius: var(--radius-small); background: var(--surface); font-size: .875rem; line-height: 1.25rem; }
+input { --line: 1.625rem; --pad: .375rem; } /* a field cuts at its line height: Thai marks above and below need more than a Latin line */
+input, textarea { width: 100%; min-height: 2.5rem; padding: var(--pad, .5625rem) .75rem; border: 1px solid var(--border-field); border-radius: var(--radius-small); background: var(--surface); font-size: .875rem; line-height: var(--line, 1.25rem); }
 @media (hover: hover) { input:hover, textarea:hover { border-color: var(--text-3); } }
 input:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--tint-strong); }
 input:focus-visible, textarea:focus-visible { outline: none; }
@@ -303,7 +304,18 @@ label { font-weight: 500; }
 .search-options-button[aria-expanded="true"] { background: var(--tint); color: var(--primary-text); }
 .search .search-options-button .icon, .search .clear-search .icon { position: static; translate: none; color: inherit; }
 .search:has(input:placeholder-shown) .clear-search { display: none; }
+/* Behind the keywords of groups and the words a search found: chosen in Settings → Appearance (on <html>), and each on its own swatch there.
+   --on-mark is 7:1 or more on all of them (contrast.test.js). */
+[data-mark="yellow"] { --mark: #fde68a; }
+[data-mark="orange"] { --mark: #fdba74; }
+[data-mark="green"] { --mark: #86efac; }
+[data-mark="teal"] { --mark: #7de8e0; }
+[data-mark="blue"] { --mark: #a5d0ff; }
+[data-mark="purple"] { --mark: #d6bcfe; }
+[data-mark="pink"] { --mark: #fbb1d6; }
 mark { padding: 0 1px; border-radius: 2px; background: var(--mark); color: var(--on-mark); }
+mark.tall { padding-top: .25em; }
+:is(.thread h1, .row-excerpt):has(mark.tall) { line-height: 1.6; } /* or the taller box covers the line above */
 .section-head { padding: .875rem 1.25rem .375rem; border-bottom: 1px solid var(--border); color: var(--text-2); font-size: .8125rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
 .section-head.problem { text-transform: none; letter-spacing: 0; color: var(--danger-text); }
 /* No connection to the mail server: a row of its own (empty otherwise), so it covers nothing however long it lasts. */
@@ -355,6 +367,10 @@ mark { padding: 0 1px; border-radius: 2px; background: var(--mark); color: var(-
 @media (hover: hover) { .nav-item:hover { background: var(--hover); color: var(--text); } }
 .nav-item[aria-current] { background: var(--tint); color: var(--primary-text); }
 .nav-item:focus-visible { outline-offset: -2px; }
+/* What is cut off at its side is cut at the top and bottom too, where Thai has its tone marks and lower vowels (หนี้, ปุ๋ย): room for them that
+   takes no space. A new rule with text-overflow: ellipsis goes into this list; only the top for texts of several lines, or the next line would show. */
+:is(.nav-label:not(.account-line), .row-who, .row-subject, .chip-name, .attachment-name, .attachment small, .dialog-head h2, .recent-text, .file-chip-name, .reply-name small) { padding-block: .35em; margin-block: -.35em; }
+:is(.thread h1, .row-excerpt) { padding-top: .3em; margin-top: -.3em; }
 .nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .category { min-height: var(--sb-cat); color: var(--text); font-weight: 700; }   /* the four categories stay bold */
 .all-mail { min-height: var(--sb-cat); margin-top: var(--sb-rule); }
@@ -414,7 +430,7 @@ button.more-folders { width: 100%; justify-content: flex-start; border: 0; backg
 @media (hover: hover) { .tag-list li:hover .count { visibility: hidden; } }
 .tag-empty { padding: .25rem .875rem; color: var(--text-3); font-size: .8125rem; white-space: normal; }
 .drawer-end { display: none; }
-.account-line { margin-top: auto; padding: 1rem .875rem 0; color: var(--text-3); font-size: .8125rem; }
+.account-line { margin: auto 0 -.25em; padding: 1rem .875rem .25em; color: var(--text-3); font-size: .8125rem; }
 .scrim { display: none; } /* shown with the sidebar over the list, in narrower windows */
 
 /* Narrow sidebar: icons only, the names stay for screen readers and tooltips. */
@@ -501,20 +517,26 @@ button[aria-busy]:disabled { opacity: 1; cursor: progress; }
 .placeholder button { margin-top: .75rem; }
 /* The next mail is built here out of sight, as wide as it will be, until it is complete (showOpen() in reading.js, #load() in thread.js). */
 .arriving { visibility: hidden; height: 0; overflow: hidden; }
-.reading { position: relative; }
+.reading { position: relative; scroll-padding-top: var(--head, 0); }
 .reading > .arriving { position: absolute; inset: 0 0 auto; }
 .reading[aria-busy="true"] > :not(.arriving) { opacity: .45; transition: opacity .2s ease .25s; } /* only a wait long enough to notice */
 .thread { padding: 1.5rem var(--gutter) 4rem; } /* fills the pane: no empty strip on the right */
-.thread header { display: grid; gap: .5rem; margin-bottom: 1.5rem; }
+/* The header stays at the top of the pane, as the Reply bar does at the bottom: the mails run under it and fade. It carries text, so it is
+   nearly solid. In a small window it would take half the pane, and only Back and the subject stay (.thread-top, below 900px). */
+.thread > header { position: sticky; top: -.75rem; z-index: 2; display: grid; gap: .5rem; margin: -1.5rem calc(-1 * var(--gutter)) .75rem; padding: 1.5rem var(--gutter) .75rem; }
+.thread-top { display: contents; }
+.thread > header, .thread-top { background: color-mix(in srgb, var(--reading-bg) var(--material), transparent); backdrop-filter: blur(20px) saturate(180%); }
+.thread > header::after, .thread-top::after { content: ""; position: absolute; inset: 100% 0 auto; height: .75rem; background: linear-gradient(color-mix(in srgb, var(--reading-bg) var(--material), transparent), transparent); pointer-events: none; }
+.thread-top::after { content: none; }
 .thread-title { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
-.thread h1 { font-size: 1.5rem; line-height: 1.3; }
+.thread h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 1.5rem; line-height: 1.3; }
 .thread-tags { display: contents; }
 .standing { color: var(--text-2); }
 :is([data-status="new"], [data-status="waiting"]) .standing { color: var(--text); font-weight: 500; }
 .thread-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; padding-right: 2.75rem; }
 .moves { display: contents; }
 .tag-button { color: var(--text-2); }
-.back { display: none; justify-self: start; padding-left: .625rem; }
+.back { display: none; flex: none; width: 2.75rem; padding: 0; }
 
 /* Turns: the client's side is the left edge, the team's side is the right edge. */
 .turns { display: grid; gap: .75rem; }
@@ -904,8 +926,14 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 /* Two columns where they fit. The height ends in the middle of a row, which shows that there is more. In a low window the list gives way first,
    down to three and a half rows; then the dialog's middle scrolls. */
 .member-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); align-content: start; column-gap: .5rem; min-height: 2.5rem; max-height: 19.25rem; margin: 0; padding: .25rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius-small); list-style: none; }
-.member-list:has(> :nth-child(8)) { min-height: 7.25rem; }
-@media (max-width: 640px) { .member-list:has(> :nth-child(8)) { min-height: 11.25rem; } } /* one column */
+.member-list:has(> :nth-child(4)) { min-height: 4.625rem; } /* three or four entries: both rows, whole (the last child is the line for an empty list) */
+.member-list:has(> :nth-child(6)) { min-height: 7.25rem; }
+@media (max-width: 640px) { /* one column */
+  .member-list:has(> :nth-child(3)) { min-height: 4.625rem; }
+  .member-list:has(> :nth-child(4)) { min-height: 6.625rem; }
+  .member-list:has(> :nth-child(5)) { min-height: 7.25rem; }
+  .member-list:has(> :nth-child(8)) { min-height: 11.25rem; }
+}
 .member { --tag: var(--tag-gray); display: flex; align-items: center; gap: .5rem; min-width: 0; min-height: 2rem; padding: 0 .75rem 0 .5rem; border-radius: var(--radius-small); color: var(--text); font-size: .8125rem; }
 .member .chip-name { flex: 1; }
 @media (hover: hover) { .member:hover { background: var(--hover); } }
@@ -930,6 +958,9 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 .swatches { display: flex; flex-wrap: wrap; gap: .625rem; margin-top: .75rem; }
 .swatches legend { margin-bottom: .625rem; font-weight: 500; }
 .swatch { position: relative; width: 2rem; height: 2rem; border-radius: 9999px; background: var(--tag); cursor: pointer; }
+[data-mark].swatch { --tag: var(--mark); box-shadow: inset 0 0 0 1px var(--border-field); } /* pale: an edge, or it is hard to see on white */
+.mark-settings .swatches { margin-top: .25rem; }
+.mark-sample { margin: .375rem 0 0; }
 .swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .swatch:has(:checked) { box-shadow: 0 0 0 2px var(--surface), 0 0 0 .25rem var(--text); }
 .swatch:has(:focus-visible) { outline: 2px solid var(--primary); outline-offset: 5px; }
@@ -1014,8 +1045,14 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
   button.link, #toast button, .chip-remove, .menu-item { min-height: 2rem; }
   input, textarea, .composer textarea { font-size: max(16px, 1rem); }
   .language-settings .appearance-row { grid-template-columns: 1fr; } /* “พุทธศักราช (2569)” does not fit in half a phone */
-  .back { display: inline-flex; margin-bottom: .5rem; }
   .thread { padding-top: 1rem; }
+  .thread > header { display: contents; }
+  .thread > header::after { content: none; }
+  .thread-top { position: sticky; top: -.5rem; z-index: 2; display: flex; align-items: flex-start; gap: .75rem; margin: -1rem calc(-1 * var(--gutter)) .5rem; padding: 1rem var(--gutter) .5rem; }
+  .thread-top::after { content: ""; height: .5rem; }
+  .thread-title { flex: 1; min-width: 0; min-height: 2.75rem; }
+  .thread-actions { margin: .75rem 0 1.5rem; }
+  .back { display: inline-flex; }
   .thread h1, .sign-in h1 { font-size: 1.375rem; }
   .turn-head, .turn-body, .composer { padding-inline: 1rem; }
   .turn-head time { margin-left: 0; flex-basis: 100%; }
@@ -1064,6 +1101,11 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
   body.printing, body.printing #app, body.printing .shell { display: block; height: auto; background: #fff; }
   body.printing .reading { display: block; margin: 0; border: 0; overflow: visible; background: #fff; }
   body.printing .thread { max-width: none; padding: 0; }
+  body.printing .thread > header { position: static; display: grid; margin: 0 0 1.5rem; padding: 0; border: 0; background: none; backdrop-filter: none; } /* paper is as narrow as a small window */
+  body.printing .thread-top { display: contents; }
+  body.printing .thread-title { min-height: 0; }
+  body.printing :is(.thread > header, .thread-top)::after { content: none; }
+  body.printing .thread h1 { display: block; }
   body.printing .turn { break-inside: avoid-page; margin: 0; }
   body.printing .turn-head { background: none; }
 }
@@ -1133,7 +1175,8 @@ select:open::picker(select) { opacity: 1; }
   .popover, .recent-searches { background: var(--surface); backdrop-filter: none; }
   ::picker(select) { background: var(--surface); backdrop-filter: none; }
   .answer.offer { background: var(--reading-bg); backdrop-filter: none; border-top: 1px solid var(--border); }
-  .answer.offer::before { content: none; }
+  .thread > header, .thread-top { background: var(--reading-bg); backdrop-filter: none; border-bottom: 1px solid var(--border); }
+  .answer.offer::before, .thread > header::after, .thread-top::after { content: none; }
 }
 @media (prefers-contrast: more) {
   :root, [data-theme] { --text-3: var(--text-2); --border: var(--border-field); --border-strong: var(--border-field); }
@@ -1144,7 +1187,8 @@ select:open::picker(select) { opacity: 1; }
 [data-contrast="on"] select::picker(select) { background: var(--surface); backdrop-filter: none; border-color: var(--border-strong); }
 [data-contrast="on"] option:checked { box-shadow: inset 0 0 0 2px var(--primary-text); }
 [data-contrast="on"] .answer.offer { background: var(--reading-bg); backdrop-filter: none; border-top: 1px solid var(--border); }
-[data-contrast="on"] .answer.offer::before { content: none; }
+[data-contrast="on"] :is(.thread > header, .thread-top) { background: var(--reading-bg); backdrop-filter: none; border-bottom: 1px solid var(--border); }
+[data-contrast="on"] .answer.offer::before, [data-contrast="on"] .thread > header::after, [data-contrast="on"] .thread-top::after { content: none; }
 [data-contrast="on"] :is(.nav-item, .folder-choice, .row, .menu-item, .pdf-thumb)[aria-current], [data-contrast="on"] :is(.settings-tab, .sheet-tab)[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--primary-text); }
 [data-contrast="on"] :focus-visible { outline-width: 3px; outline-color: var(--primary-text); }
 [data-contrast="on"] :is(input, textarea):focus { border-color: var(--primary-text); box-shadow: 0 0 0 2px var(--primary-text); }
@@ -1158,10 +1202,11 @@ select:open::picker(select) { opacity: 1; }
   :is(button.primary, .compose, .avatar) { forced-color-adjust: none; border-color: Highlight !important; background: Highlight !important; color: HighlightText; }
   :is(button.primary, .compose, .avatar) .icon { background: HighlightText; }
   option:checked { outline: 3px solid Highlight; outline-offset: -3px; }
+  .thread > header, .thread-top { background: Canvas; border-bottom: 1px solid CanvasText; } /* the mails run under it */
   option::checkmark { background: CanvasText; }
   .unread .row-top::before { background: Highlight; }
   .dot { background: CanvasText; }
-  .sheet { forced-color-adjust: none; }
+  .sheet, .swatch { forced-color-adjust: none; } /* a swatch is nothing without its colour */
   .wait, .chip, .note, .sidebar .count.alert, .slim .category .count:not(:empty) { border: 1px solid CanvasText; }
   :is(input, textarea, select):focus { outline: 2px solid Highlight; outline-offset: 1px; }
 }

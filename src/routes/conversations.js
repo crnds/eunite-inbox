@@ -25,7 +25,8 @@ export function conversationRoutes(app, { config, db }) {
       : tag !== undefined ? listTagged(config, db, req.mailbox, tag, limit, Date.now(), filters)
         : listConversations(config, db, req.mailbox, category, limit, Date.now(), filters);
     if (!found) throw new NotFound('This group no longer exists.');
-    return { ...found, loadingOlder: req.mailbox.loadingOlder };
+    const keywords = group !== undefined ? db.groups(req.mailbox.account.id).find((g) => g.id === group)?.keywords ?? [] : [];
+    return { ...found, loadingOlder: req.mailbox.loadingOlder, keywordsPending: req.mailbox.lookingFor(keywords) };
   });
 
   // For noticing new mail: every unread conversation that waits for the agent, and the newest of them to show.

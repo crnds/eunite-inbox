@@ -120,6 +120,10 @@ test('a database from 0.2 is upgraded and its folders are read again for older m
     const db = openDatabase(dir);
     assert.equal(db.folder(1, 'INBOX').olderThan, 41);
     assert.equal(db.loadingOlder(1), true);
+    // Keywords came later: nothing looked through yet, and the attachment names not read.
+    assert.deepEqual([db.createGroup(1, 'x', [], undefined, 'gray', ['pay']).keywords, db.keywordScans(1, 'INBOX').size], [['pay'], 0]);
+    db.applySync(1, SELF, { folders: [], added: [{ ...mail(7, '<old>'), hasAttachments: true }], removed: [], seen: [] });
+    assert.deepEqual(db.withoutFileNames(1, 'INBOX', 9), [7]);
     db.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -188,13 +192,13 @@ test('groups: made, renamed, given members, deleted; per account; a name only on
   const { db, id } = setup();
   const other = db.account('bob@team.com', 0).id;
   const g = db.createGroup(id, 'CRG', ['@crg.co.th', 'john@smith.com', '@crg.co.th']);
-  assert.deepEqual(g, { id: g.id, name: 'CRG', color: 'gray', members: ['@crg.co.th', 'john@smith.com'], filter: { awaiting: false, answered: false } });
+  assert.deepEqual(g, { id: g.id, name: 'CRG', color: 'gray', members: ['@crg.co.th', 'john@smith.com'], keywords: [], match: 'both', filter: { awaiting: false, answered: false } });
   assert.throws(() => db.createGroup(id, 'crg', []), /already exists/);
   assert.equal(g.color, 'gray');
   assert.equal(db.updateGroup(id, g.id, { color: 'red' }).color, 'red');
   assert.equal(db.updateGroup(id, g.id, {}).color, 'red', 'kept when not named');
   assert.deepEqual(db.updateGroup(id, g.id, { name: 'CRG Thailand' }).members, ['@crg.co.th', 'john@smith.com'], 'a rename keeps the members');
-  assert.deepEqual(db.updateGroup(id, g.id, { members: ['@crg.com'] }), { id: g.id, name: 'CRG Thailand', color: 'red', members: ['@crg.com'], filter: { awaiting: false, answered: false } });
+  assert.deepEqual(db.updateGroup(id, g.id, { members: ['@crg.com'] }), { id: g.id, name: 'CRG Thailand', color: 'red', members: ['@crg.com'], keywords: [], match: 'both', filter: { awaiting: false, answered: false } });
   assert.deepEqual(db.updateGroup(id, g.id, { filter: { awaiting: true } }).filter, { awaiting: true, answered: false }, 'the filter is kept with the group');
   assert.deepEqual(db.updateGroup(id, g.id, { name: 'CRG' }).filter, { awaiting: true, answered: false }, 'a rename keeps the filter');
   assert.equal(db.updateGroup(other, g.id, { filter: { answered: true } }), null, "not Bob's group");
@@ -241,16 +245,16 @@ test('an agent from before 0.12 keeps the single-domain groups as they left them
 
 test('groups go into the backup and come back by name, members added up', () => {
   const { db, id } = setup();
-  db.createGroup(id, 'CRG', ['@crg.co.th'], { answered: true });
+  db.createGroup(id, 'CRG', ['@crg.co.th'], { answered: true }, 'gray', ['Pay stub'], 'either');
   const { groups } = db.backup(id);
-  assert.deepEqual(groups, [{ name: 'CRG', color: 'gray', members: ['@crg.co.th'], filter: { awaiting: false, answered: true } }]);
+  assert.deepEqual(groups, [{ name: 'CRG', color: 'gray', members: ['@crg.co.th'], keywords: ['Pay stub'], match: 'either', filter: { awaiting: false, answered: true } }]);
   const second = setup();
-  second.db.createGroup(second.id, 'crg', ['john@smith.com']);
+  second.db.createGroup(second.id, 'crg', ['john@smith.com'], undefined, 'gray', ['PAY STUB', 'PTO']);
   const result = second.db.restore(second.id, { tags: [], replies: [], signature: '', conversations: [], groups: [...groups, { name: 'Green', members: ['@green.com'], filter: { awaiting: true, answered: false } }] });
   assert.equal(result.groups, 1);
-  assert.deepEqual(second.db.groups(second.id).map((g) => [g.name, g.members, g.filter]), [
-    ['crg', ['@crg.co.th', 'john@smith.com'], { awaiting: false, answered: false }], // the group here keeps its own filter
-    ['Green', ['@green.com'], { awaiting: true, answered: false }]]);
+  assert.deepEqual(second.db.groups(second.id).map((g) => [g.name, g.members, g.keywords, g.match, g.filter]), [
+    ['crg', ['@crg.co.th', 'john@smith.com'], ['PAY STUB', 'PTO'], 'both', { awaiting: false, answered: false }], // the group here keeps its own filter
+    ['Green', ['@green.com'], [], 'both', { awaiting: true, answered: false }]]);
 });
 
 test('folders: a tree the agent manages; one folder per conversation; per account', () => {

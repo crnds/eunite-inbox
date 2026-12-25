@@ -1,7 +1,7 @@
 // Shapes stored conversations for the browser.
 import { classify, labelMessages, lastTurn, replyState, NEW, WAITING, RESPONDED, DONE, OTHER, SNOOZED } from './classify.js';
 import { parseQuery } from './query.js';
-import { outsideAddresses, groupFinder } from './groups.js';
+import { outsideAddresses, groupFinder, SEPARATOR } from './groups.js';
 
 export const CATEGORIES = [NEW, WAITING, RESPONDED, DONE, OTHER];
 export const ALL = 'all'; // every conversation, newest first, like a plain inbox
@@ -41,7 +41,12 @@ function summarize(config, mailbox, conversation, now) {
     lastId: Math.max(...messages.map((m) => m.id)),
     tags: conversation.tags ?? [],
     userFolder: conversation.userFolder ?? null, // the agent's folder; null: directly under Inbox
-    addresses: outsideAddresses(messages, options(config, mailbox)), // for groups, matched on every read
+    forGroups: { // for groups, matched on every read
+      addresses: outsideAddresses(messages, options(config, mailbox)),
+      subjects: [...new Set(messages.map((m) => m.subject))].join(SEPARATOR),
+      files: [...new Set(messages.flatMap((m) => m.files ?? []))].join(SEPARATOR),
+      keywords: conversation.keywords ?? [], // found in the mail text (src/mail/keyword-scan.js)
+    },
   };
 }
 
@@ -105,16 +110,16 @@ function cachedSummaries(config, db, mailbox, now) {
   return [...cache.items.values()];
 }
 
-// Which groups a conversation's addresses are in, kept until the groups change. A changed conversation has a new summary.
+// Which groups a conversation is in, kept until the groups change. A changed conversation has a new summary.
 const finders = new WeakMap(); // db -> Map(accountId -> { key, find, known: WeakMap(summary -> group ids) })
 function groupsOfConversation(db, accountId, groups) {
   if (!finders.has(db)) finders.set(db, new Map());
   const perAccount = finders.get(db);
-  const key = JSON.stringify(groups.map((g) => [g.id, g.members]));
+  const key = JSON.stringify(groups.map((g) => [g.id, g.members, g.keywords, g.match]));
   if (perAccount.get(accountId)?.key !== key) perAccount.set(accountId, { key, find: groupFinder(groups), known: new WeakMap() });
   const { find, known } = perAccount.get(accountId);
   return (c) => {
-    if (!known.has(c)) known.set(c, find(c.addresses));
+    if (!known.has(c)) known.set(c, find(c.forGroups));
     return known.get(c);
   };
 }
@@ -135,7 +140,7 @@ function summaries(config, db, mailbox, now, plain = false) {
   // Groups are read fresh each time, so a changed group needs no re-sorting. `waiting`: New and Waiting for Respond.
   const groups = (db.groups?.(mailbox.account.id) ?? []).map((g) => (plain ? { ...g, filter: { awaiting: false, answered: false } } : g));
   const groupIds = groupsOfConversation(db, mailbox.account.id, groups);
-  /** Whether a group shows a conversation: one of its addresses is a member, and the group's filter lets it through. */
+  /** Whether a group shows a conversation: its members and keywords fit (inGroup), and the group's filter lets it through. */
   const groupShows = (c, group) => groupIds(c).includes(group.id) && filterLets(c, group);
   const byId = new Map(groups.map((g) => [g.id, g]));
   const groupCounts = Object.fromEntries(groups.map((g) => [g.id, { all: 0, waiting: 0 }]));
@@ -149,8 +154,8 @@ function summaries(config, db, mailbox, now, plain = false) {
   return { all, counts, tagCounts, folderCounts, groupCounts, groups, groupShows };
 }
 
-/** Without the addresses: they are for matching groups here, not for the page. */
-const forPage = (items) => items.map(({ addresses, ...c }) => c);
+/** Without what is for matching groups here, not for the page. */
+const forPage = (items) => items.map(({ forGroups, ...c }) => c);
 
 const newestFirst = (a, b) => b.lastAt - a.lastAt;
 
@@ -194,7 +199,7 @@ export function listFiled(config, db, mailbox, folderId, limit, now = Date.now()
   return { userFolder: folderId, ...answer(found, shape(found.all.filter((c) => (c.userFolder ?? 0) === folderId), newestFirst, filters), limit) };
 }
 
-/** Every conversation with an address of this group in it, whatever its category, newest first. Null if there is no such group. */
+/** Every conversation of this group, by its members and keywords, whatever its category, newest first. Null if there is no such group. */
 export function listGrouped(config, db, mailbox, groupId, limit, now = Date.now(), filters = {}, plain = false) {
   const found = summaries(config, db, mailbox, now, plain);
   const group = found.groups.find((g) => g.id === groupId);
@@ -261,9 +266,12 @@ export function showConversation(config, db, mailbox, id, now = Date.now()) {
   const conversation = db.conversation(mailbox.account.id, id);
   if (!conversation) return null;
   const labels = new Map(labelMessages(conversation.messages, options(config, mailbox)).map((m) => [m.messageId, m]));
-  const { addresses, ...summary } = summarize(config, mailbox, conversation, now);
+  const { forGroups, ...summary } = summarize(config, mailbox, conversation, now);
+  const groups = (db.groups?.(mailbox.account.id) ?? []).filter((g) => g.keywords?.length);
+  const inGroups = groups.length ? groupFinder(groups)(forGroups) : [];
   return {
     ...summary,
+    keywords: [...new Set(groups.filter((g) => inGroups.includes(g.id)).flatMap((g) => g.keywords))], // of the groups it is in: marked in the reading pane
     messages: [...labels.values()].map((m) => ({
       folder: m.folder, uid: m.uid, label: m.label, mine: m.mine, seen: m.seen,
       from: { name: m.fromName, address: m.from }, to: m.recipients,

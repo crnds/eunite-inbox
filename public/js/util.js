@@ -1,4 +1,5 @@
 import { t, dateLocale, serverText } from './i18n.js';
+import { placesOf } from './keywords.js';
 
 /** Creates an element. Text is always set as text, never parsed as HTML. */
 export function h(tag, props = {}, ...children) {
@@ -99,6 +100,8 @@ export function copyText(text) {
   try { return document.execCommand('copy'); } finally { document.removeEventListener('copy', give, { capture: true }); }
 }
 
+/** A marked piece of text. Thai tone marks stand higher than the box behind a Latin word: `tall` makes room (app.css), or they vanish on a dark page. */
+const markOf = (text) => h('mark', /[\u0e01-\u0e4e]/.test(text) ? { class: 'tall' } : {}, text);
 /** Text with each search term marked, for search results. */
 export function marked(text, terms = []) {
   const wanted = terms.filter(Boolean).map((t) => t.toLowerCase());
@@ -111,11 +114,16 @@ export function marked(text, terms = []) {
     for (const t of wanted) { const i = lower.indexOf(t, at); if (i >= 0 && (!best || i < best.i || (i === best.i && t.length > best.t.length))) best = { i, t }; }
     if (!best) break;
     if (best.i > at) parts.push(text.slice(at, best.i));
-    parts.push(h('mark', {}, text.slice(best.i, best.i + best.t.length)));
+    parts.push(markOf(text.slice(best.i, best.i + best.t.length)));
     at = best.i + best.t.length;
   }
   if (at < text.length) parts.push(text.slice(at));
   return parts;
+}
+/** Text with the places of a keyword pattern marked (public/js/keywords.js). */
+export function markedBy(text, pattern) {
+  const places = placesOf(pattern, text);
+  return places.length ? [...places.flatMap(([start, end], i) => [text.slice(places[i - 1]?.[1] ?? 0, start), markOf(text.slice(start, end))]), text.slice(places.at(-1)[1])] : text;
 }
 export const mailRef = (m) => `folder=${encodeURIComponent(m.folder)}&uid=${m.uid}`;
 

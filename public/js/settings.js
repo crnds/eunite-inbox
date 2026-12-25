@@ -1,6 +1,8 @@
 // Settings: the theme, whether the sidebar is narrow and column widths are kept on this computer only;
 // the signature is kept by the app for the account.
-import { h, api, toast, spinner, MAC, SYSTEM } from './util.js';
+import { keywordPattern } from './keywords.js';
+import { COLOR_NAMES } from './tags.js';
+import { h, api, toast, spinner, MAC, SYSTEM, markedBy } from './util.js';
 import { openDialog, icon } from './ui.js';
 import { CATEGORIES, sortingRules } from './labels.js';
 import { repliesList } from './replies.js';
@@ -18,6 +20,7 @@ const write = (key, value) => { try { localStorage.setItem(key, value); } catch 
 // Appearance: applied by theme.js (also before the page paints). Each is kept on this computer only.
 const APPEARANCE = { theme: [THEME, ['light', 'dark', 'system'], 'light'], density: ['eunite-inbox-density', ['comfortable', 'compact'], 'compact'], text: ['eunite-inbox-text', ['xsmall', 'small', 'normal', 'large', 'larger'], 'small'],
   highContrast: ['eunite-inbox-contrast', ['on', 'off'], 'off'], // on top of the light or the dark theme
+  mark: ['eunite-inbox-mark', ['yellow', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'], 'yellow'], // behind keywords and found words; the colours are in app.css
   layout: ['eunite-inbox-layout', ['two', 'one'], 'two'],
   sidebar: ['eunite-inbox-sidebar', ['compact', 'tightest'], 'tightest'],
   showGroups: ['eunite-inbox-show-groups', ['on', 'off'], 'on'], // the sidebar sections
@@ -186,6 +189,16 @@ function notificationsSection(plain) {
   };
 }
 
+/** The colour behind the keywords of groups and the words a search found, with a line of text to see it on. */
+function highlightSection() {
+  const name = (c) => (c === 'yellow' ? t('Yellow') : t(COLOR_NAMES[c]));
+  return h('fieldset', { class: 'notify-settings mark-settings' }, h('legend', {}, t('Highlight colour')),
+    h('div', { class: 'swatches' }, APPEARANCE.mark[1].map((c) => h('label', { class: 'swatch', 'data-mark': c, title: name(c) },
+      h('input', { type: 'radio', name: 'mark-color', value: c, checked: appearance('mark') === c, onchange: () => setAppearance('mark', c) }), h('span', { class: 'sr' }, name(c))))),
+    h('p', { class: 'mark-sample' }, markedBy(t('The words look like this in a mail.'), keywordPattern([t('words')]))),
+    h('p', { class: 'hint' }, t('For the keywords of your groups and the words a search found. Saved on this computer only.')));
+}
+
 let lastSection = 'general'; // Settings opens again where it was left, until the app is reloaded
 
 /**
@@ -280,6 +293,7 @@ export function openSettings(session = {}) {
             h('div', {}, h('label', { for: 'sidebar-spacing' }, t('Sidebar spacing')), select('sidebar-spacing', 'sidebar', [['compact', t('Compact')], ['tightest', t('Tightest')]])),
             h('div', {}, h('label', { for: 'list-layout' }, t('List layout')), select('list-layout', 'layout', [['two', t('Two lines')], ['one', t('One line')]]))),
           h('p', { class: 'hint' }, t('Saved on this computer only.'))),
+        highlightSection(),
         h('fieldset', { class: 'notify-settings' }, h('legend', {}, t('Sidebar sections')),
           onOff('showGroups', t('Groups')), onOff('showFolders', t('Folders')), onOff('showTags', t('Tags')),
           h('p', { class: 'hint' }, t('A section you hide keeps everything in it. Saved on this computer only.'))),

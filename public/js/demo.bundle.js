@@ -22,6 +22,8 @@
     "{n} conversations moved to {where}": { one: "1 conversation moved to {where}", other: "{n} conversations moved to {where}" },
     "{n} reply templates": { one: "1 reply template", other: "{n} reply templates" },
     "{n} members": { one: "1 member", other: "{n} members" },
+    "{n} keywords": { one: "1 keyword", other: "{n} keywords" },
+    "Added {n} keywords.": { one: "Added 1 keyword.", other: "Added {n} keywords." },
     "{n} were already in this group.": { one: "1 was already in this group.", other: "{n} were already in this group." },
     "Added {n} members.": { one: "Added 1 member.", other: "Added {n} members." },
     "{n} seconds": { one: "1 second", other: "{n} seconds" },
@@ -372,7 +374,27 @@
     "Create group": "สร้างกลุ่ม",
     "Domains and addresses": "โดเมนและที่อยู่อีเมล",
     "Add": "เพิ่ม",
-    "@abc.com for everyone at abc.com, or one address such as john@smith.com. You can paste a whole list at once. Every conversation with mail from one of them shows in the group by itself.": "@abc.com สำหรับทุกคนที่ abc.com หรือที่อยู่เดียว เช่น john@smith.com วางทั้งรายชื่อพร้อมกันได้ ทุกบทสนทนาที่มีอีเมลจากรายชื่อเหล่านี้จะแสดงในกลุ่มเอง",
+    "@abc.com for everyone at abc.com, or one address such as john@smith.com. You can paste a whole list at once.": "@abc.com สำหรับทุกคนที่ abc.com หรือที่อยู่เดียว เช่น john@smith.com วางทั้งรายชื่อพร้อมกันได้",
+    "Highlight colour": "สีไฮไลต์",
+    "The words look like this in a mail.": "ในอีเมล คำที่พบ จะแสดงแบบนี้",
+    "words": "คำที่พบ",
+    "For the keywords of your groups and the words a search found. Saved on this computer only.": "ใช้กับคำสำคัญของกลุ่มและคำที่ค้นพบจากการค้นหา บันทึกไว้ในเครื่องนี้เท่านั้น",
+    "Keywords": "คำสำคัญ",
+    "Add or find: invoice, pay stub": "เพิ่มหรือค้นหา: invoice, สลิปเงินเดือน",
+    "No keywords. Add a word or a phrase above.": "ยังไม่มีคำสำคัญ เพิ่มคำหรือวลีด้านบน",
+    "No keyword matches.": "ไม่พบคำสำคัญที่ตรงกัน",
+    "{n} keywords": "{n} คำ",
+    "Added {n} keywords.": "เพิ่มแล้ว {n} คำ",
+    "Too short or too long for a keyword: {list}": "สั้นหรือยาวเกินไปสำหรับคำสำคัญ: {list}",
+    "A keyword needs {min} to {max} characters, with a letter or a number.": "คำสำคัญต้องยาว {min} ถึง {max} ตัวอักษร และมีตัวอักษรหรือตัวเลข",
+    "A group can have up to {max} keywords. With these it would have {total}.": "กลุ่มหนึ่งมีคำสำคัญได้ไม่เกิน {max} คำ ถ้าเพิ่มชุดนี้จะเป็น {total} คำ",
+    "Words or phrases to look for in the subject, the mail text and the names of attached files. One of them is enough. Only whole words count; Thai words are found anywhere in the text. They are marked when you read a mail of this group.": "คำหรือวลีที่จะค้นหาในหัวเรื่อง เนื้อหาอีเมล และชื่อไฟล์แนบ พบเพียงคำเดียวก็พอ คำภาษาอังกฤษต้องตรงทั้งคำ ส่วนคำไทยพบตรงไหนในข้อความก็ได้ คำที่พบจะถูกไฮไลต์เมื่ออ่านอีเมลในกลุ่มนี้",
+    "Show a conversation when": "แสดงบทสนทนาเมื่อ",
+    "It is from one of the addresses and has a keyword": "ส่งจากที่อยู่อีเมลในรายการ และมีคำสำคัญ",
+    "It is from one of the addresses, or has a keyword from anyone": "ส่งจากที่อยู่อีเมลในรายการ หรือมีคำสำคัญไม่ว่าใครเป็นผู้ส่ง",
+    "No conversation found yet.": "ยังไม่พบบทสนทนา",
+    "No conversation fits the keywords of this group. Edit the group to change them.": "ไม่มีบทสนทนาที่ตรงกับคำสำคัญของกลุ่มนี้ แก้ไขกลุ่มเพื่อเปลี่ยนคำสำคัญ",
+    "Looking for the keywords in older mail…": "กำลังค้นหาคำสำคัญในอีเมลเก่า…",
     "Name": "ชื่อ",
     "Delete the group “{name}”?": "ลบกลุ่ม “{name}” หรือไม่",
     "Only the group goes. The conversations and their mail stay as they are.": "ลบเฉพาะกลุ่ม บทสนทนาและอีเมลยังอยู่เหมือนเดิม",
@@ -659,6 +681,7 @@
     "This file is too large to preview. Download it to open it.": "ไฟล์นี้ใหญ่เกินกว่าจะแสดงตัวอย่างได้ ดาวน์โหลดเพื่อเปิด",
     "This file is damaged and cannot be previewed. Download it to open it.": "ไฟล์นี้เสียหายและแสดงตัวอย่างไม่ได้ ดาวน์โหลดเพื่อเปิด",
     "A group can have up to 1,000 domains and addresses.": "กลุ่มหนึ่งมีโดเมนและที่อยู่อีเมลได้ไม่เกิน 1,000 รายการ",
+    "A group can have up to 50 keywords.": "กลุ่มหนึ่งมีคำสำคัญได้ไม่เกิน 50 คำ",
     "There is already a folder with this name here.": "มีโฟลเดอร์ชื่อนี้อยู่ตรงนี้แล้ว",
     "Folders can be nested up to 8 levels.": "ซ้อนโฟลเดอร์ได้ไม่เกิน 8 ชั้น",
     "A folder cannot be moved into itself.": "ย้ายโฟลเดอร์เข้าไปในตัวเองไม่ได้",
@@ -733,6 +756,7 @@
     "You already have the newest version.": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว"
   };
   var TH_SERVER_PATTERNS = [
+    [/^“(?<text>.*)” cannot be a keyword: it needs 2 to 80 characters, with a letter or a number\.$/s, "“{text}” เป็นคำสำคัญไม่ได้ ต้องยาว 2 ถึง 80 ตัวอักษร และมีตัวอักษรหรือตัวเลข"],
     [/^Up to (?<max>\d+) mails can be forwarded together\. These conversations have (?<n>\d+)\.$/, "ส่งต่อพร้อมกันได้ไม่เกิน {max} ฉบับ บทสนทนาเหล่านี้มี {n} ฉบับ"],
     [/^“(?<subject>.*)” is no longer in the mailbox\. Remove it from this mail, then send again\.$/s, "“{subject}” ไม่อยู่ในกล่องจดหมายแล้ว นำออกจากอีเมลนี้ แล้วส่งอีกครั้ง"],
     [/^Attachments can be up to (?<n>[\d.]+) MB in total\.$/, "ไฟล์แนบรวมกันได้ไม่เกิน {n} MB"],
@@ -787,6 +811,72 @@
     }
     return message;
   }
+
+  // public/js/keywords.js
+  var MAX_KEYWORDS = 50;
+  var KEYWORD_MIN = 2;
+  var KEYWORD_MAX = 80;
+  var UNSEEN = "[\\u00ad\\u200b-\\u200d\\u2060\\ufeff]";
+  var TONE = "[่-๋]";
+  var oneSpelling = (text) => text.replace(new RegExp(UNSEEN, "gu"), "").replace(/เเ/g, "แ").replace(new RegExp(`ํ(${TONE}?)า`, "gu"), "$1ำ").replace(new RegExp(`(${TONE})ํา`, "gu"), "$1ำ").replace(new RegExp(`ำ(${TONE})`, "gu"), "$1ำ");
+  var cleanKeyword = (text) => oneSpelling(String(text ?? "").normalize("NFC")).replace(/\s+/g, " ").trim();
+  var keywordKey = (keyword) => cleanKeyword(keyword).toLowerCase();
+  var fits = (keyword) => keyword.length >= KEYWORD_MIN && keyword.length <= KEYWORD_MAX && /[\p{L}\p{N}]/u.test(keyword);
+  function readKeywords(text) {
+    const keywords = /* @__PURE__ */ new Map();
+    const wrong = /* @__PURE__ */ new Set();
+    for (const part of String(text ?? "").split(/[\r\n,;]+/)) {
+      const keyword = cleanKeyword(part.trim().replace(/^["“”]+|["“”]+$/g, ""));
+      if (!keyword) continue;
+      if (!fits(keyword)) wrong.add(keyword);
+      else if (!keywords.has(keywordKey(keyword))) keywords.set(keywordKey(keyword), keyword);
+    }
+    return { keywords: [...keywords.values()], wrong: [...wrong] };
+  }
+  var UNSPACED = "[\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]";
+  var LETTER = `(?:\\p{N}|(?!${UNSPACED})[\\p{L}\\p{M}])`;
+  var startsSpaced = new RegExp(`^${LETTER}`, "u");
+  var endsSpaced = new RegExp(`${LETTER}$`, "u");
+  var isUnspaced = new RegExp(UNSPACED, "u");
+  var NO_MARK = `(?!${UNSEEN}*[\\p{M}ำ])`;
+  var NO_VOWEL = "(?<![เ-ไ])";
+  var startsWithConsonant = /^[\u0e01-\u0e2e]/;
+  function anySpelling(word) {
+    const parts = [];
+    for (let i = 0; i < word.length; i += 1) {
+      const two = word.slice(i, i + 2);
+      const tone = word[i];
+      if (/^[\u0e48-\u0e4b]\u0e33$/.test(two)) {
+        parts.push(`(?:${tone}ำ|ำ${tone}|${tone}ํา|ํ${tone}า)`);
+        i += 1;
+      } else if (/^[\u0e31\u0e34-\u0e39\u0e47-\u0e4e]{2}$/.test(two)) {
+        parts.push(`(?:${two}|${two[1]}${two[0]})`);
+        i += 1;
+      } else if (tone === "ำ") parts.push("(?:ำ|ํา)");
+      else if (tone === "แ") parts.push("(?:แ|เเ)");
+      else parts.push(plain(tone));
+    }
+    return parts.join(`${UNSEEN}*`);
+  }
+  var plain = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&").replace(/['’]/g, "['’]").replace(/[0-9๐-๙]/g, (d) => {
+    const n = d > "9" ? d.charCodeAt(0) - 3664 : Number(d);
+    return `[${n}${String.fromCharCode(3664 + n)}]`;
+  });
+  var GAP = { text: "\\s+", file: "[\\s_.-]+" };
+  function keywordPattern(keywords = [], { file = false } = {}) {
+    const wanted = [...new Set(keywords.map(keywordKey))].filter(Boolean).sort((a, b) => b.length - a.length);
+    if (!wanted.length) return null;
+    const one = (keyword) => {
+      const words3 = keyword.split(file ? /[\s_.-]+/ : " ").filter(Boolean);
+      const body = words3.map((w) => isUnspaced.test(w) ? anySpelling(w) : plain(w)).join(file ? GAP.file : GAP.text);
+      const before = startsSpaced.test(words3[0]) ? `(?<!${LETTER})` : startsWithConsonant.test(words3[0]) ? NO_VOWEL : "";
+      return `${before}${body}${endsSpaced.test(words3.at(-1)) ? `(?!${LETTER})` : isUnspaced.test(words3.at(-1).at(-1)) ? NO_MARK : ""}`;
+    };
+    return new RegExp(wanted.map(one).join("|"), "giu");
+  }
+  var INLINE = ["a", "abbr", "b", "big", "em", "font", "i", "ins", "mark", "s", "small", "span", "strong", "sub", "sup", "u", "wbr"];
+  var isIn = (pattern, text) => Boolean(pattern && text) && text.search(pattern) >= 0;
+  var placesOf = (pattern, text) => pattern && text ? [...text.matchAll(pattern)].map((m) => [m.index, m.index + m[0].length]) : [];
 
   // public/js/util.js
   function h(tag, props = {}, ...children) {
@@ -882,6 +972,7 @@
       document.removeEventListener("copy", give, { capture: true });
     }
   }
+  var markOf = (text) => h("mark", /[\u0e01-\u0e4e]/.test(text) ? { class: "tall" } : {}, text);
   function marked(text, terms2 = []) {
     const wanted = terms2.filter(Boolean).map((t2) => t2.toLowerCase());
     if (!wanted.length || !text) return text;
@@ -896,11 +987,15 @@
       }
       if (!best) break;
       if (best.i > at2) parts.push(text.slice(at2, best.i));
-      parts.push(h("mark", {}, text.slice(best.i, best.i + best.t.length)));
+      parts.push(markOf(text.slice(best.i, best.i + best.t.length)));
       at2 = best.i + best.t.length;
     }
     if (at2 < text.length) parts.push(text.slice(at2));
     return parts;
+  }
+  function markedBy(text, pattern) {
+    const places = placesOf(pattern, text);
+    return places.length ? [...places.flatMap(([start2, end], i) => [text.slice(places[i - 1]?.[1] ?? 0, start2), markOf(text.slice(start2, end))]), text.slice(places.at(-1)[1])] : text;
   }
   var mailRef = (m) => `folder=${encodeURIComponent(m.folder)}&uid=${m.uid}`;
   var timer;
@@ -1088,8 +1183,8 @@
       if (before2 !== void 0) query.before = Math.min(query.before ?? Infinity, before2);
     };
     const plainParts = [];
-    for (const [whole, key, quoted, plain] of String(text ?? "").matchAll(/(?:(\w+):)?(?:"([^"]*)"|(\S+))/g)) {
-      const value = (quoted ?? plain ?? "").trim();
+    for (const [whole, key, quoted, plain2] of String(text ?? "").matchAll(/(?:(\w+):)?(?:"([^"]*)"|(\S+))/g)) {
+      const value = (quoted ?? plain2 ?? "").trim();
       const name = key?.toLowerCase();
       if (!value) continue;
       if (!name || !KEYS.has(name)) {
@@ -1120,7 +1215,7 @@
     }
     const { rest, after, before } = takeDates(plainParts.join(" "), now);
     narrow(after, before);
-    for (const [, quoted, plain] of rest.matchAll(/"([^"]*)"|(\S+)/g)) if ((quoted ?? plain).trim()) query.words.push((quoted ?? plain).trim());
+    for (const [, quoted, plain2] of rest.matchAll(/"([^"]*)"|(\S+)/g)) if ((quoted ?? plain2).trim()) query.words.push((quoted ?? plain2).trim());
     query.words = query.words.map((w) => w.toLowerCase());
     query.terms = [...query.words, query.from, query.to, query.subject].filter((t2) => t2 && t2 !== "me");
     return query;
@@ -1153,6 +1248,12 @@
     for (const { from: a } of messages) if (a && !team(a)) found.add(a.toLowerCase());
     return [...found];
   }
+  var SEPARATOR = "\n\0\n";
+  var combine = (group, byMember, byKeyword) => {
+    if (!group.keywords?.length) return byMember;
+    if (!group.members.length) return byKeyword;
+    return group.match === "either" ? byMember || byKeyword : byMember && byKeyword;
+  };
   function groupFinder(groups2) {
     const byMember = /* @__PURE__ */ new Map();
     groups2.forEach((g, at2) => {
@@ -1165,11 +1266,22 @@
       for (let domain = domainOf2(address); domain; domain = parent(domain)) found.push(...byMember.get(`@${domain}`) ?? []);
       return found;
     };
-    return (addresses) => {
+    const withKeywords = groups2.map((group, at2) => ({ group, at: at2 })).filter(({ group }) => group.keywords?.length).map(({ group, at: at2 }) => ({ group, at: at2, keys: new Set(group.keywords.map(keywordKey)), text: keywordPattern(group.keywords), file: keywordPattern(group.keywords, { file: true }) }));
+    return ({ addresses, subjects, files, keywords }) => {
       const at2 = /* @__PURE__ */ new Set();
       for (const address of addresses) {
         if (!known.has(address)) known.set(address, find(address));
         for (const i of known.get(address)) at2.add(i);
+      }
+      for (const { group, at: i, keys, text, file } of withKeywords) {
+        const member2 = at2.has(i);
+        if (combine(group, member2, true) === combine(group, member2, false)) {
+          if (combine(group, member2, false)) at2.add(i);
+          else at2.delete(i);
+          continue;
+        }
+        if (keywords.some((k) => keys.has(k)) || isIn(text, subjects) || isIn(file, files)) at2.add(i);
+        else at2.delete(i);
       }
       return [...at2].sort((a, b) => a - b).map((i) => groups2[i].id);
     };
@@ -1215,8 +1327,14 @@
       tags: conversation.tags ?? [],
       userFolder: conversation.userFolder ?? null,
       // the agent's folder; null: directly under Inbox
-      addresses: outsideAddresses(messages, options(config2, mailbox2))
-      // for groups, matched on every read
+      forGroups: {
+        // for groups, matched on every read
+        addresses: outsideAddresses(messages, options(config2, mailbox2)),
+        subjects: [...new Set(messages.map((m) => m.subject))].join(SEPARATOR),
+        files: [...new Set(messages.flatMap((m) => m.files ?? []))].join(SEPARATOR),
+        keywords: conversation.keywords ?? []
+        // found in the mail text (src/mail/keyword-scan.js)
+      }
     };
   }
   var DAY3 = 24 * 60 * 60 * 1e3;
@@ -1268,15 +1386,15 @@
   function groupsOfConversation(db2, accountId, groups2) {
     if (!finders.has(db2)) finders.set(db2, /* @__PURE__ */ new Map());
     const perAccount = finders.get(db2);
-    const key = JSON.stringify(groups2.map((g) => [g.id, g.members]));
+    const key = JSON.stringify(groups2.map((g) => [g.id, g.members, g.keywords, g.match]));
     if (perAccount.get(accountId)?.key !== key) perAccount.set(accountId, { key, find: groupFinder(groups2), known: /* @__PURE__ */ new WeakMap() });
     const { find, known } = perAccount.get(accountId);
     return (c) => {
-      if (!known.has(c)) known.set(c, find(c.addresses));
+      if (!known.has(c)) known.set(c, find(c.forGroups));
       return known.get(c);
     };
   }
-  function summaries(config2, db2, mailbox2, now, plain = false) {
+  function summaries(config2, db2, mailbox2, now, plain2 = false) {
     const all = cachedSummaries(config2, db2, mailbox2, now);
     const counts = Object.fromEntries(VIEWS.map((c) => [c, 0]));
     const tagCounts = {};
@@ -1288,7 +1406,7 @@
       for (const t2 of c.tags) tagCounts[t2] = (tagCounts[t2] ?? 0) + 1;
       folderCounts[c.userFolder ?? 0] = (folderCounts[c.userFolder ?? 0] ?? 0) + 1;
     }
-    const groups2 = (db2.groups?.(mailbox2.account.id) ?? []).map((g) => plain ? { ...g, filter: { awaiting: false, answered: false } } : g);
+    const groups2 = (db2.groups?.(mailbox2.account.id) ?? []).map((g) => plain2 ? { ...g, filter: { awaiting: false, answered: false } } : g);
     const groupIds = groupsOfConversation(db2, mailbox2.account.id, groups2);
     const groupShows = (c, group) => groupIds(c).includes(group.id) && filterLets(c, group);
     const byId = new Map(groups2.map((g) => [g.id, g]));
@@ -1302,7 +1420,7 @@
     }
     return { all, counts, tagCounts, folderCounts, groupCounts, groups: groups2, groupShows };
   }
-  var forPage = (items) => items.map(({ addresses, ...c }) => c);
+  var forPage = (items) => items.map(({ forGroups, ...c }) => c);
   var newestFirst = (a, b) => b.lastAt - a.lastAt;
   function shape(items, order, { unread, attachments, reverse } = {}) {
     const kept = items.filter((c) => (!unread || c.unread) && (!attachments || c.hasAttachments)).sort(order);
@@ -1314,8 +1432,8 @@
     const order = category === SNOOZED ? (a, b) => a.since - b.since : [NEW, WAITING].includes(category) ? (a, b) => b.since - a.since : newestFirst;
     return { category, ...answer(found, shape(found.all.filter((c) => category === ALL || c.status === category), order, filters), limit) };
   }
-  function listArrivals(config2, db2, mailbox2, now = Date.now(), plain = false) {
-    const unread = cachedSummaries(config2, db2, mailbox2, now).filter((c) => c.unread && (plain || [NEW, WAITING].includes(c.status))).sort(newestFirst);
+  function listArrivals(config2, db2, mailbox2, now = Date.now(), plain2 = false) {
+    const unread = cachedSummaries(config2, db2, mailbox2, now).filter((c) => c.unread && (plain2 || [NEW, WAITING].includes(c.status))).sort(newestFirst);
     return { ids: unread.map((c) => c.id), items: unread.slice(0, 20).map(({ id, status, subject, people }) => ({ id, status, subject, people })) };
   }
   function listTagged(config2, db2, mailbox2, tagId, limit, now = Date.now(), filters = {}) {
@@ -1326,8 +1444,8 @@
     const found = summaries(config2, db2, mailbox2, now);
     return { userFolder: folderId, ...answer(found, shape(found.all.filter((c) => (c.userFolder ?? 0) === folderId), newestFirst, filters), limit) };
   }
-  function listGrouped(config2, db2, mailbox2, groupId, limit, now = Date.now(), filters = {}, plain = false) {
-    const found = summaries(config2, db2, mailbox2, now, plain);
+  function listGrouped(config2, db2, mailbox2, groupId, limit, now = Date.now(), filters = {}, plain2 = false) {
+    const found = summaries(config2, db2, mailbox2, now, plain2);
     const group = found.groups.find((g) => g.id === groupId);
     if (!group) return null;
     return { group: groupId, ...answer(found, shape(found.all.filter((c) => found.groupShows(c, group)).map(asInGroup), newestFirst, filters), limit) };
@@ -1351,7 +1469,7 @@
     const person2 = (m, needle) => needle === "me" ? m.mine : has(m.from, needle) || has(m.fromName, needle);
     const byHeaders = q.words.length || q.from || q.to || q.subject || q.before || q.after;
     const inRange = (m) => (q.after === void 0 || m.receivedAt >= q.after) && (q.before === void 0 || m.receivedAt < q.before);
-    const fits = (c, ms) => {
+    const fits2 = (c, ms) => {
       const hay = ms.flatMap((m) => [m.subject, m.from, m.fromName, ...m.recipients.flatMap((p) => [p.address, p.name])]).join("\n").toLowerCase();
       if (!q.words.every((w) => hay.includes(w))) return false;
       if (q.from && !ms.some((m) => person2(m, q.from))) return false;
@@ -1373,7 +1491,7 @@
     }
     if (byHeaders) {
       const headers = db2.headersOf?.(accountId, items.map((c) => c.id)) ?? new Map(items.map((c) => [c.id, db2.conversation(accountId, c.id)?.messages ?? []]));
-      items = items.filter((c) => fits(c, headers.get(c.id)));
+      items = items.filter((c) => fits2(c, headers.get(c.id)));
     }
     const shown = shape(named ? items.map(asInGroup) : items, newestFirst, filters);
     return { query: text, terms: q.terms, dates: { after: q.after ?? null, before: q.before ?? null }, matched: items.map((c) => c.id), ...answer(found, shown, limit) };
@@ -1382,9 +1500,13 @@
     const conversation = db2.conversation(mailbox2.account.id, id);
     if (!conversation) return null;
     const labels = new Map(labelMessages(conversation.messages, options(config2, mailbox2)).map((m) => [m.messageId, m]));
-    const { addresses, ...summary } = summarize(config2, mailbox2, conversation, now);
+    const { forGroups, ...summary } = summarize(config2, mailbox2, conversation, now);
+    const groups2 = (db2.groups?.(mailbox2.account.id) ?? []).filter((g) => g.keywords?.length);
+    const inGroups = groups2.length ? groupFinder(groups2)(forGroups) : [];
     return {
       ...summary,
+      keywords: [...new Set(groups2.filter((g) => inGroups.includes(g.id)).flatMap((g) => g.keywords))],
+      // of the groups it is in: marked in the reading pane
       messages: [...labels.values()].map((m) => ({
         folder: m.folder,
         uid: m.uid,
@@ -1782,7 +1904,7 @@
   var savedDrafts = [];
   var COLORS = ["gray", "red", "orange", "green", "teal", "blue", "purple", "pink"];
   var SAMPLE_TAGS = [["Billing", "blue", ["Update our invoice address", "ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้"]], ["Payroll", "purple", ["Payroll export is missing two employees", "Payslips show the old logo"]]];
-  var SAMPLE_GROUPS = [["@siamfoods.example", ["@siamfoods.example"]], ["Northwind", ["@northwind.example", "lena@fjordlogistik.example"]]];
+  var SAMPLE_GROUPS = [["@siamfoods.example", ["@siamfoods.example"]], ["Northwind", ["@northwind.example", "lena@fjordlogistik.example"]], ["Payroll words", [], ["payroll", "payslips", "november export"]]];
   var pollSeconds = 60;
   var streams = /* @__PURE__ */ new Set();
   var changed = () => streams.forEach((s) => s.dispatchEvent(new Event("change")));
@@ -1800,6 +1922,10 @@
       fromName: from.name,
       from: from.address,
       replyTo: [],
+      get files() {
+        return this.detail.files.map((f) => f.name);
+      },
+      // for the keywords of groups, as in the database
       recipients: recipients2,
       to: recipients2.map((p) => p.address),
       subject,
@@ -1840,11 +1966,15 @@
       return tag;
     });
     nextGroup = 1;
-    groups = SAMPLE_GROUPS.map(([name, members]) => ({ id: nextGroup++, name, color: "gray", members, filter: { awaiting: false, answered: false } }));
+    groups = SAMPLE_GROUPS.map(([name, members, keywords = []]) => ({ id: nextGroup++, name, color: "gray", members, keywords, match: "both", filter: { awaiting: false, answered: false } }));
     archive = [makeMail({ from: person(ARCHIVE.from), to: [person("ann")], subject: ARCHIVE.subject, text: ARCHIVE.text, at: now - ARCHIVE.hours * HOUR2 })];
   }
   reset();
-  var db = { conversations: () => conversations, conversation: (_, id) => conversations.find((c) => c.id === id) ?? null, tags: () => tags, groups: () => groups };
+  var looked = (c) => {
+    if (c) c.keywords = [...new Set(groups.flatMap((g) => g.keywords).map(keywordKey))].filter((k) => c.messages.some((m) => isIn(keywordPattern([k]), m.detail.text)));
+    return c ?? null;
+  };
+  var db = { conversations: () => conversations.map(looked), conversation: (_, id) => looked(conversations.find((c) => c.id === id)), tags: () => tags, groups: () => groups };
   function answerFolders(method, path, body) {
     const byOrder = (a, b) => (a.position ?? 0) - (b.position ?? 0) || a.name.localeCompare(b.name);
     if (method === "GET") return { items: [...userFolders].sort(byOrder) };
@@ -2081,13 +2211,18 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         return m;
       }))].sort();
     };
+    const keywordsOf = (list = []) => {
+      const { keywords } = readKeywords(list.join("\n"));
+      if (keywords.length > MAX_KEYWORDS) throw new Refusal(400, "A group can have up to 50 keywords.");
+      return keywords.sort(new Intl.Collator().compare);
+    };
     const filterOf = (f, was = { awaiting: false, answered: false }) => f ? { awaiting: f.awaiting === true, answered: f.answered === true } : was;
     const taken = (name, except) => groups.some((g) => g.id !== except && g.name.toLowerCase() === name.toLowerCase());
     if (path === "groups" && method === "GET") return { items: [...groups].sort(byName) };
     if (path === "groups" && method === "POST") {
       const name = clean(body.name);
       if (taken(name)) throw new Refusal(409, "You already have a group with this name.");
-      const group2 = { id: nextGroup++, name, color: COLORS.includes(body.color) ? body.color : "gray", members: members(body.members), filter: filterOf(body.filter) };
+      const group2 = { id: nextGroup++, name, color: COLORS.includes(body.color) ? body.color : "gray", members: members(body.members), keywords: keywordsOf(body.keywords), match: body.match ?? "both", filter: filterOf(body.filter) };
       groups.push(group2);
       changed();
       return group2;
@@ -2097,7 +2232,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (method === "PATCH") {
       const name = body.name === void 0 ? group.name : clean(body.name);
       if (taken(name, group.id)) throw new Refusal(409, "You already have a group with this name.");
-      Object.assign(group, { name, color: COLORS.includes(body.color) ? body.color : group.color, members: body.members === void 0 ? group.members : members(body.members), filter: filterOf(body.filter, group.filter) });
+      Object.assign(group, { name, color: COLORS.includes(body.color) ? body.color : group.color, members: body.members === void 0 ? group.members : members(body.members), keywords: body.keywords === void 0 ? group.keywords : keywordsOf(body.keywords), match: body.match ?? group.match, filter: filterOf(body.filter, group.filter) });
     } else if (method === "DELETE") groups = groups.filter((g) => g !== group);
     changed();
     return method === "DELETE" ? { ok: true } : group;
@@ -2163,7 +2298,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         m.seen = true;
         setTimeout(changed);
       }
-      const plain = (list) => list.map((p) => p.address);
+      const plain2 = (list) => list.map((p) => p.address);
       return {
         folder: m.folder,
         uid: m.uid,
@@ -2176,7 +2311,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         scheduledFor: m.detail.scheduledFor ?? null,
         hasBlockedImages: !!image,
         attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^image\/(png|jpeg|gif|webp|bmp)/.test(f.blob.type) ? "image" : /^text\/plain/.test(f.blob.type) ? "text" : null })),
-        reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain(to), cc: plain(cc) }, SELF)
+        reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain2(to), cc: plain2(cc) }, SELF)
       };
     }
     if (path === "search/local") return searchConversations(config, db, mailbox, params.get("q"), 200, Date.now(), { unread: params.get("unread") === "true", attachments: params.get("attachments") === "true", reverse: params.get("reverse") === "true" });
@@ -2362,6 +2497,126 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var MOVED = words(MOVED_LABELS);
   var unanswered = (status) => status === "new" || status === "waiting";
 
+  // public/js/tags.js
+  var COLOR_NAMES = { gray: "Gray", red: "Red", orange: "Orange", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple", pink: "Pink" };
+  var COLORS2 = Object.keys(COLOR_NAMES);
+  var tagDot = (tag) => h("span", { class: `dot tag-${tag.color}`, "aria-hidden": "true" });
+  function tagChip(tag, onRemove) {
+    return h(
+      "span",
+      { class: `chip tag-${tag.color}` },
+      tagDot(tag),
+      h("span", { class: "chip-name" }, tag.name),
+      onRemove && h("button", { type: "button", class: "chip-remove", title: t("Remove tag"), "aria-label": t("Remove tag {name}", { name: tag.name }), onclick: onRemove }, icon("close"))
+    );
+  }
+  function colorPicker(selected2) {
+    const inputs = COLORS2.map((c) => h("input", { type: "radio", name: "tag-color", value: c, checked: c === selected2 }));
+    return {
+      element: h("fieldset", { class: "swatches" }, h("legend", {}, t("Colour")), COLORS2.map((c, i) => h(
+        "label",
+        { class: `swatch tag-${c}`, title: t(COLOR_NAMES[c]) },
+        inputs[i],
+        h("span", { class: "sr" }, t(COLOR_NAMES[c]))
+      ))),
+      value: () => inputs.find((input) => input.checked)?.value ?? selected2
+    };
+  }
+  function editTag({ tag = null, name = "", used = [] } = {}) {
+    return new Promise((resolve) => {
+      let saved = null;
+      const fresh = ["blue", "green", "orange", "purple", "teal", "pink", "red", "gray"].find((c) => !used.includes(c)) ?? "blue";
+      const colours = colorPicker(tag?.color ?? fresh);
+      const input = h("input", { id: "tag-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: tag?.name ?? name });
+      openDialog({
+        title: tag ? t("Edit tag") : t("New tag"),
+        submit: tag ? t("Save") : t("Create tag"),
+        body: [
+          h("label", { for: "tag-name" }, t("Name")),
+          input,
+          colours.element
+        ],
+        async onSubmit() {
+          const color = colours.value();
+          saved = tag ? await api("PATCH", `tags/${tag.id}`, { name: input.value, color }) : await api("POST", "tags", { name: input.value, color });
+        },
+        onClose: () => resolve(saved)
+      });
+      input.focus();
+      input.select();
+    });
+  }
+  function deleteTag(tag, count) {
+    return new Promise((resolve) => {
+      let done = false;
+      openDialog({
+        title: t("Delete the tag “{name}”?", { name: tag.name }),
+        body: h("p", {}, count ? t("It is removed from {n} conversations. The conversations and their mail stay as they are.", { n: count }) : t("No conversation has this tag. Mail is not affected.")),
+        submit: t("Delete tag"),
+        danger: true,
+        async onSubmit() {
+          await api("DELETE", `tags/${tag.id}`);
+          done = true;
+        },
+        onClose: () => resolve(done)
+      });
+    });
+  }
+  function pickTags(anchor, o) {
+    const selected2 = new Set(o.selected);
+    const filter = h("input", { type: "search", placeholder: t("Find or create a tag"), "aria-label": t("Find or create a tag"), autocomplete: "off" });
+    const list = h("ul", { class: "picker-list" });
+    const create = h("button", { type: "button", class: "menu-item picker-create" });
+    const typed = () => filter.value.replace(/\s+/g, " ").trim();
+    function draw() {
+      const q = typed().toLowerCase();
+      const shown = o.tags.filter((tg) => tg.name.toLowerCase().includes(q));
+      list.replaceChildren(...shown.map((tg) => h("li", {}, h(
+        "label",
+        { class: "menu-item picker-item" },
+        h("input", { type: "checkbox", checked: selected2.has(tg.id), onchange: (e) => toggle(tg, e.target.checked) }),
+        tagDot(tg),
+        h("span", { class: "chip-name" }, tg.name)
+      ))));
+      if (!shown.length) list.append(h("li", { class: "picker-empty" }, o.tags.length ? t("No tag has that name.") : t("You have no tags yet.")));
+      create.hidden = o.tags.some((tg) => tg.name.toLowerCase() === q);
+      create.replaceChildren(icon("plus"), q ? t("Create “{name}”", { name: typed() }) : t("Create a new tag"));
+    }
+    async function toggle(tag, on) {
+      if (on) selected2.add(tag.id);
+      else selected2.delete(tag.id);
+      try {
+        await o.onChange([...selected2]);
+      } catch {
+        if (on) selected2.delete(tag.id);
+        else selected2.add(tag.id);
+        draw();
+      }
+    }
+    create.addEventListener("click", async () => {
+      const name = typed();
+      picker.close();
+      const tag = await o.onCreate(name);
+      if (tag) {
+        selected2.add(tag.id);
+        await o.onChange([...selected2]);
+      }
+    });
+    filter.addEventListener("input", draw);
+    filter.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      const q = typed().toLowerCase();
+      const exact = o.tags.find((tg) => tg.name.toLowerCase() === q);
+      if (exact) toggle(exact, !selected2.has(exact.id)).then(draw);
+      else if (q) create.click();
+    });
+    draw();
+    const picker = openPopover(anchor, h("div", { class: "picker" }, h("p", { class: "picker-title" }, t("Tag this conversation")), filter, list, create), { label: t("Tags"), className: "picker-popover" });
+    filter.focus();
+    return picker;
+  }
+
   // public/js/replies.js
   var cache = null;
   var loadReplies = () => {
@@ -2485,126 +2740,6 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         await new Promise((resolve) => setTimeout(resolve, 300 * 2 ** attempt));
       }
     }
-  }
-
-  // public/js/tags.js
-  var COLOR_NAMES = { gray: "Gray", red: "Red", orange: "Orange", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple", pink: "Pink" };
-  var COLORS2 = Object.keys(COLOR_NAMES);
-  var tagDot = (tag) => h("span", { class: `dot tag-${tag.color}`, "aria-hidden": "true" });
-  function tagChip(tag, onRemove) {
-    return h(
-      "span",
-      { class: `chip tag-${tag.color}` },
-      tagDot(tag),
-      h("span", { class: "chip-name" }, tag.name),
-      onRemove && h("button", { type: "button", class: "chip-remove", title: t("Remove tag"), "aria-label": t("Remove tag {name}", { name: tag.name }), onclick: onRemove }, icon("close"))
-    );
-  }
-  function colorPicker(selected2) {
-    const inputs = COLORS2.map((c) => h("input", { type: "radio", name: "tag-color", value: c, checked: c === selected2 }));
-    return {
-      element: h("fieldset", { class: "swatches" }, h("legend", {}, t("Colour")), COLORS2.map((c, i) => h(
-        "label",
-        { class: `swatch tag-${c}`, title: t(COLOR_NAMES[c]) },
-        inputs[i],
-        h("span", { class: "sr" }, t(COLOR_NAMES[c]))
-      ))),
-      value: () => inputs.find((input) => input.checked)?.value ?? selected2
-    };
-  }
-  function editTag({ tag = null, name = "", used = [] } = {}) {
-    return new Promise((resolve) => {
-      let saved = null;
-      const fresh = ["blue", "green", "orange", "purple", "teal", "pink", "red", "gray"].find((c) => !used.includes(c)) ?? "blue";
-      const colours = colorPicker(tag?.color ?? fresh);
-      const input = h("input", { id: "tag-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: tag?.name ?? name });
-      openDialog({
-        title: tag ? t("Edit tag") : t("New tag"),
-        submit: tag ? t("Save") : t("Create tag"),
-        body: [
-          h("label", { for: "tag-name" }, t("Name")),
-          input,
-          colours.element
-        ],
-        async onSubmit() {
-          const color = colours.value();
-          saved = tag ? await api("PATCH", `tags/${tag.id}`, { name: input.value, color }) : await api("POST", "tags", { name: input.value, color });
-        },
-        onClose: () => resolve(saved)
-      });
-      input.focus();
-      input.select();
-    });
-  }
-  function deleteTag(tag, count) {
-    return new Promise((resolve) => {
-      let done = false;
-      openDialog({
-        title: t("Delete the tag “{name}”?", { name: tag.name }),
-        body: h("p", {}, count ? t("It is removed from {n} conversations. The conversations and their mail stay as they are.", { n: count }) : t("No conversation has this tag. Mail is not affected.")),
-        submit: t("Delete tag"),
-        danger: true,
-        async onSubmit() {
-          await api("DELETE", `tags/${tag.id}`);
-          done = true;
-        },
-        onClose: () => resolve(done)
-      });
-    });
-  }
-  function pickTags(anchor, o) {
-    const selected2 = new Set(o.selected);
-    const filter = h("input", { type: "search", placeholder: t("Find or create a tag"), "aria-label": t("Find or create a tag"), autocomplete: "off" });
-    const list = h("ul", { class: "picker-list" });
-    const create = h("button", { type: "button", class: "menu-item picker-create" });
-    const typed = () => filter.value.replace(/\s+/g, " ").trim();
-    function draw() {
-      const q = typed().toLowerCase();
-      const shown = o.tags.filter((tg) => tg.name.toLowerCase().includes(q));
-      list.replaceChildren(...shown.map((tg) => h("li", {}, h(
-        "label",
-        { class: "menu-item picker-item" },
-        h("input", { type: "checkbox", checked: selected2.has(tg.id), onchange: (e) => toggle(tg, e.target.checked) }),
-        tagDot(tg),
-        h("span", { class: "chip-name" }, tg.name)
-      ))));
-      if (!shown.length) list.append(h("li", { class: "picker-empty" }, o.tags.length ? t("No tag has that name.") : t("You have no tags yet.")));
-      create.hidden = o.tags.some((tg) => tg.name.toLowerCase() === q);
-      create.replaceChildren(icon("plus"), q ? t("Create “{name}”", { name: typed() }) : t("Create a new tag"));
-    }
-    async function toggle(tag, on) {
-      if (on) selected2.add(tag.id);
-      else selected2.delete(tag.id);
-      try {
-        await o.onChange([...selected2]);
-      } catch {
-        if (on) selected2.delete(tag.id);
-        else selected2.add(tag.id);
-        draw();
-      }
-    }
-    create.addEventListener("click", async () => {
-      const name = typed();
-      picker.close();
-      const tag = await o.onCreate(name);
-      if (tag) {
-        selected2.add(tag.id);
-        await o.onChange([...selected2]);
-      }
-    });
-    filter.addEventListener("input", draw);
-    filter.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter") return;
-      event.preventDefault();
-      const q = typed().toLowerCase();
-      const exact = o.tags.find((tg) => tg.name.toLowerCase() === q);
-      if (exact) toggle(exact, !selected2.has(exact.id)).then(draw);
-      else if (q) create.click();
-    });
-    draw();
-    const picker = openPopover(anchor, h("div", { class: "picker" }, h("p", { class: "picker-title" }, t("Tag this conversation")), filter, list, create), { label: t("Tags"), className: "picker-popover" });
-    filter.focus();
-    return picker;
   }
 
   // public/js/mail-html.js
@@ -2958,7 +3093,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       return found;
     };
     function letters() {
-      const plain = hexOf(plainInk());
+      const plain2 = hexOf(plainInk());
       const linkColor = area.querySelector("a") && hexOf(linkInk());
       return textNodes().flatMap((node) => {
         const range = document.createRange();
@@ -2971,7 +3106,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           found.ink ??= hexOf(styleOf(e, "color")) ?? e.getAttribute("color") ?? (e.tagName === "A" ? "link" : void 0);
           found.link ??= e.tagName === "A" || void 0;
         }
-        const ink2 = found.link ? found.ink === linkColor ? "link" : found.ink : found.ink === plain ? null : found.ink ?? null;
+        const ink2 = found.link ? found.ink === linkColor ? "link" : found.ink : found.ink === plain2 ? null : found.ink ?? null;
         return Array(node.data.length).fill({ size: found.size ?? STANDARD_SIZE, mark: found.mark ?? null, ink: ink2, link: Boolean(found.link) });
       });
     }
@@ -4086,6 +4221,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     text: ["eunite-inbox-text", ["xsmall", "small", "normal", "large", "larger"], "small"],
     highContrast: ["eunite-inbox-contrast", ["on", "off"], "off"],
     // on top of the light or the dark theme
+    mark: ["eunite-inbox-mark", ["yellow", "orange", "green", "teal", "blue", "purple", "pink"], "yellow"],
+    // behind keywords and found words; the colours are in app.css
     layout: ["eunite-inbox-layout", ["two", "one"], "two"],
     sidebar: ["eunite-inbox-sidebar", ["compact", "tightest"], "tightest"],
     showGroups: ["eunite-inbox-show-groups", ["on", "off"], "on"],
@@ -4241,7 +4378,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       )
     );
   }
-  function notificationsSection(plain) {
+  function notificationsSection(plain2) {
     const fields = {};
     const box = (name, label) => {
       fields[name] = h("input", { type: "checkbox", id: `notify-${name}`, checked: notifyPref(name) === "on" });
@@ -4251,7 +4388,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       fields[name] = h("select", { id: `notify-${name}` }, options2.map(([value, text]) => h("option", { value, selected: notifyPref(name) === value }, text)));
       return h("div", {}, h("label", { for: `notify-${name}` }, label), fields[name]);
     };
-    const enabled = box("enabled", plain ? t("Tell me when new mail arrives") : t("Tell me when new mail is waiting for a reply"));
+    const enabled = box("enabled", plain2 ? t("Tell me when new mail arrives") : t("Tell me when new mail is waiting for a reply"));
     const problem = h("p", { class: "problem", role: "status" });
     const test = h("button", { type: "button", onclick: async () => {
       if (typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission();
@@ -4265,7 +4402,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       h(
         "div",
         { class: "appearance-row" },
-        !plain && pick("about", t("Notify me about"), [["all", t("New and Waiting for Respond")], ["new", t("New only")]]),
+        !plain2 && pick("about", t("Notify me about"), [["all", t("New and Waiting for Respond")], ["new", t("New only")]]),
         pick("detail", t("A notice shows"), [["full", t("Sender and subject")], ["sender", t("Sender only")], ["none", t("No details")]])
       ),
       box("sound", t("Play a sound")),
@@ -4285,7 +4422,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           "fieldset",
           { class: "notify-settings" },
           h("legend", {}, MAC ? t("Dock icon") : t("Taskbar icon")),
-          box("badge", plain ? t("Show the number of unread conversations") : t("Show the number of conversations waiting for a reply")),
+          box("badge", plain2 ? t("Show the number of unread conversations") : t("Show the number of conversations waiting for a reply")),
           h("p", { class: "hint" }, t("Saved on this computer only."))
         )
       ],
@@ -4295,6 +4432,22 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         window.dispatchEvent(new Event("eunite-appearance"));
       }
     };
+  }
+  function highlightSection() {
+    const name = (c) => c === "yellow" ? t("Yellow") : t(COLOR_NAMES[c]);
+    return h(
+      "fieldset",
+      { class: "notify-settings mark-settings" },
+      h("legend", {}, t("Highlight colour")),
+      h("div", { class: "swatches" }, APPEARANCE.mark[1].map((c) => h(
+        "label",
+        { class: "swatch", "data-mark": c, title: name(c) },
+        h("input", { type: "radio", name: "mark-color", value: c, checked: appearance("mark") === c, onchange: () => setAppearance("mark", c) }),
+        h("span", { class: "sr" }, name(c))
+      ))),
+      h("p", { class: "mark-sample" }, markedBy(t("The words look like this in a mail."), keywordPattern([t("words")]))),
+      h("p", { class: "hint" }, t("For the keywords of your groups and the words a search found. Saved on this computer only."))
+    );
   }
   var lastSection = "general";
   function sectioned(sections) {
@@ -4356,8 +4509,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const every = (session.pollSeconds ?? 60) / 60;
     const fetchEvery = h("select", { id: "fetch-every" }, [.../* @__PURE__ */ new Set([...FETCH_MINUTES, every])].sort((a, b) => a - b).map((n) => h("option", { value: String(n), selected: n === every }, t("Every {n} minutes", { n }))));
     const support = h("input", { type: "checkbox", id: "support-mode", checked: supportMode() });
-    const plain = !supportMode();
-    const notifications = notificationsSection(plain);
+    const plain2 = !supportMode();
+    const notifications = notificationsSection(plain2);
     openDialog({
       title: t("Settings"),
       kind: "settings",
@@ -4418,6 +4571,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             ),
             h("p", { class: "hint" }, t("Saved on this computer only."))
           ),
+          highlightSection(),
           h(
             "fieldset",
             { class: "notify-settings" },
@@ -4431,12 +4585,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             "fieldset",
             { class: "notify-settings" },
             h("legend", {}, t("Groups")),
-            !plain && h("label", { for: "group-count" }, t("Number next to each group")),
-            !plain && select("group-count", "groupCount", [["all", t("All conversations")], ["waiting", t("Waiting for a reply (New and Waiting for Respond)")]]),
+            !plain2 && h("label", { for: "group-count" }, t("Number next to each group")),
+            !plain2 && select("group-count", "groupCount", [["all", t("All conversations")], ["waiting", t("Waiting for a reply (New and Waiting for Respond)")]]),
             h("p", { class: "hint" }, t("Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only."))
           )
         ] },
-        !plain && { id: "sorting", label: t("Sorting"), icon: "inbox", content: [rulesSection(session)] },
+        !plain2 && { id: "sorting", label: t("Sorting"), icon: "inbox", content: [rulesSection(session)] },
         { id: "writing", label: t("Writing"), icon: "compose", content: [
           h(
             "fieldset",
@@ -4600,8 +4754,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var quoteValue = (value) => /\s/.test(value) ? `"${value.replace(/"/g, "")}"` : value.replace(/"/g, "");
   function readQuery(text) {
     const fields = { words: [], from: "", to: "", subject: "", since: "", until: "", in: "", group: "", tag: "", attachment: false, unread: false };
-    for (const [whole, key, quoted, plain] of String(text ?? "").matchAll(TOKENS)) {
-      const value = quoted ?? plain ?? "";
+    for (const [whole, key, quoted, plain2] of String(text ?? "").matchAll(TOKENS)) {
+      const value = quoted ?? plain2 ?? "";
       const name = key?.toLowerCase();
       const [since, until] = value.includes("..") ? value.split("..") : [value, value];
       if (["from", "to", "subject", ...SCOPES].includes(name)) fields[name] = value;
@@ -5112,16 +5266,64 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
 
   // public/js/groups.js
-  function memberList(start2, { onAdd }) {
+  var MEMBERS = () => ({
+    id: "group-member",
+    max: MAX_MEMBERS2,
+    key: (m) => m,
+    read: (text) => {
+      const { members, wrong } = readMembers(text);
+      return { items: members, wrong };
+    },
+    wanted: (typed) => /[\s,;]/.test(typed) ? "" : typed,
+    unsure: (added) => added.startsWith("@"),
+    // "abc.com" may look for people from there, and a whole domain is too much to add by mistake
+    isList: (text) => /[\s,;]/.test(text),
+    label: t("Domains and addresses"),
+    list: t("Members"),
+    placeholder: t("Add or find: @abc.com, john@abc.com"),
+    none: t("No members yet. Add a domain or an address above."),
+    noMatch: t("No member matches."),
+    count: (n) => t("{n} members", { n }),
+    added: (n) => t("Added {n} members.", { n }),
+    wrong: (list) => t("Not a domain or an address: {list}", { list }),
+    incomplete: (text) => t("“{text}” is not complete. Write a domain like @abc.com or an address like john@abc.com.", { text }),
+    tooMany: (max, total) => t("A group can have up to {max} domains and addresses. With these it would have {total}.", { max, total }),
+    hint: t("@abc.com for everyone at abc.com, or one address such as john@smith.com. You can paste a whole list at once.")
+  });
+  var KEYWORDS = () => ({
+    id: "group-keyword",
+    max: MAX_KEYWORDS,
+    key: keywordKey,
+    read: (text) => {
+      const { keywords, wrong } = readKeywords(text);
+      return { items: keywords, wrong };
+    },
+    wanted: (typed) => /[,;]/.test(typed) ? "" : typed,
+    unsure: () => true,
+    isList: (text) => /[\r\n,;]/.test(text),
+    label: t("Keywords"),
+    list: t("Keywords"),
+    placeholder: t("Add or find: invoice, pay stub"),
+    none: t("No keywords. Add a word or a phrase above."),
+    noMatch: t("No keyword matches."),
+    count: (n) => t("{n} keywords", { n }),
+    added: (n) => t("Added {n} keywords.", { n }),
+    wrong: (list) => t("Too short or too long for a keyword: {list}", { list }),
+    incomplete: () => t("A keyword needs {min} to {max} characters, with a letter or a number.", { min: KEYWORD_MIN, max: KEYWORD_MAX }),
+    tooMany: (max, total) => t("A group can have up to {max} keywords. With these it would have {total}.", { max, total }),
+    hint: t("Words or phrases to look for in the subject, the mail text and the names of attached files. One of them is enough. Only whole words count; Thai words are found anywhere in the text. They are marked when you read a mail of this group.")
+  });
+  function entryList(words3, start2, { onAdd, onChange }) {
     let members = [...start2];
+    const { key } = words3;
     const rows = /* @__PURE__ */ new Map();
-    const entry = h("input", { id: "group-member", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: t("Add or find: @abc.com, john@abc.com"), "aria-describedby": "group-member-hint" });
+    const entry = h("input", { id: words3.id, type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: words3.placeholder, "aria-describedby": `${words3.id}-hint` });
     const count = h("span", { class: "member-count", role: "status" });
     const message = h("p", { class: "member-message", role: "status" });
     const nothing = h("li", { class: "hint member-none" });
-    const list = h("ul", { class: "member-list", "aria-label": t("Members") });
-    const shown = () => members.filter((m) => !rows.get(m).hidden);
-    const removeButton = (m) => rows.get(m).querySelector("button");
+    const list = h("ul", { class: "member-list", "aria-label": words3.list });
+    const shown = () => members.filter((m) => !rows.get(key(m)).hidden);
+    const removeButton = (m) => rows.get(key(m)).querySelector("button");
     const current = (m) => {
       for (const el of list.querySelectorAll('button[tabindex="0"]')) el.setAttribute("tabindex", "-1");
       if (m) removeButton(m).setAttribute("tabindex", "0");
@@ -5132,15 +5334,15 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     };
     const find = () => {
       const typed = entry.value.trim().toLowerCase();
-      const wanted = /[\s,;]/.test(typed) ? "" : typed;
+      const wanted = words3.wanted(typed);
       if (!wanted) list.style.removeProperty("min-height");
       else if (!list.style.minHeight) list.style.minHeight = `${list.offsetHeight}px`;
       for (const [m, row2] of rows) row2.hidden = !m.includes(wanted);
       const found = shown();
-      count.textContent = wanted && members.length ? t("{found} of {total}", { found: found.length, total: members.length }) : t("{n} members", { n: members.length });
+      count.textContent = wanted && members.length ? t("{found} of {total}", { found: found.length, total: members.length }) : words3.count(members.length);
       nothing.hidden = found.length > 0;
       if (!found.length) {
-        nothing.textContent = !wanted ? t("No members yet. Add a domain or an address above.") : readMembers(wanted).members.length ? t("Not in this group yet. Press Enter to add it.") : t("No member matches.");
+        nothing.textContent = !wanted ? words3.none : words3.read(wanted).items.length ? t("Not in this group yet. Press Enter to add it.") : words3.noMatch;
       }
       current(found[0]);
       return wanted ? found : [];
@@ -5149,9 +5351,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const before = shown();
       const at2 = before.indexOf(m);
       members = members.filter((other) => other !== m);
-      rows.get(m).remove();
-      rows.delete(m);
+      rows.get(key(m)).remove();
+      rows.delete(key(m));
       find();
+      onChange(members);
       say();
       const next = before[at2 + 1] ?? before[at2 - 1];
       if (!next) {
@@ -5160,7 +5363,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }
       current(next);
       removeButton(next).focus({ preventScroll: true });
-      rows.get(next).scrollIntoView({ block: "nearest" });
+      rows.get(key(next)).scrollIntoView({ block: "nearest" });
     };
     const row = (m, fresh) => h(
       "li",
@@ -5169,38 +5372,41 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       h("button", { type: "button", class: "chip-remove", tabindex: "-1", title: t("Remove"), "aria-label": t("Remove {name}", { name: m }), onclick: () => remove(m) }, icon("close"))
     );
     const add = (text) => {
-      const read3 = readMembers(text);
-      if (!read3.members.length && !read3.wrong.length) return true;
-      const added = read3.members.filter((m) => !rows.has(m));
-      const known = read3.members.length - added.length;
-      if (members.length + added.length > MAX_MEMBERS2) {
-        say(t("A group can have up to {max} domains and addresses. With these it would have {total}.", { max: MAX_MEMBERS2.toLocaleString("en"), total: (members.length + added.length).toLocaleString("en") }), true);
+      const read3 = words3.read(text);
+      if (!read3.items.length && !read3.wrong.length) return true;
+      const added = read3.items.filter((m) => !rows.has(key(m)));
+      const known = read3.items.length - added.length;
+      if (members.length + added.length > words3.max) {
+        say(words3.tooMany(words3.max.toLocaleString("en"), (members.length + added.length).toLocaleString("en")), true);
         return false;
       }
-      if (read3.wrong.length === 1 && !read3.members.length) {
-        say(t("“{text}” is not complete. Write a domain like @abc.com or an address like john@abc.com.", { text: read3.wrong[0] }), true);
+      if (read3.wrong.length === 1 && !read3.items.length) {
+        say(words3.incomplete(read3.wrong[0]), true);
         return false;
       }
       members = [...added, ...members];
       const made2 = added.map((m) => {
         const el = row(m, true);
-        rows.set(m, el);
+        rows.set(key(m), el);
         return el;
       });
       list.prepend(...made2);
-      if (added.length) onAdd(added[0]);
+      if (added.length) {
+        onAdd(added[0]);
+        onChange(members);
+      }
       entry.value = "";
       find();
       list.scrollTop = 0;
       say([
-        added.length === 1 ? t("Added {name}.", { name: added[0] }) : added.length > 1 && t("Added {n} members.", { n: added.length }),
-        known === 1 && !added.length ? t("{name} is already in this group.", { name: read3.members[0] }) : known > 0 && t("{n} were already in this group.", { n: known }),
-        read3.wrong.length > 0 && t("Not a domain or an address: {list}", { list: read3.wrong.slice(0, 5).join(", ") + (read3.wrong.length > 5 ? "…" : "") })
+        added.length === 1 ? t("Added {name}.", { name: added[0] }) : added.length > 1 && words3.added(added.length),
+        known === 1 && !added.length ? t("{name} is already in this group.", { name: read3.items[0] }) : known > 0 && t("{n} were already in this group.", { n: known }),
+        read3.wrong.length > 0 && words3.wrong(read3.wrong.slice(0, 5).join(", ") + (read3.wrong.length > 5 ? "…" : ""))
       ].filter(Boolean).join(" "), read3.wrong.length > 0);
       return true;
     };
     const addTyped = () => {
-      if (readMembers(entry.value).members.length || !find().length) add(entry.value);
+      if (words3.read(entry.value).items.length || !find().length) add(entry.value);
       entry.focus();
     };
     entry.addEventListener("input", () => {
@@ -5220,7 +5426,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
     entry.addEventListener("paste", (event) => {
       const text = event.clipboardData?.getData("text/plain") ?? "";
-      if (!/[\s,;]/.test(text.trim())) return;
+      if (!words3.isList(text.trim())) return;
       event.preventDefault();
       add(text);
     });
@@ -5235,33 +5441,33 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         removeButton(next).focus();
       }
     });
-    for (const m of members) rows.set(m, row(m, false));
+    for (const m of members) rows.set(key(m), row(m, false));
     list.append(...rows.values(), nothing);
     find();
     return {
-      members: () => members,
+      items: () => members,
       /**
-       * Before saving: a complete new member still in the field counts, and a search is left alone. "abc.com" with people from
-       * abc.com in the list may be either, and a whole domain is too much to add by mistake: the agent says. False: do not save yet.
+       * Before saving: a complete new entry still in the field counts, and a search is left alone. What may be either (`unsure`),
+       * the agent says. False: do not save yet.
        */
       finish() {
         const typed = entry.value.trim();
         if (!typed) return true;
-        const read3 = readMembers(typed);
-        const added = read3.members.filter((m) => !rows.has(m));
+        const read3 = words3.read(typed);
+        const added = read3.items.filter((m) => !rows.has(key(m)));
         const found = find().length > 0;
         if (found && !added.length) return true;
-        if (found && added[0].startsWith("@")) say(t("“{text}” is still in the field. Press Add to put it in the group, or clear the field.", { text: typed }), true);
+        if (found && words3.unsure(added[0])) say(t("“{text}” is still in the field. Press Add to put it in the group, or clear the field.", { text: typed }), true);
         else if (add(typed) && !read3.wrong.length) return true;
         entry.focus();
         return false;
       },
       element: [
-        h("div", { class: "member-head" }, h("label", { for: "group-member" }, t("Domains and addresses")), count),
+        h("div", { class: "member-head" }, h("label", { for: words3.id }, words3.label), count),
         h("div", { class: "member-add" }, entry, h("button", { type: "button", onclick: addTyped }, icon("plus"), t("Add"))),
         message,
         list,
-        h("p", { class: "hint member-hint", id: "group-member-hint" }, t("@abc.com for everyone at abc.com, or one address such as john@smith.com. You can paste a whole list at once. Every conversation with mail from one of them shows in the group by itself."))
+        h("p", { class: "hint member-hint", id: `${words3.id}-hint` }, words3.hint)
       ]
     };
   }
@@ -5269,9 +5475,24 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     return new Promise((resolve) => {
       let saved = null;
       const name = h("input", { id: "group-name", type: "text", maxlength: "40", autocomplete: "off", spellcheck: "false", value: group?.name ?? "", placeholder: t("e.g. @abc.com or ABC Company") });
-      const members = memberList(group?.members ?? [], { onAdd: (first) => {
-        if (!name.value.trim()) name.value = first;
-      } });
+      const onAdd = (first) => {
+        if (!name.value.trim()) name.value = first.slice(0, 40);
+      };
+      const onChange = () => {
+        choice2.hidden = !members.items().length || !keywords.items().length;
+      };
+      const members = entryList(MEMBERS(), group?.members ?? [], { onAdd, onChange });
+      const keywords = entryList(KEYWORDS(), group?.keywords ?? [], { onAdd, onChange });
+      const either = h("input", { type: "radio", name: "group-match", id: "group-either", checked: group?.match === "either" });
+      const both = h("input", { type: "radio", name: "group-match", id: "group-both", checked: group?.match !== "either" });
+      const choice2 = h(
+        "fieldset",
+        { class: "group-filter group-match" },
+        h("legend", {}, t("Show a conversation when")),
+        h("label", { class: "check-line", for: "group-both" }, both, t("It is from one of the addresses and has a keyword")),
+        h("label", { class: "check-line", for: "group-either" }, either, t("It is from one of the addresses, or has a keyword from anyone"))
+      );
+      onChange();
       const box = (id, checked, label, hint) => {
         const input = h("input", { type: "checkbox", id, checked: Boolean(checked), "aria-describedby": `${id}-hint` });
         return { input, element: [h("label", { class: "check-line", for: id }, input, label), h("p", { class: "hint", id: `${id}-hint` }, hint)] };
@@ -5288,6 +5509,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           h("label", { for: "group-name" }, t("Name")),
           name,
           ...members.element,
+          ...keywords.element,
+          choice2,
           colours.element,
           supportMode() && h(
             "fieldset",
@@ -5299,8 +5522,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           )
         ],
         async onSubmit() {
-          if (!members.finish()) return false;
-          const body = { name: name.value, color: colours.value(), members: members.members(), filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
+          if (!members.finish() || !keywords.finish()) return false;
+          const body = { name: name.value, color: colours.value(), members: members.items(), keywords: keywords.items(), match: either.checked ? "either" : "both", filter: { awaiting: awaiting.input.checked, answered: answered.input.checked } };
           saved = group ? await api("PATCH", `groups/${group.id}`, body) : await api("POST", "groups", body);
           return true;
         },
@@ -5344,6 +5567,55 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       if (list.children[at2] !== row) list.insertBefore(row, list.children[at2] ?? null);
     });
     return true;
+  }
+
+  // public/js/mark-frame.js
+  var inline = new Set(INLINE);
+  var SKIP = /* @__PURE__ */ new Set(["style", "script", "title", "template"]);
+  var paint = (frame) => frame.contentDocument?.documentElement?.style.setProperty("--mark", getComputedStyle(document.documentElement).getPropertyValue("--mark").trim());
+  for (const event of ["eunite-appearance", "storage"]) addEventListener(event, () => {
+    for (const frame of document.querySelectorAll(".paper iframe")) paint(frame);
+  });
+  function markFrame(frame, pattern) {
+    const { contentWindow: view, contentDocument: page } = frame;
+    if (!view?.CSS?.highlights || !page?.body) return;
+    view.CSS.highlights.delete("keyword");
+    if (!pattern) return;
+    let text = "";
+    const pieces = [];
+    const read3 = (parent) => {
+      for (const node of parent.childNodes) {
+        if (node.nodeType === 3) {
+          pieces.push({ node, start: text.length });
+          text += node.data;
+          continue;
+        }
+        const name = node.nodeType === 1 ? node.localName : "style";
+        if (SKIP.has(name)) continue;
+        if (name === "br") {
+          text += "\n";
+          continue;
+        }
+        const apart = inline.has(name) ? "" : " \0 ";
+        text += apart;
+        read3(node);
+        text += apart;
+      }
+    };
+    read3(page.body);
+    const ranges = [];
+    let at2 = 0;
+    for (const [start2, end] of placesOf(pattern, text)) {
+      while (pieces[at2 + 1]?.start <= start2) at2 += 1;
+      let last = at2;
+      while (pieces[last + 1]?.start < end) last += 1;
+      const range = page.createRange();
+      range.setStart(pieces[at2].node, Math.min(start2 - pieces[at2].start, pieces[at2].node.length));
+      range.setEnd(pieces[last].node, Math.min(end - pieces[last].start, pieces[last].node.length));
+      ranges.push(range);
+    }
+    paint(frame);
+    if (ranges.length) view.CSS.highlights.set("keyword", new view.Highlight(...ranges));
   }
 
   // public/js/viewer.js
@@ -5425,7 +5697,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const { width, height } = page.getViewport({ scale: 1 });
     return { width, height };
   };
-  async function paint(page, scale) {
+  async function paint2(page, scale) {
     const viewport = page.getViewport({ scale });
     const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (viewport.width * viewport.height)));
     const canvas = h("canvas", { class: "pdf-canvas", "aria-hidden": "true" });
@@ -5499,7 +5771,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         if (closed) return;
         learnSize(item, page);
         const scale = scaleFor(item.size);
-        const canvas = await paint(page, scale);
+        const canvas = await paint2(page, scale);
         if (closed || !item.near) return;
         item.box.replaceChildren(canvas);
         item.drawn = scale;
@@ -5526,7 +5798,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         const page = await doc.getPage(item.number);
         if (closed) return;
         learnSize(item, page);
-        item.paper.replaceChildren(await paint(page, parseFloat(item.paper.style.width) * rem() / item.size.width));
+        item.paper.replaceChildren(await paint2(page, parseFloat(item.paper.style.width) * rem() / item.size.width));
       } catch {
       }
     }
@@ -6032,9 +6304,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var IMAGE_TYPE = /^data:(image\/(?:png|jpe?g|gif|webp));base64,/i;
   function pictureMenu(frame, event, img) {
     const src = img.getAttribute("src") || "";
-    const inline = IMAGE_TYPE.exec(src);
+    const inline2 = IMAGE_TYPE.exec(src);
     const remote = /^https?:\/\//i.test(src);
-    if (!inline && !remote) return;
+    if (!inline2 && !remote) return;
     event.preventDefault();
     const zoom = parseFloat(getComputedStyle(frame).zoom) || 1;
     const box = frame.getBoundingClientRect();
@@ -6044,17 +6316,17 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     document.body.append(anchor);
     const save2 = () => {
       const bytes = Uint8Array.from(atob(src.slice(src.indexOf(",") + 1)), (c) => c.charCodeAt(0));
-      const blob = new Blob([bytes], { type: inline[1] });
+      const blob = new Blob([bytes], { type: inline2[1] });
       const url = URL.createObjectURL(blob);
       const name = (img.getAttribute("alt") || img.getAttribute("title") || t("Picture")).replace(/[\\/:*?"<>|\s]+/g, " ").trim().slice(0, 60) || t("Picture");
-      const ext = inline[1].split("/")[1].replace("jpeg", "jpg");
+      const ext = inline2[1].split("/")[1].replace("jpeg", "jpg");
       const link = h("a", { href: url, download: /\.(png|jpe?g|gif|webp)$/i.test(name) ? name : `${name}.${ext}` });
       document.body.append(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1e4);
     };
-    const items = inline ? [{ icon: "download", label: t("Save image"), run: () => {
+    const items = inline2 ? [{ icon: "download", label: t("Save image"), run: () => {
       try {
         save2();
       } catch {
@@ -6133,15 +6405,18 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       tools: [...copy2?.elements ?? [], h("a", { class: "preview-download", href: source.attachmentUrl(ref, a.index), download: a.name }, icon("download"), t("Download ({size})", { size: fileSize(a.size) }))]
     });
   }
-  function attachmentCard(ref, a) {
+  function attachmentCard(ref, a, pattern) {
     const { kind, label } = fileKind(a.name, a.type);
     const typeIcon = () => h("span", { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind]));
     const square = a.preview === "image" ? h("span", { class: "file-thumb" }, h("img", { src: source.previewUrl(ref, a.index), alt: "", loading: "lazy", decoding: "async", onerror: () => square.replaceWith(typeIcon()) })) : typeIcon();
-    const what = [square, h("span", { class: "attachment-text" }, h("span", { class: "attachment-name" }, a.name), h("small", {}, [label, fileSize(a.size)].filter(Boolean).join(" · ")))];
+    const what = [square, h("span", { class: "attachment-text" }, h("span", { class: "attachment-name" }, markedBy(a.name, pattern)), h("small", {}, [label, fileSize(a.size)].filter(Boolean).join(" · ")))];
     const file = { href: source.attachmentUrl(ref, a.index), download: a.name, title: t("Download {name}", { name: a.name }), "aria-label": t("Download {name}", { name: a.name }) };
     return h("li", { class: "attachment" }, a.preview ? [h("button", { type: "button", class: "attachment-main", title: t("Preview {name}", { name: a.name }), "aria-label": t("Preview {name}", { name: a.name }), onclick: () => preview(ref, a) }, what), h("a", { ...file, class: "attachment-get" }, t("Download"))] : h("a", { ...file, class: "attachment-main only" }, what, h("span", { class: "attachment-get" }, t("Download"))));
   }
   var ThreadView = class {
+    #words = null;
+    // the keywords marked, and their patterns
+    #patterns = null;
     #messages = /* @__PURE__ */ new Map();
     #composer = null;
     constructor({ settings, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, onSaved, onContinue, role = null }) {
@@ -6161,11 +6436,16 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       this.element = h(
         "article",
         { class: "thread" },
+        // The header stays at the top of the pane; in a small window only its first part, .thread-top, does (app.css).
         h(
           "header",
           {},
-          h("button", { type: "button", class: "back", onclick: onBack }, icon("back"), t("Back to list")),
-          h("div", { class: "thread-title" }, this.title, this.chips),
+          h(
+            "div",
+            { class: "thread-top" },
+            h("button", { type: "button", class: "back", title: t("Back to list"), "aria-label": t("Back to list"), onclick: onBack }, icon("back")),
+            h("div", { class: "thread-title" }, this.title, this.chips)
+          ),
           this.standing,
           h("div", { class: "thread-actions" }, this.moves, this.snoozeButton, this.tagButton, this.folderButton, this.moreButton)
         ),
@@ -6227,7 +6507,13 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     update(conversation) {
       const first = !this.data;
       this.data = conversation;
-      this.title.textContent = subjectOf(conversation.subject);
+      this.title.title = subjectOf(conversation.subject);
+      const words3 = (conversation.keywords ?? []).join("\n");
+      if (words3 !== this.#words) {
+        this.#words = words3;
+        this.#patterns = { text: keywordPattern(conversation.keywords), file: keywordPattern(conversation.keywords, { file: true }) };
+      }
+      this.title.replaceChildren(...[markedBy(this.title.title, this.#patterns.text)].flat());
       this.#drawTags(conversation);
       if (conversation.status) {
         this.element.dataset.status = conversation.status;
@@ -6243,7 +6529,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       [...conversation.messages].reverse().forEach((m, at2) => {
         const key = mailRef(m);
         keys.add(key);
-        if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at2 === 0 || !m.seen && !m.mine, this.role === "scheduled" || this.role === "drafts" ? null : (kind) => this.write(kind, m), this.onMailto));
+        if (!this.#messages.has(key)) this.#messages.set(key, new MessageView(m, at2 === 0 || !m.seen && !m.mine, this.role === "scheduled" || this.role === "drafts" ? null : (kind) => this.write(kind, m), this.onMailto, this.#patterns));
+        this.#messages.get(key).mark(this.#patterns);
         const { element } = this.#messages.get(key);
         if (this.list.children[at2] !== element) this.list.insertBefore(element, this.list.children[at2] ?? null);
       });
@@ -6337,7 +6624,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   };
   var MessageView = class {
     #loaded = false;
-    constructor(message, open, onWrite, onMailto) {
+    constructor(message, open, onWrite, onMailto, patterns) {
+      this.patterns = patterns;
       this.message = message;
       this.onWrite = onWrite;
       this.onMailto = onMailto;
@@ -6361,6 +6649,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       this.toggle.setAttribute("aria-expanded", String(open));
       if (open && !this.#loaded) this.ready = this.#load();
     }
+    /** Marks the keywords in the mail and in its attachments' names; also in a mail whose frame is still loading. */
+    mark(patterns) {
+      if (patterns === this.patterns) return;
+      this.patterns = patterns;
+      const frame = this.body.querySelector(".paper iframe");
+      if (frame) markFrame(frame, patterns.text);
+      for (const name of this.body.querySelectorAll(".attachment-name")) name.replaceChildren(...[markedBy(name.textContent, patterns.file)].flat());
+    }
     async #load() {
       this.#loaded = true;
       const loading = h("p", { class: "hint" }, t("Loading…"));
@@ -6374,6 +6670,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             resolve();
             const root2 = frame.contentDocument?.documentElement;
             if (!root2) return;
+            markFrame(frame, this.patterns.text);
             frame.contentDocument.addEventListener("contextmenu", (e) => {
               const img = e.target?.closest?.("img");
               if (img) pictureMenu(frame, e, img);
@@ -6409,7 +6706,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         const files = mail.attachments.length > 0 && h(
           "div",
           { class: "attachment-block" },
-          h("ul", { class: "attachments" }, mail.attachments.map((a) => attachmentCard(ref, a))),
+          h("ul", { class: "attachments" }, mail.attachments.map((a) => attachmentCard(ref, a, this.patterns.file))),
           zipUrl && h("a", { class: "download-all", href: zipUrl, download: "" }, icon("download"), t("Download all ({n})", { n: mail.attachments.length }))
         );
         const actions = this.onWrite && h(
@@ -6710,12 +7007,18 @@ ${rhythm}` : rhythm;
     app.ui.reading.removeAttribute("aria-busy");
     app.ui.reading.replaceChildren(content);
   }
+  var headSize = new ResizeObserver(() => {
+    const header = app.thread?.element.querySelector(":scope > header");
+    if (header) app.ui?.reading.style.setProperty("--head", `${header.offsetHeight || header.firstChild.offsetHeight}px`);
+  });
   function swapIn(element) {
     const { reading } = app.ui;
     for (const el of [...reading.children]) if (el !== element) el.remove();
     element.classList.remove("arriving");
     reading.removeAttribute("aria-busy");
     reading.scrollTop = 0;
+    headSize.disconnect();
+    for (const part of element.querySelectorAll(":scope > header, :scope > header > .thread-top")) headSize.observe(part);
   }
   async function showOpen() {
     app.thread = null;
@@ -7287,7 +7590,7 @@ ${rhythm}` : rhythm;
     const focused = active?.getAttribute("href");
     const focusedButton = active?.dataset.focus;
     const filtered = app.state.filters.unread || app.state.filters.attachments;
-    const empty = category === "scheduled" ? SCHEDULED.empty : searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "filed" ? app.state.filed ? t("No conversation is in this folder yet. Open one and choose Folder, or drag it here.") : t("Every conversation is in a folder.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
+    const empty = category === "scheduled" ? SCHEDULED.empty : searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "filed" ? app.state.filed ? t("No conversation is in this folder yet. Open one and choose Folder, or drag it here.") : t("Every conversation is in a folder.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : group?.keywords?.length ? app.list.keywordsPending ? t("No conversation found yet.") : t("No conversation fits the keywords of this group. Edit the group to change them.") : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
     const rows = category === "scheduled" ? app.scheduled.items.map((m) => scheduledRow(m, /^\d+$/.test(m.id) && `${base()}/m/${m.id}`, scheduledAction)) : app.list.items.map(inFolder ? folderRow : conversationRow);
     if (searching) {
       if (app.list.server === null) rows.push(h("li", { class: "section-head", role: "status" }, t("Searching the mail text on the mail server…")));
@@ -7313,7 +7616,7 @@ ${rhythm}` : rhythm;
     };
     app.ui.more.replaceChildren(
       app.list.total > app.list.items.length ? h("button", { type: "button", onclick: more }, t("Show more ({n} left)", { n: app.list.total - app.list.items.length })) : "",
-      app.list.loadingOlder && !searching && !inFolder ? h("p", { class: "loading-older", role: "status" }, t("Loading older mail…")) : ""
+      app.list.loadingOlder && !searching && !inFolder ? h("p", { class: "loading-older", role: "status" }, t("Loading older mail…")) : app.list.keywordsPending && category === "group" ? h("p", { class: "loading-older", role: "status" }, t("Looking for the keywords in older mail…")) : ""
     );
     drawSelection();
     syncPicks();
@@ -7616,7 +7919,7 @@ ${rhythm}` : rhythm;
     if (focused) listEl.querySelector(`[data-focus="${focused}"]`)?.focus();
   }
   var drawGroups = () => app.ui && drawSection(app.ui.groupList, "group", "groups", {
-    title: (g) => [g.name, ...g.members].join("\n"),
+    title: (g) => [g.name, ...g.members, ...g.keywords.map((k) => `“${k}”`)].join("\n"),
     count: groupCount,
     extraClass: " group-item",
     options: ({ name }) => t("Options for {name}", { name }),
