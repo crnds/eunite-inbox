@@ -5,25 +5,11 @@ import { SCHEDULED_FOLDER } from '../mail/schedule.js';
 import { searchConversations } from '../mail/view.js';
 import { parseQuery, localOnly } from '../mail/query.js';
 import { zip } from '../mail/zip.js';
-import { frameDocument, framePolicy, listAttachments, quoteOriginal } from '../mail/render.js';
+import { checkOffice, previewOf } from '../mail/preview.js';
+import { documentFrame, frameDocument, framePolicy, listAttachments, quoteOriginal } from '../mail/render.js';
 import { cleanSignature } from '../mail/signature.js';
 import { replyRecipients } from '../mail/recipients.js';
 import { mailQuery } from './shared.js';
-
-const PREVIEW = { 'image/png': 'image/png', 'image/jpeg': 'image/jpeg', 'image/gif': 'image/gif', 'image/webp': 'image/webp', 'image/bmp': 'image/bmp', 'text/plain': 'text/plain; charset=utf-8', 'text/csv': 'text/plain; charset=utf-8', 'application/pdf': 'application/pdf' };
-const PREVIEW_EXT = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', txt: 'text/plain', csv: 'text/csv', log: 'text/plain', pdf: 'application/pdf' };
-/**
- * The type a preview may be served as: the declared type and the file name must agree, so an HTML file called x.png stays a download.
- * A PDF must also start as one. The page reads it with its own viewer (pdf.js, scripts in the PDF never run); served with
- * the sandbox policy, so opened on its own the browser's viewer stays off.
- */
-function previewType(file) {
-  const ext = PREVIEW_EXT[(file.filename ?? '').toLowerCase().split('.').pop()];
-  const declared = (file.contentType ?? '').toLowerCase();
-  const same = ext && (declared === ext || declared === 'application/octet-stream' || (ext === 'text/csv' && declared === 'text/plain') || (ext === 'image/bmp' && declared === 'image/x-ms-bmp'));
-  if (same && ext === 'application/pdf' && file.content?.subarray(0, 5).toString('latin1') !== '%PDF-') return null;
-  return same ? PREVIEW[ext] : null;
-}
 
 export function mailRoutes(app, { config, db }) {
   // ---- single mails ----
@@ -46,7 +32,7 @@ export function mailRoutes(app, { config, db }) {
       subject: parsed.subject ?? '',
       date: parsed.date?.getTime() ?? null,
       scheduledFor: marker && folder !== SCHEDULED_FOLDER ? db.scheduledTime(req.mailbox.account.id, marker) : null, // the time the agent chose, once Schedule send has sent it
-      attachments: listAttachments(parsed).map((a) => ({ ...a, preview: !!previewType(parsed.attachments[a.index]) })),
+      attachments: listAttachments(parsed).map((a) => ({ ...a, preview: previewOf(parsed.attachments[a.index])?.kind ?? null })),
       hasBlockedImages: frameDocument(parsed).blocked,
       reply: replyRecipients({ mine: folder === req.mailbox.sentPath || from.address === self, from: from.address, replyTo: plain(addresses(parsed.replyTo)), to: plain(to), cc: plain(cc) }, self),
     };
@@ -67,12 +53,21 @@ export function mailRoutes(app, { config, db }) {
     if (!file) throw new NotFound('Attachment not found.');
     const name = fileName(file.filename || `attachment-${index + 1}`);
     reply.header('Content-Security-Policy', "default-src 'none'; sandbox");
-    // A preview only for pictures, plain text and PDFs (read by pdf.js in the page). Everything else is a download: opening a client's HTML or SVG
-    // file on our address could run its scripts.
-    const preview = view && previewType(file);
-    if (preview) return reply.headers({ 'Content-Disposition': `inline; filename*=UTF-8''${name}` }).type(preview).send(file.content);
+    // Read by the page's own viewers; opened on its own, the sandbox policy keeps the browser's viewers off.
+    const preview = view && previewOf(file);
+    if (preview) {
+      const office = preview.kind === 'sheet' || preview.kind === 'document';
+      if (office) await checkOffice(file.content, preview.kind);
+      return reply.headers({ 'Content-Disposition': `${office ? 'attachment' : 'inline'}; filename*=UTF-8''${name}` }).type(preview.type).send(file.content);
+    }
     reply.header('Content-Disposition', `attachment; filename*=UTF-8''${name}`).type('application/octet-stream');
     return file.content;
+  });
+
+  // An empty page with the policy of the mail frame: the page draws a Word file into it.
+  app.get('/api/preview/frame', async (req, reply) => {
+    reply.header('Content-Security-Policy', framePolicy(false)).type('text/html; charset=utf-8');
+    return documentFrame;
   });
 
   app.get('/api/mail/attachments', { schema: { querystring: mailQuery } }, async (req, reply) => {

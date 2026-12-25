@@ -17,6 +17,7 @@
     "dev": "node test/tools/dev.js",
     "build:demo": "node demo/build.js",
     "vendor:pdfjs": "node scripts/vendor-pdfjs.js",
+    "vendor:office": "node scripts/vendor-office.js",
     "desktop": "electron .",
     "desktop:dev": "node test/tools/desktop-dev.js",
     "dist:win": "electron-builder --win nsis --x64",
@@ -34,11 +35,14 @@
     "sanitize-html": "^2.19.0"
   },
   "devDependencies": {
+    "docx-preview": "0.4.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "jszip": "3.10.1",
     "pdfjs-dist": "^6.5.438",
-    "playwright-core": "^1.66.1"
+    "playwright-core": "^1.66.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "build": {
     "appId": "com.eunite.inbox",

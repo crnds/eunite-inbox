@@ -27,7 +27,7 @@ A rule that changes is changed in both places, here and there.
 - **What was written is never dropped without asking** (Save draft / Discard / Cancel).
 - **Every database query takes the account id.** Message ids are never reused.
 - **Mail HTML** goes through `cleanHtml()` and is shown only in the sandboxed frame. Never add `allow-scripts`. In the front end build elements with `h()`, never `innerHTML`; no inline `style` attributes.
-- **Attachment previews** only for PNG, JPEG, GIF, WebP, BMP, plain text and PDFs whose name and declared type agree; never SVG or HTML.
+- **Attachment previews** only for PNG, JPEG, GIF, WebP, BMP, PDF, .xlsx and .docx whose name and declared type agree, and text, code and CSV files (`src/mail/preview.js`); never SVG or files with macros. HTML and other code only as plain text, never as a page. Excel and CSV files are read in a worker and give only texts, CSV values exactly as written; Word files are drawn through our own allowlist into the script-less frame. Nothing in a preview may load from elsewhere.
 - **The desktop app's server stays on 127.0.0.1 with the Host check on**; its port is kept. The window may ask for notifications and nothing else.
 - Bcc lines are taken out of every mail that is forwarded as a file.
 - Delete and Report spam move mail; only Delete in Trash removes it for good, after a confirmation.

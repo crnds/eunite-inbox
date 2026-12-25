@@ -1,0 +1,16 @@
+/* Inside the preview of a Word file: put into its frame by the server. The pages come with their own styles; the grey around
+   them is the app's, set by document-viewer.js. */
+html { color-scheme: light; scrollbar-gutter: stable; background: var(--around); } /* the gutter: a scrollbar takes no width from the pages */
+body { margin: 0; font-family: system-ui, sans-serif; }
+body .docx-wrapper { width: max-content; min-width: 100%; box-sizing: border-box; padding: 16px 16px 0; background: none; }
+/* The size and margins are for files that do not say theirs (an A4 page); what a file says wins, it is on the element. */
+body .docx-wrapper > section.docx { flex: none; width: 210mm; min-height: 297mm; padding: 25mm; margin-bottom: 16px; box-shadow: 0 0 0 1px rgb(100 116 139 / .35); }
+section .missing { display: inline-block; background: #e8e8ec; }
+a[href] { cursor: pointer; }
+a:focus-visible { outline: 2px solid #533afd; outline-offset: 2px; }
+@media (forced-colors: none) {
+  ::-webkit-scrollbar { width: 12px; height: 12px; background: var(--around); }
+  ::-webkit-scrollbar-corner { background: var(--around); }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: rgb(100 116 139 / .5) padding-box; }
+  ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: rgb(100 116 139 / .85); }
+}

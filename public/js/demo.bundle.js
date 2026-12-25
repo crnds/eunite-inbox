@@ -108,6 +108,19 @@
     "Zoom out": "ย่อ",
     "Zoom in": "ขยาย",
     "Page {page} of {pages}": "หน้า {page} จาก {pages}",
+    "Page {page}": "หน้า {page}",
+    "Page thumbnails": "ภาพย่อของหน้า",
+    "Sheets": "ชีต",
+    "Copy": "คัดลอก",
+    "Copied": "คัดลอกแล้ว",
+    "Could not copy": "คัดลอกไม่ได้",
+    "This sheet is empty.": "ชีตนี้ว่างเปล่า",
+    "Only the first {rows} rows are shown. Download the file to see the rest.": "แสดงเฉพาะ {rows} แถวแรก ดาวน์โหลดไฟล์เพื่อดูส่วนที่เหลือ",
+    "Only the first {columns} columns are shown. Download the file to see the rest.": "แสดงเฉพาะ {columns} คอลัมน์แรก ดาวน์โหลดไฟล์เพื่อดูส่วนที่เหลือ",
+    "Only the first {rows} rows and {columns} columns are shown. Download the file to see the rest.": "แสดงเฉพาะ {rows} แถวและ {columns} คอลัมน์แรก ดาวน์โหลดไฟล์เพื่อดูส่วนที่เหลือ",
+    "This file cannot be shown. Download it to open it.": "แสดงไฟล์นี้ไม่ได้ ดาวน์โหลดเพื่อเปิด",
+    "This file takes too long to show. Download it to open it.": "ไฟล์นี้ใช้เวลาแสดงนานเกินไป ดาวน์โหลดเพื่อเปิด",
+    "This is only a preview. Layout and content may look different; open the real file for accuracy.": "นี่เป็นเพียงตัวอย่าง รูปแบบและเนื้อหาอาจแสดงต่างจากไฟล์จริง โปรดเปิดไฟล์จริงเพื่อความถูกต้อง",
     "This page cannot be shown.": "แสดงหน้านี้ไม่ได้",
     "This PDF has a password. Download it to open it.": "PDF นี้มีรหัสผ่าน ดาวน์โหลดเพื่อเปิด",
     "This PDF cannot be shown. Download it to open it.": "แสดง PDF นี้ไม่ได้ ดาวน์โหลดเพื่อเปิด",
@@ -643,6 +656,8 @@
     "Cancelled. The mail is in Trash.": "ยกเลิกแล้ว อีเมลอยู่ในถังขยะ"
   };
   var TH_SERVER = {
+    "This file is too large to preview. Download it to open it.": "ไฟล์นี้ใหญ่เกินกว่าจะแสดงตัวอย่างได้ ดาวน์โหลดเพื่อเปิด",
+    "This file is damaged and cannot be previewed. Download it to open it.": "ไฟล์นี้เสียหายและแสดงตัวอย่างไม่ได้ ดาวน์โหลดเพื่อเปิด",
     "A group can have up to 1,000 domains and addresses.": "กลุ่มหนึ่งมีโดเมนและที่อยู่อีเมลได้ไม่เกิน 1,000 รายการ",
     "There is already a folder with this name here.": "มีโฟลเดอร์ชื่อนี้อยู่ตรงนี้แล้ว",
     "Folders can be nested up to 8 levels.": "ซ้อนโฟลเดอร์ได้ไม่เกิน 8 ชั้น",
@@ -849,9 +864,24 @@
     },
     attachmentUrl: (ref, index) => `/api/mail/attachment?${ref}&index=${index}`,
     previewUrl: (ref, index) => `/api/mail/attachment?${ref}&index=${index}&view=true`,
+    documentFrame: "/api/preview/frame",
+    // an empty page that a Word file is drawn into
     zipUrl: (ref) => `/api/mail/attachments?${ref}`
     // null: no Download all
   };
+  function copyText(text) {
+    const give = (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      e.clipboardData.setData("text/plain", text);
+    };
+    document.addEventListener("copy", give, { capture: true });
+    try {
+      return document.execCommand("copy");
+    } finally {
+      document.removeEventListener("copy", give, { capture: true });
+    }
+  }
   function marked(text, terms2 = []) {
     const wanted = terms2.filter(Boolean).map((t2) => t2.toLowerCase());
     if (!wanted.length || !text) return text;
@@ -1526,7 +1556,7 @@
     buttons2[0]?.focus();
     return menu;
   }
-  function openDialog({ title, body, submit, danger = false, cancel = t("Cancel"), other, onSubmit, onClose, wide = false, kind = "" }) {
+  function openDialog({ title, body, submit, danger = false, cancel = t("Cancel"), other, onSubmit, onClose, wide = false, kind = "", tools, notice }) {
     const titleId = `dialog-${Math.random().toString(36).slice(2)}`;
     const problem = h("p", { class: "problem", role: "alert" });
     const button = submit && h("button", { type: "submit", class: danger ? "danger" : "primary" }, submit);
@@ -1534,13 +1564,15 @@
       other.run();
       dialog.close();
     } }, other.label);
+    const closer = tools && h("button", { type: "button", class: "icon-button small", title: t("Close"), "aria-label": t("Close"), onclick: () => dialog.close() }, icon("close"));
     const form = h(
       "form",
       { class: "dialog-form", novalidate: true },
-      h("h2", { id: titleId }, title),
+      tools ? h("header", { class: "dialog-head" }, h("h2", { id: titleId, title }, title), tools, closer) : h("h2", { id: titleId }, title),
+      notice && h("p", { class: "dialog-notice", id: `${titleId}-notice` }, icon("info"), h("span", {}, notice)),
       h("div", { class: "dialog-body" }, body),
       problem,
-      h(
+      !tools && h(
         "div",
         { class: "dialog-actions" },
         third,
@@ -1548,7 +1580,7 @@
         button
       )
     );
-    const dialog = h("dialog", { class: ["dialog", wide && "wide", kind].filter(Boolean).join(" "), "aria-labelledby": titleId }, form);
+    const dialog = h("dialog", { class: ["dialog", wide && "wide", kind].filter(Boolean).join(" "), "aria-labelledby": titleId, "aria-describedby": notice ? `${titleId}-notice` : null }, form);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!onSubmit) {
@@ -1572,6 +1604,7 @@
     });
     document.body.append(dialog);
     dialog.showModal();
+    if (tools && !dialog.querySelector("[autofocus]")) closer.focus();
     return { element: dialog, problem, close: () => dialog.close() };
   }
 
@@ -2142,7 +2175,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         date: m.receivedAt,
         scheduledFor: m.detail.scheduledFor ?? null,
         hasBlockedImages: !!image,
-        attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^(image\/(png|jpeg|gif|webp|bmp)|text\/plain)/.test(f.blob.type) })),
+        attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^image\/(png|jpeg|gif|webp|bmp)/.test(f.blob.type) ? "image" : /^text\/plain/.test(f.blob.type) ? "text" : null })),
         reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain(to), cc: plain(cc) }, SELF)
       };
     }
@@ -3318,13 +3351,13 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
 
   // public/js/file-kind.js
   var BY_EXT = {
-    sheet: ["xlsx", "xls", "xlsm", "xlsb", "csv", "ods", "numbers"],
+    sheet: ["xlsx", "xls", "xlsm", "xlsb", "csv", "tsv", "ods", "numbers"],
     doc: ["docx", "doc", "docm", "odt", "rtf", "pages"],
     slides: ["pptx", "ppt", "pptm", "odp", "key"],
     pdf: ["pdf"],
     archive: ["zip", "rar", "7z", "gz", "tar", "tgz", "bz2", "xz"],
     image: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "heic", "heif", "ico"],
-    text: ["txt", "log", "md", "json", "xml", "html", "htm", "eml"],
+    text: ["txt", "log", "eml", "html", "htm", "xhtml", "css", "scss", "less", "js", "mjs", "cjs", "jsx", "ts", "tsx", "vue", "json", "jsonl", "xml", "xsd", "xsl", "xslt", "md", "yaml", "yml", "toml", "ini", "cfg", "conf", "properties", "env", "sql", "sh", "bat", "cmd", "ps1", "py", "rb", "php", "java", "jsp", "kt", "swift", "go", "rs", "c", "h", "cpp", "hpp", "cs", "vb", "gradle", "diff", "patch"],
     audio: ["mp3", "wav", "m4a", "aac", "ogg", "flac"],
     video: ["mp4", "mov", "avi", "mkv", "webm", "wmv"],
     calendar: ["ics", "vcs"]
@@ -5314,14 +5347,20 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
 
   // public/js/viewer.js
-  function viewerFrame(label, onZoom) {
+  async function fetchFile(url) {
+    const response = await fetch(url).catch(() => null);
+    if (response?.ok) return response.arrayBuffer();
+    const { error } = await response?.json().catch(() => ({})) ?? {};
+    throw Object.assign(new Error(error ? serverText(error) : t("This file cannot be shown.")), { shown: true });
+  }
+  function viewerFrame(label, onZoom, { lead, side } = {}) {
     const status = h("p", { class: "viewer-status", role: "status" }, t("Loading…"));
-    const pane = h("div", { class: "viewer-pane", tabindex: "0", "aria-label": label }, status);
+    const pane = h("div", { class: "viewer-pane", tabindex: "0", autofocus: true, "aria-label": label }, status);
     const where = h("span", { class: "viewer-where" });
     const zoomText = h("span", { class: "viewer-zoom" }, "100%");
     const zoomOut = h("button", { type: "button", class: "icon-button small", title: t("Zoom out"), "aria-label": t("Zoom out"), disabled: true, onclick: () => onZoom(-1) }, icon("minus"));
     const zoomIn = h("button", { type: "button", class: "icon-button small", title: t("Zoom in"), "aria-label": t("Zoom in"), disabled: true, onclick: () => onZoom(1) }, icon("plus"));
-    pane.addEventListener("keydown", (e) => {
+    const onKey = (e) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       if (e.key === "+" || e.key === "=") {
         e.preventDefault();
@@ -5331,13 +5370,15 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         e.preventDefault();
         onZoom(-1);
       }
-    });
-    const element = h("div", { class: "file-viewer" }, h("div", { class: "viewer-tools" }, where, h("span", { class: "viewer-zoom-tools" }, zoomOut, zoomText, zoomIn)), pane);
+    };
+    pane.addEventListener("keydown", onKey);
+    const element = h("div", { class: "file-viewer" }, h("div", { class: "viewer-tools" }, h("span", { class: "viewer-lead" }, lead, where), h("span", { class: "viewer-zoom-tools" }, zoomOut, zoomText, zoomIn)), side, pane);
     return {
       element,
       pane,
       status,
       where,
+      onKey,
       /** Shows the zoom as a percentage and turns the buttons off at either end. */
       showZoom(value, first, last) {
         zoomText.textContent = `${Math.round(value * 100)}%`;
@@ -5350,6 +5391,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   // public/js/pdf-viewer.js
   var BASE = new URL("vendor/pdfjs/", document.baseURI).href;
   var ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+  var UPRIGHT_REM = 56;
+  var THUMB_REM = { width: 7, height: 10 };
+  var MAX_PIXELS = 2 ** 25;
+  var RESIZE_MS = 120;
+  var STRIP = "eunite-inbox-pdf-thumbnails";
   var library = null;
   function pdfjs() {
     library ??= import(`${BASE}pdf.min.mjs`).then((lib) => {
@@ -5361,76 +5407,194 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
     return library;
   }
+  var stripWanted = () => {
+    try {
+      return localStorage.getItem(STRIP) !== "off";
+    } catch {
+      return true;
+    }
+  };
+  var keepStrip = (open) => {
+    try {
+      localStorage.setItem(STRIP, open ? "on" : "off");
+    } catch {
+    }
+  };
+  var rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+  var sizeOf = (page) => {
+    const { width, height } = page.getViewport({ scale: 1 });
+    return { width, height };
+  };
+  async function paint(page, scale) {
+    const viewport = page.getViewport({ scale });
+    const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (viewport.width * viewport.height)));
+    const canvas = h("canvas", { class: "pdf-canvas", "aria-hidden": "true" });
+    canvas.width = Math.max(1, Math.floor(viewport.width * ratio));
+    canvas.height = Math.max(1, Math.floor(viewport.height * ratio));
+    await page.render({ canvas, viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
+    page.cleanup();
+    return canvas;
+  }
   function pdfViewer(url, name) {
-    const frame = viewerFrame(t("Pages of {name}", { name }), (step2) => setZoom(zoom + step2));
+    const strip = h("nav", { class: "pdf-strip", "aria-label": t("Page thumbnails"), hidden: true });
+    const toggle = h("button", { type: "button", class: "icon-button small strip-toggle", title: t("Page thumbnails"), "aria-label": t("Page thumbnails"), "aria-expanded": "false", hidden: true, onclick: () => showStrip(strip.hidden, true) }, icon("sidebar"));
+    const frame = viewerFrame(t("Pages of {name}", { name }), (step2) => setZoom(zoom + step2), { lead: toggle, side: strip });
     const { element, pane: pages, status, where } = frame;
     let doc = null;
     let task = null;
     let zoom = 2;
     let closed = false;
+    let current = null;
+    let chosen2 = null;
+    let resizing = null;
+    let thumbnails = Promise.resolve();
     const shown = [];
+    const itemOf = (node) => shown[Number(node.dataset.index)];
     const watcher = new IntersectionObserver((entries) => {
-      for (const entry of entries) if (entry.isIntersecting) draw(shown[Number(entry.target.dataset.index)]);
+      for (const entry of entries) {
+        const item = itemOf(entry.target);
+        item.near = entry.isIntersecting;
+        if (item.near) draw(item);
+        else release(item);
+      }
       showWhere();
-    }, { root: pages, rootMargin: "600px 0px" });
-    const fitScale = (viewport) => Math.max(0.1, (pages.clientWidth - 32) / viewport.width);
-    const scaleFor = (viewport) => fitScale(viewport) * ZOOMS[zoom];
+    }, { root: pages, rootMargin: "100% 0px" });
+    const stripWatcher = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const item = itemOf(entry.target);
+        item.thumbNear = entry.isIntersecting;
+        if (item.thumbNear && !item.thumbDrawn) thumbnails = thumbnails.then(() => drawThumb(item));
+      }
+    }, { root: strip, rootMargin: "200px 0px" });
+    const resizer2 = new ResizeObserver(() => {
+      clearTimeout(resizing);
+      resizing = setTimeout(layout, RESIZE_MS);
+    });
+    function scaleFor({ width, height }) {
+      const room = pages.clientWidth - 2 * rem();
+      return Math.max(0.1, (height > width ? Math.min(room, UPRIGHT_REM * rem()) : room) / width) * ZOOMS[zoom];
+    }
+    function fitBox(item) {
+      const scale = scaleFor(item.size);
+      item.box.style.width = `${Math.floor(item.size.width * scale)}px`;
+      item.box.style.height = `${Math.floor(item.size.height * scale)}px`;
+    }
+    function fitPaper(item) {
+      const scale = Math.min(THUMB_REM.width / item.size.width, THUMB_REM.height / item.size.height);
+      item.paper.style.width = `${item.size.width * scale}rem`;
+      item.paper.style.height = `${item.size.height * scale}rem`;
+    }
+    function learnSize(item, page) {
+      const size = sizeOf(page);
+      if (size.width === item.size.width && size.height === item.size.height) return;
+      item.size = size;
+      fitBox(item);
+      fitPaper(item);
+    }
     async function draw(item) {
-      if (!item || item.drawn === zoom || item.rendering || closed) return;
-      item.rendering = true;
+      if (closed || item.drawing || item.failed || item.drawn === scaleFor(item.size)) return;
+      item.drawing = true;
       try {
         const page = await doc.getPage(item.number);
-        const viewport = page.getViewport({ scale: scaleFor(page.getViewport({ scale: 1 })) });
-        const ratio = window.devicePixelRatio || 1;
-        const canvas = h("canvas", { class: "pdf-canvas", "aria-hidden": "true" });
-        canvas.width = Math.floor(viewport.width * ratio);
-        canvas.height = Math.floor(viewport.height * ratio);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
-        canvas.style.height = `${Math.floor(viewport.height)}px`;
-        await page.render({ canvas, viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
         if (closed) return;
-        item.box.style.width = canvas.style.width;
-        item.box.style.height = canvas.style.height;
+        learnSize(item, page);
+        const scale = scaleFor(item.size);
+        const canvas = await paint(page, scale);
+        if (closed || !item.near) return;
         item.box.replaceChildren(canvas);
-        item.drawn = zoom;
-        page.cleanup();
-      } catch (error) {
-        if (!closed) item.box.replaceChildren(h("p", { class: "viewer-status" }, t("This page cannot be shown.")));
+        item.drawn = scale;
+      } catch {
+        if (closed) return;
+        item.failed = true;
+        item.box.replaceChildren(h("p", { class: "viewer-status" }, t("This page cannot be shown.")));
       } finally {
-        item.rendering = false;
+        item.drawing = false;
+      }
+      if (item.near) draw(item);
+    }
+    function release(item) {
+      if (item.drawn === null) return;
+      item.drawn = null;
+      const canvas = item.box.firstChild;
+      canvas.width = 0;
+      canvas.remove();
+    }
+    async function drawThumb(item) {
+      if (closed || item.thumbDrawn || !item.thumbNear) return;
+      item.thumbDrawn = true;
+      try {
+        const page = await doc.getPage(item.number);
+        if (closed) return;
+        learnSize(item, page);
+        item.paper.replaceChildren(await paint(page, parseFloat(item.paper.style.width) * rem() / item.size.width));
+      } catch {
       }
     }
     function showWhere() {
-      if (!doc) return;
-      const top = pages.scrollTop + pages.clientHeight / 3;
-      const current = shown.findLast((item) => item.box.offsetTop <= top) ?? shown[0];
+      if (!doc || !shown.length) return;
+      const top = pages.scrollTop;
+      const bottom = top + pages.clientHeight;
+      if (chosen2 && (chosen2.box.offsetTop >= bottom || chosen2.box.offsetTop + chosen2.box.offsetHeight <= top)) chosen2 = null;
+      const next = chosen2 ?? shown.findLast((item) => item.box.offsetTop <= top + pages.clientHeight / 3) ?? shown[0];
+      if (next === current) return;
+      if (current) {
+        current.thumb.removeAttribute("aria-current");
+        current.thumb.tabIndex = -1;
+      }
+      current = next;
+      current.thumb.setAttribute("aria-current", "true");
+      current.thumb.tabIndex = 0;
       where.textContent = t("Page {page} of {pages}", { page: current.number, pages: doc.numPages });
+      reveal();
     }
-    async function layout() {
-      const first = await doc.getPage(1);
-      const size = first.getViewport({ scale: 1 });
-      const scale = scaleFor(size);
-      const keep = pages.scrollHeight ? pages.scrollTop / pages.scrollHeight : 0;
-      for (const item of shown) {
-        if (item.drawn === zoom) continue;
-        item.drawn = null;
-        item.box.style.width = `${Math.floor(size.width * scale)}px`;
-        item.box.style.height = `${Math.floor(size.height * scale)}px`;
-      }
-      pages.scrollTop = keep * pages.scrollHeight;
+    function reveal() {
+      if (!current || strip.hidden) return;
+      const { offsetTop: top, offsetHeight: height } = current.thumb;
+      const space = rem() / 2;
+      if (top - space < strip.scrollTop) strip.scrollTop = top - space;
+      else if (top + height + space > strip.scrollTop + strip.clientHeight) strip.scrollTop = top + height + space - strip.clientHeight;
+    }
+    function goTo(item) {
+      chosen2 = item;
+      pages.scrollTop = item.box.offsetTop - rem();
+      showWhere();
+    }
+    function layout() {
+      if (closed || !shown.length || !pages.clientWidth) return;
+      const past = current && pages.scrollTop - current.box.offsetTop;
+      const share = current && past / current.box.offsetHeight;
+      shown.forEach(fitBox);
+      if (current) pages.scrollTop = current.box.offsetTop + (past < 0 ? past : share * current.box.offsetHeight);
       frame.showZoom(ZOOMS[zoom], zoom === 0, zoom === ZOOMS.length - 1);
-      for (const item of shown) {
-        const r = item.box.getBoundingClientRect();
-        const view = pages.getBoundingClientRect();
-        if (r.bottom > view.top - 600 && r.top < view.bottom + 600) draw(item);
-      }
+      for (const item of shown) if (item.near) draw(item);
+      showWhere();
     }
     const setZoom = (next) => {
       if (next < 0 || next >= ZOOMS.length || !doc) return;
       zoom = next;
       layout();
     };
+    function showStrip(open, keep = false) {
+      strip.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      if (keep) keepStrip(open);
+      layout();
+      reveal();
+    }
+    strip.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      const index = shown.indexOf(current);
+      const next = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: shown.length - 1 }[e.key];
+      if (next === void 0) return;
+      e.preventDefault();
+      if (!shown[next]) return;
+      goTo(shown[next]);
+      shown[next].thumb.focus({ preventScroll: true });
+    });
     pages.addEventListener("scroll", showWhere, { passive: true });
+    for (const type of ["wheel", "touchmove", "pointerdown", "keydown"]) pages.addEventListener(type, () => {
+      chosen2 = null;
+    }, { passive: true });
     (async () => {
       try {
         const [lib, data] = await Promise.all([pdfjs(), fetch(url).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(new Error(t("This file cannot be shown."))))]);
@@ -5444,19 +5608,26 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           wasmUrl: `${BASE}wasm/`
         });
         doc = await task.promise;
-        if (closed) {
-          doc.destroy();
-          return;
-        }
+        const size = sizeOf(await doc.getPage(1));
+        if (closed) return;
         status.remove();
         for (let number = 1; number <= doc.numPages; number += 1) {
-          const box = h("div", { class: "pdf-page", "data-index": String(number - 1) });
-          shown.push({ box, number, drawn: null, rendering: false });
-          pages.append(box);
-          watcher.observe(box);
+          const index = String(number - 1);
+          const paper = h("span", { class: "pdf-thumb-page" });
+          const item = { number, size, near: false, drawn: null, paper, box: h("div", { class: "pdf-page", "data-index": index }) };
+          item.thumb = h("button", { type: "button", class: "pdf-thumb", "data-index": index, tabindex: "-1", "aria-label": t("Page {page}", { page: number }), onclick: () => goTo(item) }, paper, h("span", {}, String(number)));
+          shown.push(item);
+          fitPaper(item);
         }
-        await layout();
-        showWhere();
+        pages.append(...shown.map((item) => item.box));
+        strip.append(...shown.map((item) => item.thumb));
+        toggle.hidden = shown.length < 2;
+        showStrip(shown.length > 1 && stripWanted());
+        for (const item of shown) {
+          watcher.observe(item.box);
+          stripWatcher.observe(item.thumb);
+        }
+        resizer2.observe(pages);
       } catch (error) {
         if (closed) return;
         status.textContent = error?.name === "PasswordException" ? t("This PDF has a password. Download it to open it.") : t("This PDF cannot be shown. Download it to open it.");
@@ -5466,14 +5637,308 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       element,
       close() {
         closed = true;
+        clearTimeout(resizing);
         watcher.disconnect();
+        stripWatcher.disconnect();
+        resizer2.disconnect();
         task?.destroy();
       }
     };
   }
 
+  // public/js/sheet-viewer.js
+  var ZOOMS2 = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+  var PIECE = 200;
+  var PATIENCE_MS = 2e4;
+  function inkOn(fill3) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(fill3.slice(i, i + 2), 16) / 255).map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000" : "#fff";
+  }
+  function sheetViewer(url, name, onText = null) {
+    const tabs = h("div", { class: "sheet-tabs", role: "tablist", "aria-label": t("Sheets") });
+    const frame = viewerFrame(name, (step2) => setZoom(zoom + step2), { lead: tabs });
+    const { element, pane, status } = frame;
+    pane.classList.add("sheet-pane");
+    let zoom = 2;
+    let closed = false;
+    let worker = null;
+    let table = null;
+    let more = null;
+    const end = h("p", { class: "sheet-end" });
+    const watcher = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || !more) return;
+      more();
+      watcher.unobserve(end);
+      watcher.observe(end);
+    }, { root: pane, rootMargin: "800px 0px" });
+    const say = (text) => {
+      status.textContent = text;
+      pane.replaceChildren(status);
+    };
+    function setZoom(next) {
+      if (!ZOOMS2[next] || !table) return;
+      zoom = next;
+      table.style.zoom = ZOOMS2[zoom];
+      frame.showZoom(ZOOMS2[zoom], zoom === 0, zoom === ZOOMS2.length - 1);
+    }
+    function ask(message, transfer = []) {
+      return new Promise((resolve, reject) => {
+        const timer2 = setTimeout(() => {
+          worker.terminate();
+          reject(new Error(t("This file takes too long to show. Download it to open it.")));
+        }, PATIENCE_MS);
+        const failed = () => {
+          clearTimeout(timer2);
+          reject(new Error(t("This file cannot be shown. Download it to open it.")));
+        };
+        worker.onerror = failed;
+        worker.onmessage = ({ data }) => {
+          if (data.failed) {
+            failed();
+            return;
+          }
+          clearTimeout(timer2);
+          resolve(data);
+        };
+        worker.postMessage(message, transfer);
+      });
+    }
+    function cellOf(cell) {
+      const text = cell.room ? h("span", { class: "sheet-text" }, cell.text) : cell.text;
+      if (cell.room) text.style.maxWidth = `${cell.room - 9}px`;
+      const td = h("td", { class: [cell.align && `sheet-${cell.align}`, cell.wrap && "sheet-wrap"].filter(Boolean).join(" ") || null, colSpan: cell.columns, rowSpan: cell.rows, title: cell.text.length > 20 ? cell.text : null }, text);
+      if (cell.fill) {
+        td.style.backgroundColor = cell.fill;
+        td.style.color = inkOn(cell.fill);
+      }
+      return td;
+    }
+    function rowOf(row) {
+      const tr = h("tr", {}, h("th", { scope: "row" }, String(row.number)), row.cells.map(cellOf));
+      tr.style.height = `${row.height}px`;
+      return tr;
+    }
+    function draw(sheet) {
+      if (!sheet.rows.length) {
+        table = null;
+        more = null;
+        say(t("This sheet is empty."));
+        return;
+      }
+      const width = (px) => {
+        const col = h("col");
+        col.style.width = `${px}px`;
+        return col;
+      };
+      const body = h("tbody");
+      table = h(
+        "table",
+        { class: "sheet" },
+        h("colgroup", {}, width(48), sheet.columns.map((c) => width(c.width))),
+        h("thead", {}, h("tr", {}, h("td"), sheet.columns.map((c) => h("th", { scope: "col" }, c.name)))),
+        body
+      );
+      table.style.width = `${48 + sheet.columns.reduce((sum, c) => sum + c.width, 0)}px`;
+      let shown = 0;
+      more = () => {
+        body.append(...sheet.rows.slice(shown, shown + PIECE).map(rowOf));
+        shown += PIECE;
+        if (shown < sheet.rows.length) return;
+        more = null;
+        const [rows, columns] = [sheet.moreRows.toLocaleString("en"), sheet.moreColumns];
+        end.textContent = sheet.moreRows && sheet.moreColumns ? t("Only the first {rows} rows and {columns} columns are shown. Download the file to see the rest.", { rows, columns }) : sheet.moreRows ? t("Only the first {rows} rows are shown. Download the file to see the rest.", { rows }) : sheet.moreColumns ? t("Only the first {columns} columns are shown. Download the file to see the rest.", { columns }) : "";
+      };
+      end.textContent = "";
+      more();
+      pane.replaceChildren(table, end);
+      pane.scrollTo(0, 0);
+      setZoom(zoom);
+      watcher.unobserve(end);
+      watcher.observe(end);
+    }
+    let wanted = null;
+    async function open(tab) {
+      if (wanted === tab) return;
+      wanted = tab;
+      for (const other of tabs.children) {
+        const chosen2 = other === tab;
+        other.setAttribute("aria-selected", String(chosen2));
+        other.tabIndex = chosen2 ? 0 : -1;
+      }
+      tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+      asking = asking.then(async () => {
+        if (closed || wanted !== tab) return;
+        const { sheet } = await ask({ name: tab.textContent });
+        if (!closed && wanted === tab) draw(sheet);
+      }).catch((error) => {
+        if (!closed) say(error.message);
+      });
+    }
+    let asking = Promise.resolve();
+    tabs.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      const all = [...tabs.children];
+      const at2 = all.indexOf(wanted);
+      const next = all[{ ArrowLeft: at2 - 1, ArrowRight: at2 + 1, Home: 0, End: all.length - 1 }[e.key]];
+      if (!next) return;
+      e.preventDefault();
+      open(next);
+      next.focus();
+    });
+    (async () => {
+      try {
+        const file = await fetchFile(url);
+        if (closed) return;
+        worker = new Worker(new URL("js/sheet-worker.js", document.baseURI), { type: "module" });
+        const { names, text } = await ask({ file, table: onText && (name.replace(/\.[^.]+$/, "") || name) }, [file]);
+        if (closed) return;
+        onText?.(text);
+        if (!names.length) {
+          say(t("This sheet is empty."));
+          return;
+        }
+        tabs.append(...names.map((sheet) => h("button", { type: "button", class: "sheet-tab", role: "tab", "aria-selected": "false", tabindex: "-1", onclick: (e) => open(e.currentTarget) }, sheet)));
+        open(tabs.firstElementChild);
+      } catch (error) {
+        if (!closed) say(error.message);
+      }
+    })();
+    return { element, close() {
+      closed = true;
+      watcher.disconnect();
+      worker?.terminate();
+    } };
+  }
+
+  // public/js/document-viewer.js
+  var ZOOMS3 = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+  var HTML = "http://www.w3.org/1999/xhtml";
+  var TAGS2 = {
+    [HTML]: "a article br col colgroup div footer header img li ol p section span style sub sup table tbody td th tr ul wbr",
+    "http://www.w3.org/2000/svg": "svg g rect ellipse line image foreignObject",
+    "http://www.w3.org/1998/Math/MathML": "math mfrac mi mn mo mover mroot mrow ms mspace msqrt mstyle msub msubsup msup mtable mtd mtext mtr munder munderover"
+  };
+  var ALLOWED = Object.fromEntries(Object.entries(TAGS2).map(([ns, tags2]) => [ns, new Set(tags2.split(" "))]));
+  var PROPERTIES = /* @__PURE__ */ new Set(["colSpan", "rowSpan", "id", "lang", "title"]);
+  var library2 = null;
+  var withFallback = (css) => css.replace(/(font-family\s*:\s*)([^;}]+)/gi, "$1$2, system-ui, sans-serif");
+  function safeElement(page) {
+    const make = (given) => {
+      if (given === null || given === void 0) return page.createTextNode("");
+      if (typeof given !== "object") return page.createTextNode(String(given));
+      if (given.nodeType) return given;
+      const { ns = HTML, tagName, className, style, children = [], ...rest } = given;
+      const nodes = () => (children ?? []).filter((c) => c !== null && c !== void 0).map(make);
+      if (tagName === "#comment") return page.createComment("");
+      if (tagName === "#fragment" || !ALLOWED[ns]?.has(tagName)) {
+        const loose = page.createDocumentFragment();
+        if (tagName === "#fragment") loose.append(...nodes());
+        return loose;
+      }
+      const element = page.createElementNS(ns, tagName);
+      if (className) element.setAttribute("class", className);
+      if (typeof style === "string") element.setAttribute("style", withFallback(style));
+      else if (style) {
+        Object.assign(element.style, style);
+        if (element.style.fontFamily) element.style.fontFamily += ", system-ui, sans-serif";
+      }
+      for (const [key, value] of Object.entries(rest)) if (value !== void 0 && PROPERTIES.has(key)) element[key] = value;
+      if (tagName === "a") {
+        const href = String(rest.href ?? "");
+        if (LINK.test(href)) Object.assign(element, { href, target: "_blank", rel: "noopener noreferrer" });
+        else if (/^#./.test(href)) element.href = href;
+      }
+      if (tagName === "img") {
+        element.addEventListener("error", () => {
+          const box = page.createElement("span");
+          box.className = "missing";
+          box.style.cssText = element.style.cssText;
+          element.replaceWith(box);
+        });
+      }
+      if (tagName === "style") element.textContent = withFallback(children.join(""));
+      else element.append(...nodes());
+      return element;
+    };
+    return make;
+  }
+  function documentViewer(url, name) {
+    const viewer = viewerFrame(name, (step2) => setZoom(zoom + step2));
+    const { element, pane, status, onKey } = viewer;
+    pane.classList.add("document-pane");
+    const frame = h("iframe", { class: "document-frame", title: name, src: source.documentFrame, sandbox: "allow-same-origin allow-popups allow-popups-to-escape-sandbox" });
+    const loaded = new Promise((resolve) => {
+      frame.addEventListener("load", resolve, { once: true });
+    });
+    pane.append(frame);
+    let zoom = 2;
+    let closed = false;
+    let pages = null;
+    let widest = 0;
+    function show() {
+      if (!pages) return;
+      pages.style.zoom = Math.min(1, frame.contentDocument.documentElement.clientWidth / widest) * ZOOMS3[zoom];
+      viewer.showZoom(ZOOMS3[zoom], zoom === 0, zoom === ZOOMS3.length - 1);
+    }
+    function setZoom(next) {
+      if (ZOOMS3[next] && pages) {
+        zoom = next;
+        show();
+      }
+    }
+    const resizer2 = new ResizeObserver(show);
+    (async () => {
+      try {
+        library2 ??= import(new URL("vendor/office/docx.mjs", document.baseURI).href).catch((error) => {
+          library2 = null;
+          throw error;
+        });
+        const [{ renderAsync }, file] = await Promise.all([library2, fetchFile(url), loaded]);
+        if (closed) return;
+        const page = frame.contentDocument;
+        page.documentElement.lang = "";
+        page.documentElement.style.setProperty("--around", getComputedStyle(pane).backgroundColor);
+        const [styles, body] = [page.createElement("div"), page.createElement("div")];
+        page.body.append(styles, body);
+        await renderAsync(file, body, styles, {
+          h: safeElement(page),
+          useBase64URL: true,
+          ignoreFonts: true,
+          ignoreLastRenderedPageBreak: false,
+          renderAltChunks: false,
+          renderComments: false,
+          renderChanges: false
+        });
+        if (closed) return;
+        if (!body.textContent.trim() && !body.querySelector("img, svg")) throw new Error("nothing to show");
+        status.remove();
+        frame.classList.add("ready");
+        widest = Math.max(...[...body.querySelectorAll("section")].map((section) => section.offsetWidth)) + 32;
+        pages = body;
+        show();
+        resizer2.observe(frame);
+        page.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            element.closest("dialog")?.close();
+          } else onKey(e);
+        });
+        pane.tabIndex = -1;
+        if (document.activeElement === pane) frame.focus();
+      } catch (error) {
+        if (closed) return;
+        frame.remove();
+        status.textContent = error.shown ? error.message : t("This file cannot be shown. Download it to open it.");
+      }
+    })();
+    return { element, close() {
+      closed = true;
+      resizer2.disconnect();
+    } };
+  }
+
   // public/js/image-viewer.js
-  var ZOOMS2 = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
+  var ZOOMS4 = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
   function imageViewer(url, name) {
     const frame = viewerFrame(name, (step2) => step2 > 0 ? zoomTo(levels().find((z) => z > scale + 1e-3)) : zoomTo(levels().findLast((z) => z < scale - 1e-3)));
     const { element, pane, status, where } = frame;
@@ -5483,7 +5948,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     let fitted = true;
     let closed = false;
     const fit = () => Math.min(1, (pane.offsetWidth - 32) / img.naturalWidth, (pane.offsetHeight - 32) / img.naturalHeight);
-    const levels = () => [.../* @__PURE__ */ new Set([...ZOOMS2, fit()])].sort((a, b) => a - b);
+    const levels = () => [.../* @__PURE__ */ new Set([...ZOOMS4, fit()])].sort((a, b) => a - b);
     function show() {
       img.style.width = `${Math.max(1, Math.round(img.naturalWidth * scale))}px`;
       img.style.height = `${Math.max(1, Math.round(img.naturalHeight * scale))}px`;
@@ -5620,18 +6085,40 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (c.status === "done") return c.reason === "auto-closed" ? t("Closed automatically after {days} days without a reply from {who}.", { days: autoDoneDays, who }) : t("Marked done {time} ago.", { time });
     return c.reason === "manual" ? t("Moved here by you. No reply expected.") : t("Automated mail. No reply expected.");
   }
+  var VIEWERS = { pdf: pdfViewer, image: imageViewer, sheet: sheetViewer, table: sheetViewer, document: documentViewer };
+  function copyButton() {
+    let text = "";
+    let timer2 = null;
+    const said = h("span", { class: "sr", role: "status" });
+    const show = (name, label) => button.replaceChildren(icon(name), label);
+    const button = h("button", { type: "button", class: "preview-copy", disabled: true, onclick: () => {
+      const done = copyText(text);
+      show(done ? "done" : "copy", done ? t("Copied") : t("Could not copy"));
+      said.textContent = button.textContent;
+      clearTimeout(timer2);
+      timer2 = setTimeout(() => {
+        show("copy", t("Copy"));
+        said.textContent = "";
+      }, 2e3);
+    } });
+    show("copy", t("Copy"));
+    return { elements: [said, button], ready(all) {
+      text = all;
+      button.disabled = !all;
+    } };
+  }
   async function preview(ref, a) {
     const url = source.previewUrl(ref, a.index);
     let body;
-    let viewer = null;
-    if (a.type === "application/pdf") viewer = pdfViewer(url, a.name);
-    else if (a.type.startsWith("image/")) viewer = imageViewer(url, a.name);
+    const copy2 = a.preview === "text" || a.preview === "table" ? copyButton() : null;
+    const viewer = VIEWERS[a.preview]?.(url, a.name, copy2?.ready);
     if (viewer) body = viewer.element;
     else {
       body = h("pre", { class: "preview-text" }, t("Loading…"));
       fetch(url).then((r) => r.ok ? r.text() : Promise.reject(new Error(t("This file cannot be shown.")))).then((text) => {
         body.textContent = text.length > PREVIEW_TEXT_BYTES ? `${text.slice(0, PREVIEW_TEXT_BYTES)}
 …` : text;
+        copy2.ready(text);
       }, (e) => {
         body.textContent = e.message;
       });
@@ -5639,16 +6126,17 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     openDialog({
       title: a.name,
       wide: true,
-      kind: viewer ? "viewer-preview" : "",
-      cancel: t("Close"),
+      kind: viewer ? `viewer-preview ${a.preview === "table" ? "sheet" : a.preview}-preview` : "",
       onClose: () => viewer?.close(),
-      body: [body, h("a", { class: "preview-download", href: source.attachmentUrl(ref, a.index), download: a.name }, t("Download ({size})", { size: fileSize(a.size) }))]
+      body,
+      notice: ["sheet", "table", "document"].includes(a.preview) ? t("This is only a preview. Layout and content may look different; open the real file for accuracy.") : null,
+      tools: [...copy2?.elements ?? [], h("a", { class: "preview-download", href: source.attachmentUrl(ref, a.index), download: a.name }, icon("download"), t("Download ({size})", { size: fileSize(a.size) }))]
     });
   }
   function attachmentCard(ref, a) {
     const { kind, label } = fileKind(a.name, a.type);
     const typeIcon = () => h("span", { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind]));
-    const square = a.preview && a.type.startsWith("image/") ? h("span", { class: "file-thumb" }, h("img", { src: source.previewUrl(ref, a.index), alt: "", loading: "lazy", decoding: "async", onerror: () => square.replaceWith(typeIcon()) })) : typeIcon();
+    const square = a.preview === "image" ? h("span", { class: "file-thumb" }, h("img", { src: source.previewUrl(ref, a.index), alt: "", loading: "lazy", decoding: "async", onerror: () => square.replaceWith(typeIcon()) })) : typeIcon();
     const what = [square, h("span", { class: "attachment-text" }, h("span", { class: "attachment-name" }, a.name), h("small", {}, [label, fileSize(a.size)].filter(Boolean).join(" · ")))];
     const file = { href: source.attachmentUrl(ref, a.index), download: a.name, title: t("Download {name}", { name: a.name }), "aria-label": t("Download {name}", { name: a.name }) };
     return h("li", { class: "attachment" }, a.preview ? [h("button", { type: "button", class: "attachment-main", title: t("Preview {name}", { name: a.name }), "aria-label": t("Preview {name}", { name: a.name }), onclick: () => preview(ref, a) }, what), h("a", { ...file, class: "attachment-get" }, t("Download"))] : h("a", { ...file, class: "attachment-main only" }, what, h("span", { class: "attachment-get" }, t("Download"))));
@@ -5665,7 +6153,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       this.snoozeButton = h("button", { type: "button", "aria-haspopup": "true", onclick: () => snoozeMenu(this.snoozeButton, (until) => this.onMove(this.data, "snoozed", until)) }, icon("snooze"), t("Snooze"));
       this.tagButton = h("button", { type: "button", class: "tag-button", "aria-haspopup": "dialog", onclick: () => this.onPickTags(this.tagButton, this.data) }, icon("tag"), t("Tags"));
       this.folderButton = h("button", { type: "button", class: "tag-button folder-button", "aria-haspopup": "dialog", title: t("Move to a folder"), onclick: () => this.onPickFolder(this.folderButton, this.data) });
-      this.moreButton = h("button", { type: "button", class: "icon-button more-actions", title: t("More actions"), "aria-label": t("More actions"), "aria-haspopup": "true", onclick: () => this.#more() }, icon("more"));
+      this.moreButton = h("button", { type: "button", class: "more-actions", title: t("More actions"), "aria-label": t("More actions"), "aria-haspopup": "true", onclick: () => this.#more() }, icon("more"));
       this.scheduled = h("div", { class: "scheduled-notes", role: "status", hidden: true });
       this.list = h("ol", { class: "turns" });
       this.answerArea = h("div", { class: "answer" });
@@ -6217,7 +6705,7 @@ ${rhythm}` : rhythm;
   }
   var placeholder = (text) => h("p", { class: "placeholder" }, text);
   var pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  var PATIENCE_MS = 1e3;
+  var PATIENCE_MS2 = 1e3;
   function fill2(content) {
     app.ui.reading.removeAttribute("aria-busy");
     app.ui.reading.replaceChildren(content);
@@ -6252,7 +6740,7 @@ ${rhythm}` : rhythm;
     reading.setAttribute("aria-busy", "true");
     const slow = setTimeout(() => {
       if (current()) fill2(placeholder(t("Loading…")));
-    }, PATIENCE_MS);
+    }, PATIENCE_MS2);
     try {
       const data = open.id ? await api("GET", `conversations/${open.id}`) : await loadSingle(open);
       if (!current()) return;
@@ -6261,7 +6749,7 @@ ${rhythm}` : rhythm;
       view.update(data);
       view.showScheduled(app.scheduled.items);
       reading.append(view.element);
-      await Promise.race([view.ready(), pause(PATIENCE_MS)]);
+      await Promise.race([view.ready(), pause(PATIENCE_MS2)]);
       if (!current()) return;
       swapIn(view.element);
       view.title.focus({ preventScroll: true });

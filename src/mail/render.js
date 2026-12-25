@@ -102,6 +102,10 @@ export function frameDocument(parsed, { allowImages = false } = {}) {
   };
 }
 
+const DOCUMENT_STYLE = readFileSync(new URL('../../public/css/document-frame.css', import.meta.url), 'utf8');
+/** The empty page a Word file is drawn into (public/js/document-viewer.js). */
+export const documentFrame = `<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><style>${DOCUMENT_STYLE}</style></head><body></body></html>`;
+
 /** No script-src and no allow-scripts: nothing in a mail can run, even if cleaning missed something. */
 export const framePolicy = (allowImages) => [
   "default-src 'none'", "style-src 'unsafe-inline'", `img-src data:${allowImages ? ' https: http:' : ''}`,

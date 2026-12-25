@@ -10,6 +10,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { isDeepStrictEqual } from 'node:util';
 import { _electron } from 'playwright-core';
 import { startMailServer, deliver, PASSWORD } from '../tools/greenmail.js';
+import { cell, docx, link, paragraph, picture, xlsx } from '../tools/office.js';
 import { desktopDataDir } from '../tools/desktop-dev.js';
 
 const ANN = 'ann@team.test';
@@ -808,13 +809,31 @@ test('each list keeps the order chosen in it, after another tab and after a relo
 });
 
 test('the mail server\'s folders are listed small under the categories; delete goes to Trash', async () => {
-  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Throw away', text: 'x', attachments: [{ filename: 'a.txt', content: 'first file' }, { filename: 'b.txt', content: 'second' }] });
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Throw away', text: 'x', attachments: [{ filename: 'a.txt', content: 'first file' }, { filename: 'b.txt', content: 'second' }, { filename: 'page.html', content: '<h1>Title</h1>\n<script>globalThis.hacked = 1</script>', contentType: 'text/html' }] });
   await page.getByRole('button', { name: 'Fetch new mail' }).click();
   await page.locator('nav .folder-list').getByRole('link', { name: /^Inbox( \d|$)/ }).waitFor();
   await page.getByRole('link', { name: /Throw away/ }).click();
 
   await page.getByRole('button', { name: 'Preview a.txt' }).click();
   await page.locator('.preview-text', { hasText: 'first file' }).waitFor();
+  await buttonsOnTop('text');
+  // The copy is caught before the system's clipboard: that belongs to whoever sits at this computer.
+  await page.evaluate(() => { document.execCommand = () => { const data = new DataTransfer(); document.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, cancelable: true })); globalThis.copied = data.getData('text/plain'); return true; }; });
+  const copy = page.locator('.preview-copy');
+  const [copyBox, downloadBox] = [await copy.boundingBox(), await page.locator('.preview-download').boundingBox()];
+  assert.ok(copyBox.x + copyBox.width < downloadBox.x && copyBox.height === downloadBox.height, 'Copy stands before Download');
+  const width = await copy.evaluate((e) => e.offsetWidth); // not its box: that is a little smaller while pressed
+  await copy.click();
+  assert.deepEqual([await copy.textContent(), await page.evaluate(() => globalThis.copied)], ['Copied', 'first file']);
+  assert.equal(await copy.evaluate((e) => e.offsetWidth), width, 'nothing moves');
+  await page.evaluate(() => { delete document.execCommand; });
+  assert.equal(await page.locator('.preview-text').evaluate((e) => e.offsetHeight), 320, 'a short text does not make a tiny window');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
+  await page.locator('dialog[open]').waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Preview page.html' }).click();
+  await page.locator('.preview-text', { hasText: '<h1>Title</h1>' }).waitFor();
+  assert.deepEqual([await page.locator('.preview-text *').count(), await page.evaluate(() => globalThis.hacked)], [0, undefined], 'code is shown as it is written, never run');
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Close', 'not Download: Enter would save the file');
   await page.getByRole('button', { name: 'Close' }).click();
   assert.match(await page.getByRole('link', { name: /Download all/ }).getAttribute('href'), /\/api\/mail\/attachments\?/);
 
@@ -828,6 +847,18 @@ test('the mail server\'s folders are listed small under the categories; delete g
   assert.equal(await page.getByRole('link', { name: /Throw away/ }).count(), 0);
   await page.evaluate(() => { location.hash = '#/all'; });
 });
+
+/** The open preview has Download, then ×, at the right of its title, and no buttons under the file. */
+async function buttonsOnTop(name) {
+  const dialog = page.locator('dialog[open]');
+  await page.waitForTimeout(400); // the dialog has opened
+  const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head .icon-button'].map((s) => dialog.locator(s).boundingBox()));
+  assert.ok(download.x + download.width < x.x && Math.abs(x.x + x.width - head.x - head.width) < 2 && x.y + x.height <= head.y + head.height + 1, `${name}: Download and × at the top right`);
+  assert.equal(await dialog.locator('.dialog-actions').count(), 0);
+  const strip = await dialog.locator('.dialog-notice').evaluateAll((all) => all.map((e) => { const [box, outer] = [e.getBoundingClientRect(), e.closest('dialog').getBoundingClientRect()]; const [above, below] = [e.previousElementSibling, e.nextElementSibling]; return [box.left - outer.left, outer.right - box.right].every((gap) => gap <= 2) && above.matches('.dialog-head') && above.getBoundingClientRect().bottom <= box.top && box.bottom <= below.getBoundingClientRect().top && e.textContent.startsWith('This is only a preview.'); }));
+  assert.deepEqual(strip, ['excel', 'csv', 'word'].includes(name) ? [true] : [], `${name}: the strip that says it is only a preview`);
+  await page.screenshot({ path: path.join(import.meta.dirname, `../../test-results/preview-${name}.png`) });
+}
 
 /** A plain grey PNG of this size. */
 function greyPng(width, height) {
@@ -854,7 +885,7 @@ test('one click on a previewed picture zooms in where it was clicked, the next o
 
   await page.getByRole('button', { name: 'Preview big.png' }).click();
   await page.getByText('3000 × 2000 pixels').waitFor();
-  await page.waitForTimeout(400); // the dialog has opened
+  await buttonsOnTop('picture');
   const fitted = await zoom();
   assert.notEqual(fitted, '100%');
   assert.equal(await cursor(), 'zoom-in');
@@ -881,6 +912,274 @@ test('one click on a previewed picture zooms in where it was clicked, the next o
   await img.click();
   assert.equal(await zoom(), '200%', 'a small picture grows past its real size');
   await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
+});
+
+/** A PDF with a page of each of these sizes ([width, height] in points), its number written large on it. */
+function pdfOf(sizes) {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count ${sizes.length} /Kids [${sizes.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}] >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'];
+  sizes.forEach(([width, height], i) => {
+    const drawing = `0.33 0.23 0.99 rg 0 ${height - 60} ${width} 60 re f 0.04 0.15 0.25 rg BT /F 160 Tf 60 ${height / 2 - 60} Td (${i + 1}) Tj ET`;
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`, `<< /Length ${drawing.length} >>\nstream\n${drawing}\nendstream`);
+  });
+  let file = '%PDF-1.4\n';
+  const places = objects.map((object, i) => { const at = file.length; file += `${i + 1} 0 obj\n${object}\nendobj\n`; return at; });
+  const table = file.length;
+  file += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${places.map((at) => `${String(at).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`;
+  return Buffer.from(file, 'latin1');
+}
+
+test('a PDF opens wide with its pages small at the side: a click or the arrow keys go to a page, and the strip can be hidden', async () => {
+  const [slide, a4] = [[960, 540], [595, 842]];
+  const long = `${'Offer for the client '.repeat(12)}.pdf`;
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Slides to read', text: 'x', attachments: [
+    { filename: long, content: pdfOf([slide, slide, a4, a4, slide, slide, slide, slide, slide]), contentType: 'application/pdf' }, { filename: 'one.pdf', content: pdfOf([a4]), contentType: 'application/pdf' }] });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.evaluate(() => { location.hash = '#/new'; });
+  await page.getByRole('link', { name: /Slides to read/ }).click();
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1800, height: 1000 });
+
+  const dialog = page.locator('dialog[open]');
+  const thumbs = dialog.locator('.pdf-thumb');
+  const where = () => dialog.locator('.viewer-where').textContent();
+  const marked = () => dialog.locator('.pdf-thumb[aria-current]').allTextContents();
+  const width = (n) => dialog.locator('.pdf-page').nth(n - 1).evaluate((e) => e.offsetWidth);
+  /** How far the page's top is from the top of the pane, and whether it is drawn at the size of its box. */
+  const top = (n) => dialog.locator('.pdf-page').nth(n - 1).evaluate((e) => Math.round(e.getBoundingClientRect().top - e.parentElement.getBoundingClientRect().top));
+  const sharp = (n) => dialog.locator('.pdf-page').nth(n - 1).evaluate((e) => { const c = e.querySelector('canvas'); return !!c && Math.abs(c.width / devicePixelRatio - e.offsetWidth) < 3; });
+  const picture = (name) => page.screenshot({ path: path.join(import.meta.dirname, `../../test-results/pdf-${name}.png`) });
+  const close = async () => { await dialog.getByRole('button', { name: 'Close' }).click(); await dialog.waitFor({ state: 'detached' }); };
+
+  await page.locator('.attachment', { hasText: 'Offer for' }).getByRole('button').click();
+  await thumbs.nth(8).waitFor();
+  assert.equal(await thumbs.count(), 9);
+  assert.equal(await where(), 'Page 1 of 9');
+  await settles(() => sharp(1), true);
+  await settles(() => thumbs.nth(0).locator('canvas').count(), 1, 'the small pages are drawn');
+  await page.waitForTimeout(400); // the dialog has opened
+  assert.equal(await dialog.evaluate((e) => e.offsetWidth), 1600);
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'viewer-pane', 'the keyboard scrolls the pages, Enter does not download');
+  const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head .icon-button'].map((s) => dialog.locator(s).boundingBox()));
+  assert.ok(download.x + download.width < x.x && x.x + x.width <= head.x + head.width + 1 && x.y + x.height <= head.y + head.height + 1, 'Download, then ×, at the top right, however long the name');
+  const lines = await thumbs.evaluateAll((els) => els.map((e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom, e.lastChild.getBoundingClientRect().bottom]));
+  assert.ok(lines.every(([, bottom, number], i) => number <= bottom && (!i || lines[i - 1][1] <= lines[i][0])), 'each small page has its own place, with its number under it');
+  await picture('light');
+
+  // A page picked in the strip stays at the top while the pages above it turn out to have other sizes.
+  await thumbs.nth(5).click();
+  assert.equal(await where(), 'Page 6 of 9');
+  await settles(() => sharp(6), true);
+  await settles(() => sharp(5), true);
+  const offset = await top(6);
+  assert.ok(offset >= 0 && offset < 30, `page 6 is at the top: ${offset}`);
+  assert.deepEqual(await marked(), ['6']);
+  assert.ok(await width(5) > 1300, 'a landscape page fills the window');
+  await thumbs.nth(8).click();
+  assert.equal(await where(), 'Page 9 of 9', 'the last page too, though it cannot reach the top');
+  await settles(() => dialog.locator('.pdf-page').nth(0).locator('canvas').count(), 0, 'pages far away give their memory back');
+  await page.keyboard.press('Home');
+  assert.deepEqual([await where(), await marked()], ['Page 1 of 9', ['1']]);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  assert.deepEqual([await where(), await marked()], ['Page 3 of 9', ['3']]);
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Page 3');
+  await settles(() => sharp(3), true);
+  const upright = await width(3);
+  assert.ok(upright > 700 && upright < 950, `an upright page opens about as wide as before: ${upright}`);
+  assert.ok(Math.abs(await top(3)) < 30);
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.waitForTimeout(300);
+  await picture('dark');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await dialog.locator('.viewer-pane').hover();
+  await page.mouse.wheel(0, 3000);
+  await settles(async () => (await marked())[0] !== '3', true, 'scrolling moves the mark');
+
+  // Zooming while pages are being drawn leaves none at the old size.
+  await thumbs.nth(1).click();
+  const narrow = await width(2);
+  await dialog.getByRole('button', { name: 'Zoom in' }).click();
+  await dialog.getByRole('button', { name: 'Zoom in' }).click();
+  await settles(() => sharp(2), true);
+  assert.ok(Math.abs(await width(2) / narrow - 1.5) < 0.01);
+  await dialog.getByRole('button', { name: 'Zoom out' }).click();
+  await dialog.getByRole('button', { name: 'Zoom out' }).click();
+
+  const toggle = dialog.getByRole('button', { name: 'Page thumbnails' });
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.ok(await width(2) > narrow + 100, 'the pages take the room of the strip');
+  assert.equal(await where(), 'Page 2 of 9');
+  await settles(() => sharp(2), true);
+  await close();
+  await page.locator('.attachment', { hasText: 'Offer for' }).getByRole('button').click();
+  await settles(() => sharp(1), true);
+  assert.equal(await dialog.locator('.pdf-strip').isVisible(), false, 'remembered');
+  await toggle.click();
+  assert.equal(await thumbs.nth(0).isVisible(), true);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await settles(() => sharp(1), true, 'drawn again for a smaller window');
+  assert.ok(await top(1) >= 14, 'the space above the first page stays');
+  await page.waitForTimeout(300);
+  await picture('small');
+  await page.setViewportSize({ width: 480, height: 800 });
+  await settles(() => sharp(1), true);
+  assert.equal(await dialog.locator('.pdf-strip').isVisible() || await toggle.isVisible(), false, 'no room for the strip');
+  await page.waitForTimeout(300);
+  await picture('phone');
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  await close();
+
+  await page.getByRole('button', { name: 'Preview one.pdf' }).click();
+  await settles(() => sharp(1), true);
+  assert.equal(await dialog.locator('.pdf-strip').isVisible() || await toggle.isVisible(), false, 'one page: nowhere to go');
+  await close();
+  await page.setViewportSize(size ?? { width: 1280, height: 800 });
+});
+
+test('a CSV file opens as a grid with its values as they are written, also from older Thai Excel; Copy copies the file', async () => {
+  const text = 'รหัส;ชื่อ;Net pay;Card\r\n00123;"ใจดี; สมชาย";9,876.50;1101700200301\r\n00124;<b>Kim</b>;12,000.00;1101700200302\r\n';
+  const thai = Buffer.from([...text].map((c) => (c >= '\u0e01' ? c.charCodeAt(0) - 0xe00 + 0xa0 : c.charCodeAt(0)))); // windows-874
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'CSV to read', text: 'x', attachments: [{ filename: 'staff.csv', content: thai, contentType: 'application/vnd.ms-excel' }] });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.evaluate(() => { location.hash = '#/new'; });
+  await page.getByRole('link', { name: /CSV to read/ }).click();
+  await page.getByRole('button', { name: 'Preview staff.csv' }).click();
+  const dialog = page.locator('dialog[open]');
+  await dialog.getByText('00123').waitFor();
+  await buttonsOnTop('csv');
+  const line = (n) => dialog.locator('.sheet tbody tr').nth(n - 1).locator('td').allTextContents();
+  assert.deepEqual(await line(1), ['รหัส', 'ชื่อ', 'Net pay', 'Card']);
+  assert.deepEqual(await line(2), ['00123', 'ใจดี; สมชาย', '9,876.50', '1101700200301']);
+  assert.deepEqual(await line(3), ['00124', '<b>Kim</b>', '12,000.00', '1101700200302']);
+  await page.evaluate(() => { document.execCommand = () => { const data = new DataTransfer(); document.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, cancelable: true })); globalThis.copied = data.getData('text/plain'); return true; }; }); // not the system's clipboard
+  await dialog.locator('.preview-copy').click();
+  assert.equal(await page.evaluate(() => { delete document.execCommand; return globalThis.copied; }), text);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+});
+
+test('an Excel file opens as a grid with its sheets as tabs; long sheets fill while scrolling', async () => {
+  const many = Array.from({ length: 5200 }, (_, i) => `<row r="${i + 1}">${cell(`A${i + 1}`, `EMP-${1000 + i}`)}${cell(`B${i + 1}`, `Employee number ${i + 1}`)}${cell(`C${i + 1}`, 15000 + i, { format: 1 })}${cell(`D${i + 1}`, 46023 + i % 300, { format: 2 })}</row>`).join('');
+  const file = await xlsx([
+    { name: 'Summary', before: '<cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="4" width="14" customWidth="1"/></cols>',
+      rows: `<row r="1">${cell('A1', 'Payroll report for December 2026, all branches')}</row><row r="3">${['Branch', 'Employees', 'Net pay', 'Pay date'].map((v, i) => cell(`${'ABCD'[i]}3`, v, { fill: 1 })).join('')}</row><row r="4">${cell('A4', 'สำนักงานใหญ่')}${cell('B4', 412)}${cell('C4', 9876543.21, { format: 1 })}${cell('D4', 46381, { format: 2 })}</row><row r="5">${cell('A5', '<b>Rayong</b>')}${cell('B5', 88)}${cell('C5', 1234567.5, { format: 1 })}${cell('D5', 46381, { format: 3 })}</row>` },
+    { name: 'Employees', rows: many }, { name: 'Notes for us', hidden: true, rows: '' }, { name: 'Blank', rows: '' },
+  ], { formats: [0, 4, 14, '[$-1070000]d/mm/yyyy;@'] });
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Excel to read', text: 'x', attachments: [{ filename: 'payroll.xlsx', content: file, contentType: 'application/octet-stream' }, { filename: 'slides.pptx', content: Buffer.from('PK\x03\x04') }] });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.evaluate(() => { location.hash = '#/new'; });
+  await page.getByRole('link', { name: /Excel to read/ }).click();
+  assert.equal(await page.locator('.attachment', { hasText: 'slides.pptx' }).getByRole('button').count(), 0, 'PowerPoint is only a download');
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.getByRole('button', { name: 'Preview payroll.xlsx' }).click();
+  const dialog = page.locator('dialog[open]');
+  await dialog.getByRole('cell', { name: 'Branch', exact: true }).waitFor();
+  await buttonsOnTop('excel');
+  assert.equal(await dialog.evaluate((e) => e.offsetWidth), 1600);
+  const line = (n) => dialog.locator('.sheet tbody tr').nth(n - 1).locator('td').allTextContents();
+  assert.deepEqual(await dialog.getByRole('tab').allTextContents(), ['Summary', 'Employees', 'Blank'], 'a hidden sheet stays hidden');
+  assert.deepEqual(await line(4), ['สำนักงานใหญ่', '412', '9,876,543.21', '25/12/2026']);
+  assert.deepEqual(await line(5), ['<b>Rayong</b>', '88', '1,234,567.50', '25/12/2569']);
+  assert.equal(await dialog.locator('.sheet b').count(), 0);
+  assert.deepEqual(await dialog.getByRole('cell', { name: 'Branch', exact: true }).evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]), ['rgb(31, 58, 95)', 'rgb(255, 255, 255)']);
+  assert.ok(await dialog.locator('.sheet-text').first().evaluate((e) => e.scrollWidth <= e.clientWidth), 'a title runs on over the empty cells after it');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(import.meta.dirname, '../../test-results/preview-excel-dark.png') });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+
+  await dialog.getByRole('tab', { name: 'Summary' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await dialog.getByText('EMP-1000').waitFor();
+  assert.equal(await dialog.getByRole('tab', { selected: true }).textContent(), 'Employees');
+  const drawn = () => dialog.locator('.sheet tbody tr').count();
+  assert.ok(await drawn() < 1000, 'not all at once');
+  const pane = dialog.locator('.sheet-pane');
+  await pane.evaluate((e) => e.scrollTo(0, 3000));
+  await page.waitForTimeout(300);
+  const [head, corner] = await pane.evaluate((e) => [e.querySelector('thead th').getBoundingClientRect().top - e.getBoundingClientRect().top, e.scrollTop]);
+  assert.ok(corner > 2500 && Math.abs(head) < 2, 'the column letters stay in view');
+  await page.screenshot({ path: path.join(import.meta.dirname, '../../test-results/preview-excel-long.png') });
+  for (let i = 0; i < 60 && await drawn() < 5000; i += 1) { await pane.evaluate((e) => e.scrollTo(0, e.scrollHeight)); await page.waitForTimeout(50); }
+  assert.equal(await drawn(), 5000);
+  await dialog.getByText('Only the first 5,000 rows are shown.').waitFor();
+  await dialog.getByRole('tab', { name: 'Blank' }).click();
+  await dialog.getByText('This sheet is empty.').waitFor();
+  await dialog.getByRole('tab', { name: 'Summary' }).click();
+  const width = () => dialog.locator('.sheet').evaluate((e) => e.getBoundingClientRect().width);
+  await dialog.getByRole('cell', { name: 'Branch', exact: true }).waitFor();
+  const before = await width();
+  await dialog.getByRole('button', { name: 'Zoom in' }).click();
+  assert.ok(Math.abs(await width() / before - 1.25) < 0.01);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await page.setViewportSize(size ?? { width: 1280, height: 800 });
+});
+
+test('a Word file opens as pages in a frame where nothing runs or loads from elsewhere', async () => {
+  const row = (...cells) => `<w:tr>${cells.map((c) => `<w:tc><w:tcPr><w:tcW w:w="4500" w:type="dxa"/><w:tcBorders>${['top', 'left', 'bottom', 'right'].map((s) => `<w:${s} w:val="single" w:sz="4" w:color="999999"/>`).join('')}</w:tcBorders></w:tcPr>${paragraph(c)}</w:tc>`).join('')}</w:tr>`;
+  const file = await docx([
+    paragraph('Letter about the December payroll', '<w:b/><w:sz w:val="36"/><w:rFonts w:ascii="No Such Font"/>'), paragraph('เรียน ทีมสนับสนุน กรุณาตรวจสอบรายงานเงินเดือน'), paragraph('<img src=x onerror=alert(1)>'),
+    `<w:tbl><w:tblGrid><w:gridCol w:w="4500"/><w:gridCol w:w="4500"/></w:tblGrid>${row('Branch', 'Employees')}${row('Rayong', '88')}</w:tbl>`,
+    picture('rIdPicture'), picture('rIdRemote', 'r:link'), picture('rIdRemote'), link('rIdGood', 'Our page'), link('rIdBad', 'Bad link'),
+    '<w:altChunk r:id="rIdHtml"/><w:p><w:r><w:br w:type="page"/></w:r></w:p>', paragraph('On the second page'),
+  ].join(''), {
+    header: 'Northwind Co., Ltd.',
+    links: [['rIdPicture', 'image', 'media/a.png'], ['rIdRemote', 'image', 'https://tracker.client.test/seen.png', 'External'], ['rIdGood', 'hyperlink', 'https://help.client.test/word', 'External'], ['rIdBad', 'hyperlink', 'javascript:parent.hacked=1', 'External'], ['rIdHtml', 'aFChunk', 'evil.html']],
+    parts: { 'word/media/a.png': greyPng(200, 100), 'word/evil.html': '<script>parent.hacked=1</script><p>embedded html</p>' },
+  });
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Word to read', text: 'x', attachments: [{ filename: 'letter.docx', content: file }, { filename: 'broken.docx', content: file.subarray(0, 900) }] });
+  await page.getByRole('button', { name: 'Fetch new mail' }).click();
+  await page.evaluate(() => { location.hash = '#/new'; });
+  await page.getByRole('link', { name: /Word to read/ }).click();
+  const asked = [];
+  const listen = (request) => { if (/^https?:/.test(request.url()) && !request.url().startsWith(new URL(page.url()).origin)) asked.push(request.url()); };
+  page.on('request', listen);
+  await page.getByRole('button', { name: 'Preview letter.docx' }).click();
+  const dialog = page.locator('dialog[open]');
+  await buttonsOnTop('word');
+  const inside = page.frameLocator('.document-frame');
+  await inside.getByText('Northwind Co., Ltd.').first().waitFor();
+  assert.equal(await inside.locator('section').count(), 2, 'pages break where Word broke them');
+  assert.equal(await inside.locator('td').count(), 4);
+  assert.match(await inside.getByText('Letter about').evaluate((e) => getComputedStyle(e).fontFamily), /system-ui/, 'a font that is not here has a plain one behind it');
+  assert.ok(await inside.locator('img[src^="data:"]').first().evaluate((e) => e.naturalWidth) === 200, 'its pictures show');
+  assert.ok(await inside.locator('section').first().evaluate((e) => e.scrollWidth <= e.ownerDocument.documentElement.clientWidth), 'the page fits the window');
+  // What a harmful file could try.
+  assert.equal(await inside.getByText('<img src=x onerror=alert(1)>').count(), 1, 'text stays text');
+  assert.deepEqual([await inside.locator('img').count(), await inside.locator('.missing').count()], [1, 2], 'pictures from elsewhere are a grey box');
+  assert.equal(await inside.locator('iframe, script, object').count(), 0);
+  assert.equal(await inside.getByText('embedded html').count(), 0);
+  assert.deepEqual(await inside.locator('a').evaluateAll((els) => els.map((e) => [e.textContent, e.getAttribute('href'), e.target])), [['Our page', 'https://help.client.test/word', '_blank'], ['Bad link', null, '']]);
+  await inside.getByText('Bad link').click();
+  assert.equal(await page.evaluate(() => globalThis.hacked), undefined);
+  await inside.getByText('Our page').click();
+  await settles(() => electronApp.evaluate(() => globalThis.opened.includes('https://help.client.test/word')), true, 'a link opens in the browser');
+  assert.deepEqual(asked, [], 'nothing is loaded from elsewhere');
+  page.off('request', listen);
+
+  const width = () => inside.locator('section').first().evaluate((e) => e.getBoundingClientRect().width);
+  const before = await width();
+  await page.keyboard.press('ControlOrMeta+Equal');
+  assert.ok(Math.abs(await width() / before - 1.25) < 0.02, 'the zoom keys work inside the pages');
+  const size = page.viewportSize();
+  await page.keyboard.press('ControlOrMeta+Minus');
+  await page.setViewportSize({ width: 480, height: 700 });
+  await settles(() => page.locator('.document-frame').evaluate((f) => { const e = f.contentDocument.documentElement; return e.scrollHeight > e.clientHeight && e.scrollWidth <= e.clientWidth; }), true, 'in a small window the pages fit the width, beside the scrollbar');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  assert.ok(await page.locator('.document-frame').evaluate((f) => getComputedStyle(f).backgroundColor === getComputedStyle(f.parentElement).backgroundColor), 'no white line at the edge in the dark theme');
+  await page.screenshot({ path: path.join(import.meta.dirname, '../../test-results/preview-word-small.png') });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await page.setViewportSize(size ?? { width: 1280, height: 800 });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+
+  await page.getByRole('button', { name: 'Preview broken.docx' }).click();
+  await dialog.getByText('This file is damaged and cannot be previewed. Download it to open it.').waitFor();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.waitFor({ state: 'detached' });
 });
 
 test('an attachment card opens the preview, Download saves the file; a file without a preview only downloads', async () => {
@@ -1338,6 +1637,30 @@ test('appearance: the theme can follow Windows or macOS; the list can be compact
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.waitForFunction(() => document.documentElement.dataset.text === 'small');
   assert.deepEqual(await look(), { ...rest, theme: 'light', density: 'compact', layout: 'two', sidebar: 'tightest', text: 'small' }, 'Cancel puts it all back');
+});
+
+test('a select field opens a list like the menus, with the mouse and the keys; Escape closes only the list', async () => {
+  await openSettings('Appearance');
+  const size = page.getByRole('combobox', { name: 'Text size' });
+  const open = () => size.evaluate((e) => e.matches(':open'));
+  const was = await size.inputValue();
+  await size.click();
+  await settles(open, true);
+  assert.deepEqual(await size.evaluate((e) => [getComputedStyle(e, '::picker(select)').appearance, getComputedStyle(e.options[0]).borderRadius]), ['base-select', await page.locator('dialog[open] button').last().evaluate((e) => getComputedStyle(e).borderRadius)]);
+  await page.keyboard.press('Escape');
+  await settles(open, false);
+  assert.deepEqual([await page.locator('dialog[open]').count(), await size.inputValue()], [1, was]);
+  await size.click();
+  await size.locator('option[value="large"]').click();
+  await settles(() => size.inputValue(), 'large');
+  await page.keyboard.press('Space');
+  await settles(open, true);
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await settles(() => size.inputValue(), 'normal');
+  assert.equal(await page.locator('dialog[open]').count(), 1, 'Enter chooses, it does not save Settings');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Cancel' }).click();
+  await page.locator('dialog.settings').waitFor({ state: 'detached' });
 });
 
 test('the dark theme is chosen in Settings and kept after a reload', async () => {

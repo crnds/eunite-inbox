@@ -1,4 +1,4 @@
-import { h, api, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast, exactDate } from './util.js';
+import { copyText, h, api, source, mailRef, longSpan, fullDate, fileSize, personName, peopleNames, subjectOf, toast, exactDate } from './util.js';
 import { MOVES, FOLDER_ROLES, unanswered } from './labels.js';
 import { answer } from './composer.js';
 import { icon, openDialog, openMenu } from './ui.js';
@@ -7,6 +7,8 @@ import { scheduledNote, SCHEDULED_FOLDER } from './scheduled.js';
 import { snoozeMenu, wakeText } from './snooze.js';
 import { t } from './i18n.js';
 import { pdfViewer } from './pdf-viewer.js';
+import { sheetViewer } from './sheet-viewer.js';
+import { documentViewer } from './document-viewer.js';
 import { imageViewer } from './image-viewer.js';
 import { fileKind, FILE_ICONS } from './file-kind.js';
 import { parseMailto } from './mailto.js';
@@ -70,28 +72,47 @@ function standing(c, autoDoneDays) {
   return c.reason === 'manual' ? t('Moved here by you. No reply expected.') : t('Automated mail. No reply expected.');
 }
 
-/** A picture, text or PDF attachment, shown in a dialog instead of downloaded. */
+/** The viewer for each kind the server names in `preview` (src/mail/preview.js); 'text' is shown as it is. */
+const VIEWERS = { pdf: pdfViewer, image: imageViewer, sheet: sheetViewer, table: sheetViewer, document: documentViewer };
+/** Copy, for a text or CSV preview: `ready(text)` turns it on once the file is there. It copies the whole file, also when only its start is shown. */
+function copyButton() {
+  let text = '';
+  let timer = null;
+  const said = h('span', { class: 'sr', role: 'status' });
+  const show = (name, label) => button.replaceChildren(icon(name), label);
+  const button = h('button', { type: 'button', class: 'preview-copy', disabled: true, onclick: () => {
+    const done = copyText(text);
+    show(done ? 'done' : 'copy', done ? t('Copied') : t('Could not copy'));
+    said.textContent = button.textContent;
+    clearTimeout(timer);
+    timer = setTimeout(() => { show('copy', t('Copy')); said.textContent = ''; }, 2000);
+  } });
+  show('copy', t('Copy'));
+  return { elements: [said, button], ready(all) { text = all; button.disabled = !all; } };
+}
+
+/** An attachment shown in a dialog instead of downloaded. */
 async function preview(ref, a) {
   const url = source.previewUrl(ref, a.index);
   let body;
-  let viewer = null;
-  if (a.type === 'application/pdf') viewer = pdfViewer(url, a.name);
-  else if (a.type.startsWith('image/')) viewer = imageViewer(url, a.name);
+  const copy = a.preview === 'text' || a.preview === 'table' ? copyButton() : null;
+  const viewer = VIEWERS[a.preview]?.(url, a.name, copy?.ready);
   if (viewer) body = viewer.element;
   else {
     body = h('pre', { class: 'preview-text' }, t('Loading…'));
     fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(t('This file cannot be shown.')))))
-      .then((text) => { body.textContent = text.length > PREVIEW_TEXT_BYTES ? `${text.slice(0, PREVIEW_TEXT_BYTES)}\n…` : text; }, (e) => { body.textContent = e.message; });
+      .then((text) => { body.textContent = text.length > PREVIEW_TEXT_BYTES ? `${text.slice(0, PREVIEW_TEXT_BYTES)}\n…` : text; copy.ready(text); }, (e) => { body.textContent = e.message; });
   }
-  openDialog({ title: a.name, wide: true, kind: viewer ? 'viewer-preview' : '', cancel: t('Close'), onClose: () => viewer?.close(),
-    body: [body, h('a', { class: 'preview-download', href: source.attachmentUrl(ref, a.index), download: a.name }, t('Download ({size})', { size: fileSize(a.size) }))] });
+  openDialog({ title: a.name, wide: true, kind: viewer ? `viewer-preview ${a.preview === 'table' ? 'sheet' : a.preview}-preview` : '', onClose: () => viewer?.close(), body,
+    notice: ['sheet', 'table', 'document'].includes(a.preview) ? t('This is only a preview. Layout and content may look different; open the real file for accuracy.') : null,
+    tools: [...copy?.elements ?? [], h('a', { class: 'preview-download', href: source.attachmentUrl(ref, a.index), download: a.name }, icon('download'), t('Download ({size})', { size: fileSize(a.size) }))] });
 }
 
 /** One attachment: a square with its type's icon (or, for a picture that may be previewed, the picture itself), its name and size, and Download. */
 function attachmentCard(ref, a) {
   const { kind, label } = fileKind(a.name, a.type);
   const typeIcon = () => h('span', { class: `file-icon file-kind-${kind}` }, icon(FILE_ICONS[kind]));
-  const square = a.preview && a.type.startsWith('image/')
+  const square = a.preview === 'image'
     ? h('span', { class: 'file-thumb' }, h('img', { src: source.previewUrl(ref, a.index), alt: '', loading: 'lazy', decoding: 'async', onerror: () => square.replaceWith(typeIcon()) }))
     : typeIcon();
   const what = [square, h('span', { class: 'attachment-text' }, h('span', { class: 'attachment-name' }, a.name), h('small', {}, [label, fileSize(a.size)].filter(Boolean).join(' · ')))];
@@ -121,7 +142,7 @@ export class ThreadView {
     this.snoozeButton = h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => snoozeMenu(this.snoozeButton, (until) => this.onMove(this.data, 'snoozed', until)) }, icon('snooze'), t('Snooze'));
     this.tagButton = h('button', { type: 'button', class: 'tag-button', 'aria-haspopup': 'dialog', onclick: () => this.onPickTags(this.tagButton, this.data) }, icon('tag'), t('Tags'));
     this.folderButton = h('button', { type: 'button', class: 'tag-button folder-button', 'aria-haspopup': 'dialog', title: t('Move to a folder'), onclick: () => this.onPickFolder(this.folderButton, this.data) });
-    this.moreButton = h('button', { type: 'button', class: 'icon-button more-actions', title: t('More actions'), 'aria-label': t('More actions'), 'aria-haspopup': 'true', onclick: () => this.#more() }, icon('more'));
+    this.moreButton = h('button', { type: 'button', class: 'more-actions', title: t('More actions'), 'aria-label': t('More actions'), 'aria-haspopup': 'true', onclick: () => this.#more() }, icon('more'));
     this.scheduled = h('div', { class: 'scheduled-notes', role: 'status', hidden: true }); // replies waiting to go out
     this.list = h('ol', { class: 'turns' });
     this.answerArea = h('div', { class: 'answer' }); // Reply, Reply all, Forward: pinned at the bottom of the pane

@@ -1,12 +1,12 @@
 /** What kind of file an attachment is, for its icon and colour: by the name's extension first, then by the declared type. Pure. */
 const BY_EXT = {
-  sheet: ['xlsx', 'xls', 'xlsm', 'xlsb', 'csv', 'ods', 'numbers'],
+  sheet: ['xlsx', 'xls', 'xlsm', 'xlsb', 'csv', 'tsv', 'ods', 'numbers'],
   doc: ['docx', 'doc', 'docm', 'odt', 'rtf', 'pages'],
   slides: ['pptx', 'ppt', 'pptm', 'odp', 'key'],
   pdf: ['pdf'],
   archive: ['zip', 'rar', '7z', 'gz', 'tar', 'tgz', 'bz2', 'xz'],
   image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'tif', 'tiff', 'heic', 'heif', 'ico'],
-  text: ['txt', 'log', 'md', 'json', 'xml', 'html', 'htm', 'eml'],
+  text: ['txt', 'log', 'eml', 'html', 'htm', 'xhtml', 'css', 'scss', 'less', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'vue', 'json', 'jsonl', 'xml', 'xsd', 'xsl', 'xslt', 'md', 'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'properties', 'env', 'sql', 'sh', 'bat', 'cmd', 'ps1', 'py', 'rb', 'php', 'java', 'jsp', 'kt', 'swift', 'go', 'rs', 'c', 'h', 'cpp', 'hpp', 'cs', 'vb', 'gradle', 'diff', 'patch'],
   audio: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'],
   video: ['mp4', 'mov', 'avi', 'mkv', 'webm', 'wmv'],
   calendar: ['ics', 'vcs'],

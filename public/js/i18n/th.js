@@ -75,6 +75,19 @@ export const TH = {
   'Zoom out': 'ย่อ',
   'Zoom in': 'ขยาย',
   'Page {page} of {pages}': 'หน้า {page} จาก {pages}',
+  'Page {page}': 'หน้า {page}',
+  'Page thumbnails': 'ภาพย่อของหน้า',
+  'Sheets': 'ชีต',
+  'Copy': 'คัดลอก',
+  'Copied': 'คัดลอกแล้ว',
+  'Could not copy': 'คัดลอกไม่ได้',
+  'This sheet is empty.': 'ชีตนี้ว่างเปล่า',
+  'Only the first {rows} rows are shown. Download the file to see the rest.': 'แสดงเฉพาะ {rows} แถวแรก ดาวน์โหลดไฟล์เพื่อดูส่วนที่เหลือ',
+  'Only the first {columns} columns are shown. Download the file to see the rest.': 'แสดงเฉพาะ {columns} คอลัมน์แรก ดาวน์โหลดไฟล์เพื่อดูส่วนที่เหลือ',
+  'Only the first {rows} rows and {columns} columns are shown. Download the file to see the rest.': 'แสดงเฉพาะ {rows} แถวและ {columns} คอลัมน์แรก ดาวน์โหลดไฟล์เพื่อดูส่วนที่เหลือ',
+  'This file cannot be shown. Download it to open it.': 'แสดงไฟล์นี้ไม่ได้ ดาวน์โหลดเพื่อเปิด',
+  'This file takes too long to show. Download it to open it.': 'ไฟล์นี้ใช้เวลาแสดงนานเกินไป ดาวน์โหลดเพื่อเปิด',
+  'This is only a preview. Layout and content may look different; open the real file for accuracy.': 'นี่เป็นเพียงตัวอย่าง รูปแบบและเนื้อหาอาจแสดงต่างจากไฟล์จริง โปรดเปิดไฟล์จริงเพื่อความถูกต้อง',
   'This page cannot be shown.': 'แสดงหน้านี้ไม่ได้',
   'This PDF has a password. Download it to open it.': 'PDF นี้มีรหัสผ่าน ดาวน์โหลดเพื่อเปิด',
   'This PDF cannot be shown. Download it to open it.': 'แสดง PDF นี้ไม่ได้ ดาวน์โหลดเพื่อเปิด',
@@ -622,6 +635,8 @@ export const TH = {
 
 /** Errors and warnings the server sends in English (src/server.js, src/mail/, demo/server.js). */
 export const TH_SERVER = {
+  'This file is too large to preview. Download it to open it.': 'ไฟล์นี้ใหญ่เกินกว่าจะแสดงตัวอย่างได้ ดาวน์โหลดเพื่อเปิด',
+  'This file is damaged and cannot be previewed. Download it to open it.': 'ไฟล์นี้เสียหายและแสดงตัวอย่างไม่ได้ ดาวน์โหลดเพื่อเปิด',
   'A group can have up to 1,000 domains and addresses.': 'กลุ่มหนึ่งมีโดเมนและที่อยู่อีเมลได้ไม่เกิน 1,000 รายการ',
   'There is already a folder with this name here.': 'มีโฟลเดอร์ชื่อนี้อยู่ตรงนี้แล้ว',
   'Folders can be nested up to 8 levels.': 'ซ้อนโฟลเดอร์ได้ไม่เกิน 8 ชั้น',

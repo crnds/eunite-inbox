@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { simpleParser } from 'mailparser';
+import { xlsx } from '../tools/office.js';
 import { startMailServer, startApp, deliver, Agent, PASSWORD } from '../tools/greenmail.js';
 
 const ANN = 'ann@team.test';
@@ -375,21 +376,36 @@ test('attachments: pictures, text and PDFs can be previewed, other files only do
     { filename: 'payslip.pdf', content: '%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n', contentType: 'application/pdf' },
     { filename: 'fake.pdf', content: '<html><script>alert(1)</script></html>', contentType: 'application/pdf' },
     { filename: 'scan.bmp', content: 'BM', contentType: 'image/x-ms-bmp' },
+    { filename: 'sheet.xlsx', content: await xlsx([{ name: 'A', rows: '' }]), contentType: 'application/octet-stream' },
+    { filename: 'letter.docx', content: Buffer.from('PK\x03\x04 damaged'), contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+    { filename: 'slides.pptx', content: Buffer.from('PK\x03\x04'), contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
   ] });
   const c = await ann.until('new', 'Files');
   const m = (await ann.get(`/api/conversations/${c.id}`)).body.messages[0];
   const ref = `folder=${m.folder}&uid=${m.uid}`;
   const files = (await ann.get(`/api/mail?${ref}`)).body.attachments;
-  assert.deepEqual(files.map((f) => [f.name, f.preview]), [['notes.txt', true], ['page.html', false], ['fake.png', false], ['payslip.pdf', true], ['fake.pdf', false], ['scan.bmp', true]], 'a PDF only if it starts as one');
+  assert.deepEqual(files.map((f) => [f.name, f.preview]), [['notes.txt', 'text'], ['page.html', 'text'], ['fake.png', null], ['payslip.pdf', 'pdf'], ['fake.pdf', null], ['scan.bmp', 'image'], ['sheet.xlsx', 'sheet'], ['letter.docx', 'document'], ['slides.pptx', null]], 'a PDF or Office file only if it starts as one');
   assert.equal((await ann.get(`/api/mail/attachment?${ref}&index=5&view=true`)).headers.get('content-type'), 'image/bmp');
   const text = await ann.get(`/api/mail/attachment?${ref}&index=0&view=true`);
   assert.match(text.headers.get('content-disposition'), /^inline/);
   assert.match(text.headers.get('content-type'), /^text\/plain/);
   assert.match(text.headers.get('content-security-policy'), /sandbox/);
+  const html = await ann.get(`/api/mail/attachment?${ref}&index=1&view=true`);
+  assert.deepEqual(['content-type', 'x-content-type-options'].map((name) => html.headers.get(name)), ['text/plain; charset=utf-8', 'nosniff'], 'HTML is read as text, never opened as a page');
+  assert.match(html.headers.get('content-security-policy'), /default-src 'none'; sandbox/);
   const pdf = await ann.get(`/api/mail/attachment?${ref}&index=3&view=true`);
   assert.equal(pdf.headers.get('content-type'), 'application/pdf', 'read by the page’s own viewer (pdf.js)');
   assert.match(pdf.headers.get('content-security-policy'), /sandbox/, 'opened on its own, the browser’s viewer stays off');
-  for (const index of [1, 2, 4]) {
+  const sheet = await ann.get(`/api/mail/attachment?${ref}&index=6&view=true`);
+  assert.match(sheet.headers.get('content-type'), /spreadsheetml\.sheet$/);
+  assert.match(sheet.headers.get('content-disposition'), /^attachment/, 'read by the page, never opened by the browser');
+  const refusal = await ann.get(`/api/mail/attachment?${ref}&index=7&view=true`);
+  assert.deepEqual([refusal.status, refusal.body.error], [422, 'This file is damaged and cannot be previewed. Download it to open it.']);
+  assert.equal((await ann.get(`/api/mail/attachment?${ref}&index=7`)).status, 200, 'it can still be downloaded');
+  const frame = await ann.get('/api/preview/frame');
+  assert.match(frame.headers.get('content-security-policy'), /default-src 'none'.*img-src data:;.*sandbox allow-same-origin/);
+  assert.doesNotMatch(frame.headers.get('content-security-policy'), /script|https?:/);
+  for (const index of [2, 4, 8]) {
     const refused = await ann.get(`/api/mail/attachment?${ref}&index=${index}&view=true`);
     assert.match(refused.headers.get('content-disposition'), /^attachment/);
     assert.equal(refused.headers.get('content-type'), 'application/octet-stream');

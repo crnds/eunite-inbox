@@ -570,23 +570,79 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .turn-actions { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: 1rem; }
 .turns > .turn:only-child .turn-actions { display: none; } /* one mail: the bar below has the same buttons */
 .turn-actions .tool .icon { width: 1rem; height: 1rem; }
-.thread-actions .more-actions { position: absolute; top: 0; right: 0; } /* at the end of the first line; in the row it wrapped to a line of its own */
-@media (max-width: 1179px) { .thread-actions button:not(.icon-button) { padding-inline: .75rem; } }
-.preview-text { max-height: 60vh; overflow: auto; margin: 0; padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius-small); background: var(--surface-alt); color: var(--text); font: .8125rem/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-.preview-download { justify-self: start; font-weight: 500; }
+.thread-actions .more-actions { position: absolute; top: 0; right: 0; width: 2.5rem; padding: 0; } /* a box like the buttons beside it; at the end of the first line; in the row it wrapped to a line of its own */
+@media (max-width: 1179px) { .thread-actions button:not(.more-actions) { padding-inline: .75rem; } }
+.preview-text { min-height: 320px; max-height: calc(100vh - 9rem); overflow: auto; margin: 0; padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius-small); background: var(--surface-alt); color: var(--text); font: .8125rem/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Previews: the file's name on one line, Copy (text), Download and × at its right, nothing under the file. */
+/* A strip under the head of a dialog, from edge to edge over its padding. */
+.dialog-notice { display: flex; align-items: center; gap: .5rem; margin: 0 -1.5rem; padding: .375rem 1.5rem; border-block: 1px solid transparent; background: var(--warning-tint); color: var(--text); font-size: .8125rem; line-height: 1.25rem; }
+.dialog-notice .icon { flex: none; width: 1rem; height: 1rem; }
+.dialog-head { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.dialog-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.preview-download, .preview-copy) { flex: none; display: inline-flex; align-items: center; gap: .375rem; min-height: 2rem; padding: 0 .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-small); background: var(--surface); color: var(--text); font-size: .8125rem; font-weight: 500; text-decoration: none; }
+.preview-copy { min-width: 6rem; } /* the same with “Copied”, so nothing moves */
+:is(.preview-download, .preview-copy) .icon { width: 1rem; height: 1rem; }
+@media (hover: hover) { :is(.preview-download, .preview-copy:enabled):hover { background: var(--surface-alt); border-color: var(--border-field); } }
 /* PDF and picture previews: a toolbar (where, zoom) over a pane that scrolls; PDF pages drawn on white paper as they come into view. */
 .dialog.wide.viewer-preview { width: min(62rem, calc(100vw - 2rem)); height: calc(100vh - 2rem); }
-.dialog.viewer-preview .dialog-form { height: 100%; max-height: none; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
-.dialog.viewer-preview .dialog-body { min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
-.file-viewer { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border: 1px solid var(--border); border-radius: var(--radius-item); overflow: hidden; }
+.dialog.wide:is(.pdf-preview, .sheet-preview) { width: min(1600px, calc(100vw - 2rem)); } /* px on purpose: as wide with every text size */
+.dialog.viewer-preview .dialog-form { height: 100%; max-height: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.dialog.viewer-preview .dialog-form:has(> .dialog-notice) { grid-template-rows: auto auto minmax(0, 1fr); }
+.dialog.viewer-preview .dialog-body { min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.file-viewer { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; border: 1px solid var(--border); border-radius: var(--radius-item); overflow: hidden; }
 .viewer-tools { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.75rem; padding: .25rem .5rem .25rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface-alt); color: var(--text-2); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.viewer-lead { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.viewer-tools:has(.strip-toggle:not([hidden])) { padding-left: .5rem; }
 .viewer-zoom-tools { display: flex; align-items: center; gap: .25rem; }
 .viewer-zoom { min-width: 3rem; text-align: center; }
-.viewer-pane { display: grid; justify-items: safe center; align-content: start; gap: 1rem; min-height: 0; overflow: auto; padding: 1rem; background: var(--reading-bg); }
+.viewer-pane { position: relative; display: grid; justify-items: safe center; align-content: start; gap: 1rem; min-height: 0; overflow: auto; padding: 1rem; background: var(--reading-bg); }
 .viewer-pane:focus-visible { outline-offset: -2px; }
 .pdf-page { max-width: none; background: #fff; box-shadow: 0 0 0 1px var(--border); }
-.pdf-canvas { display: block; }
+.pdf-canvas { display: block; width: 100%; height: 100%; } /* after a zoom the old drawing fills the box until the new one is there */
+.pdf-preview .viewer-pane { scrollbar-gutter: stable; } /* the width that pages fill does not change when the scrollbar comes */
+/* The strip of small pages, after macOS Preview. */
+.file-viewer:has(> .pdf-strip:not([hidden])) { grid-template-columns: 10rem minmax(0, 1fr); }
+.file-viewer:has(> .pdf-strip) .viewer-tools { grid-column: 1 / -1; }
+.pdf-strip { position: relative; display: grid; grid-auto-rows: max-content; align-content: start; gap: .25rem; min-height: 0; overflow: hidden auto; padding: .5rem .25rem .5rem .75rem; border-right: 1px solid var(--border); background: var(--surface-alt); scrollbar-gutter: stable; }
+.pdf-thumb { flex-direction: column; gap: .25rem; min-width: 0; min-height: 0; padding: .5rem 0 .25rem; border: 0; border-radius: var(--radius-item); background: none; color: var(--text-2); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .pdf-thumb:hover { background: var(--hover); } }
+.pdf-thumb[aria-current] { background: var(--tint); color: var(--primary-text); font-weight: 500; }
+.pdf-thumb:focus-visible { outline-offset: -2px; }
+.pdf-thumb-page { flex: none; overflow: hidden; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px var(--border); }
+@media (max-width: 640px) {
+  .strip-toggle, .pdf-strip { display: none; }
+  .file-viewer:has(> .pdf-strip:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  .viewer-tools:has(.strip-toggle:not([hidden])) { padding-left: 1rem; }
+}
 .image-pane { align-content: safe center; }
+/* Excel files: a grid like Excel's on white paper, in both themes, since the file's fill colours are chosen for white. */
+.sheet-preview .viewer-tools { padding-left: .5rem; }
+.sheet-tabs { display: flex; gap: .25rem; min-width: 0; padding: 2px; overflow: auto hidden; }
+.sheet-tabs::-webkit-scrollbar { height: 0; }
+.sheet-tab { flex: none; min-height: 2rem; padding: 0 .75rem; border: 0; background: none; color: var(--text-2); font-size: .8125rem; white-space: pre; }
+@media (hover: hover) { .sheet-tab:hover { background: var(--hover); color: var(--text); } }
+.sheet-tab:focus-visible { outline-offset: -2px; }
+.sheet-tab[aria-selected="true"] { background: var(--tint); color: var(--primary-text); font-weight: 500; }
+.viewer-pane.sheet-pane { display: block; justify-items: start; padding: 0; }
+.sheet { table-layout: fixed; border-spacing: 0; border-collapse: separate; background: #fff; color: #0a2540; font: 12.5px/18px Arial, var(--body); } /* px, and as narrow as Calibri 11: the file's column widths are made for that */
+.sheet :is(td, th) { box-sizing: border-box; overflow: hidden; padding: 0 4px; border: 0 solid #d8dfe7; border-width: 0 1px 1px 0; vertical-align: bottom; white-space: pre; }
+.sheet td { background: #fff; }
+.sheet td:has(> .sheet-text) { overflow: visible; }
+.sheet-text { position: relative; display: block; width: max-content; overflow: hidden; background: inherit; } /* over the lines of the empty cells it runs on */
+.sheet .sheet-right { text-align: right; }
+.sheet .sheet-center { text-align: center; }
+.sheet .sheet-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sheet :is(th, thead td) { position: sticky; z-index: 1; background: #eef2f7; color: #41546c; font-weight: 500; text-align: center; vertical-align: middle; }
+.sheet thead :is(th, td) { top: 0; z-index: 2; height: 22px; }
+.sheet :is(tbody th, thead td) { left: 0; }
+.sheet thead td { z-index: 3; }
+.sheet-end { position: sticky; left: 0; padding: .75rem 1rem; color: var(--text-2); font-size: .8125rem; }
+.sheet-end:empty { padding: 0; height: 1px; }
+/* Word files: the pages are in a frame of their own (document-frame.css). */
+.viewer-pane.document-pane { grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-content: stretch; justify-items: stretch; overflow: hidden; padding: 0; }
+.document-pane > * { grid-area: 1 / 1; }
+.document-pane .document-frame { width: 100%; height: 100%; border: 0; background: var(--reading-bg); visibility: hidden; } /* not the white of a mail's frame: it shows at the edge when the width is not a whole number */
+.document-pane .document-frame.ready { visibility: visible; }
 .viewer-image { display: block; max-width: none; background: #fff; box-shadow: 0 0 0 1px var(--border); cursor: zoom-in; }
 .viewer-image.zoomed { cursor: zoom-out; }
 .viewer-status { padding: 2rem 1rem; color: var(--text-2); text-align: center; }
@@ -645,10 +701,10 @@ div.row { cursor: default; }
 .composer.dropping { outline: 2px dashed var(--primary); outline-offset: 4px; }
 .attach-row { display: flex; flex-wrap: wrap; gap: .5rem; }
 .has-suggest { position: relative; }
-.suggest { position: absolute; z-index: 20; top: 100%; left: 4rem; right: 0; max-height: 16.25rem; margin-top: 2px; padding: .25rem; overflow-y: auto; border: 1px solid var(--border); border-radius: calc(var(--radius-small) + .25rem + 1px); background: var(--surface); box-shadow: var(--shadow-sm); }
+.suggest { position: absolute; z-index: 20; top: 100%; left: 4rem; right: 0; max-height: 16.25rem; margin-top: 4px; padding: .375rem; overflow-y: auto; border: 1px solid var(--border); border-radius: calc(var(--radius-small) + .375rem + 1px); background: var(--surface); box-shadow: var(--shadow-sm); }
 .suggest li { display: flex; flex-wrap: wrap; gap: 0 .625rem; align-items: baseline; padding: .375rem .625rem; border-radius: var(--radius-small); cursor: pointer; }
 .suggest li[aria-selected="true"] { background: var(--tint); }
-@media (hover: hover) { .suggest li:hover { background: var(--tint); } }
+@media (hover: hover) { .suggest li:not([aria-selected="true"]):hover { background: var(--hover); } }
 .suggest-name { font-weight: 500; }
 .suggest-address { color: var(--text-2); font-size: .8125rem; }
 /* Recent searches under the search box. */
@@ -696,6 +752,19 @@ button.discard { color: var(--danger-text); }
 .menu-item.danger { border: 0; background: none; color: var(--danger-text); }
 @media (hover: hover) { .menu-item.danger:hover:not(:disabled) { border: 0; background: none; color: var(--danger-text); } }
 @media (hover: hover) { .menu-item.danger:hover:not(:disabled) { background: var(--hover); } }
+/* The lists of select fields look like these menus. The browser still runs them: keys, typing to find, screen readers. Where it cannot be styled (Firefox, in the demo) its own list opens. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { align-items: center; text-align: left; }
+  select::picker-icon { display: none; } /* the chevron above */
+  ::picker(select) { margin-block: 4px; min-width: anchor-size(width); max-width: calc(100vw - 1rem); max-height: min(24rem, calc(100dvh - 1rem)); padding: .375rem; border: 1px solid var(--border); border-radius: calc(var(--radius-small) + .375rem + 1px); background: color-mix(in srgb, var(--surface) var(--material), transparent); backdrop-filter: blur(24px) saturate(180%); color: var(--text); box-shadow: var(--shadow-sm); }
+  option { gap: .75rem; min-height: 2.25rem; padding: 0 .625rem; border-radius: var(--radius-small); font-size: .875rem; cursor: pointer; }
+  option + option { margin-top: 2px; }
+  option:focus-visible { outline-offset: -2px; }
+  option:checked { background: var(--tint); color: var(--primary-text); font-weight: 500; }
+  option::checkmark { content: ''; order: 1; flex: none; width: 1rem; height: 1rem; margin-left: auto; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.75 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+}
+@media (hover: hover) { option:not(:checked):hover { background: var(--hover); } }
 .picker-popover { width: 17.5rem; }
 .picker { display: grid; gap: .375rem; }
 .picker-title { padding: .25rem .375rem 0; color: var(--text-2); font-size: .8125rem; font-weight: 600; }
@@ -1005,8 +1074,8 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
    3. Nothing has to be waited for: transitions turn round from where they are, and what is leaving cannot be clicked.
    With reduced motion only the fades are left. ui.js leave() keeps a closed panel on the page until its exit has played. */
 button:active:not(:disabled, .primary, .danger, .link) { background-color: color-mix(in srgb, var(--text) 9%, var(--surface)); transition-duration: 0s; }
-:is(.icon-button, .menu-item, .settings-tab, .turn-head, .nav-item, .row, .theme-choice):active:not(:disabled, [aria-current], [aria-selected="true"]) { background: var(--press); transition-duration: 0s; }
-:is(.nav-item, .row)[aria-current]:active { background: var(--tint-strong); transition-duration: 0s; }
+:is(.icon-button, .menu-item, .settings-tab, .turn-head, .nav-item, .row, .theme-choice, .pdf-thumb, .sheet-tab):active:not(:disabled, [aria-current], [aria-selected="true"]) { background: var(--press); transition-duration: 0s; }
+:is(.nav-item, .row, .pdf-thumb)[aria-current]:active { background: var(--tint-strong); transition-duration: 0s; }
 .folder-toggle:active:not(:disabled), .chip-remove:active:not(:disabled) { background: none; }
 :is(.compose, .avatar):active:not(:disabled) { background: var(--primary-press); }
 button.danger:not(.menu-item):active:not(:disabled) { background: color-mix(in srgb, var(--danger) 82%, #000); }
@@ -1016,7 +1085,10 @@ button.link:active:not(:disabled) { opacity: .6; }
 .popover:popover-open, .dialog[open] { opacity: 1; }
 .dialog::backdrop { opacity: 0; transition: opacity .18s ease, display .18s allow-discrete, overlay .18s allow-discrete; }
 .dialog[open]::backdrop { opacity: 1; }
+::picker(select) { opacity: 0; transition: opacity .13s ease, display .13s allow-discrete, overlay .13s allow-discrete; }
+select:open::picker(select) { opacity: 1; }
 @starting-style {
+  select:open::picker(select) { opacity: 0; }
   .popover:popover-open { opacity: var(--from-opacity, 0); }
   .dialog[open], .dialog[open]::backdrop { opacity: 0; }
 }
@@ -1028,6 +1100,9 @@ button.link:active:not(:disabled) { opacity: .6; }
 
   .popover { scale: .94; transition: opacity .13s ease, scale .13s ease-in, display .13s allow-discrete, overlay .13s allow-discrete; }
   .popover:popover-open { scale: 1; transition: opacity .12s ease, scale .24s var(--spring), display .24s allow-discrete, overlay .24s allow-discrete; }
+  ::picker(select) { scale: .94; transform-origin: top; transition: opacity .13s ease, scale .13s ease-in, display .13s allow-discrete, overlay .13s allow-discrete; }
+  select:open::picker(select) { scale: 1; transition: opacity .12s ease, scale .24s var(--spring), display .24s allow-discrete, overlay .24s allow-discrete; }
+  @starting-style { select:open::picker(select) { scale: .9; } }
   .dialog { scale: .97; transition: opacity .16s ease, scale .18s ease-in, display .18s allow-discrete, overlay .18s allow-discrete; }
   .dialog[open] { scale: 1; transition: opacity .16s ease, scale .32s var(--spring), display .32s allow-discrete, overlay .32s allow-discrete; }
   @starting-style {
@@ -1056,6 +1131,7 @@ button.link:active:not(:disabled) { opacity: .6; }
 /* Less transparency, or more contrast, asked for in the system's settings: solid panels, and lines that can be seen. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .popover, .recent-searches { background: var(--surface); backdrop-filter: none; }
+  ::picker(select) { background: var(--surface); backdrop-filter: none; }
   .answer.offer { background: var(--reading-bg); backdrop-filter: none; border-top: 1px solid var(--border); }
   .answer.offer::before { content: none; }
 }
@@ -1065,9 +1141,11 @@ button.link:active:not(:disabled) { opacity: .6; }
 
 /* High contrast, chosen in Settings (its colours are at the top): solid panels, and what is current or focused has a line round it, not only a tint. */
 [data-contrast="on"] :is(.popover, .recent-searches) { background: var(--surface); backdrop-filter: none; border-color: var(--border-strong); }
+[data-contrast="on"] select::picker(select) { background: var(--surface); backdrop-filter: none; border-color: var(--border-strong); }
+[data-contrast="on"] option:checked { box-shadow: inset 0 0 0 2px var(--primary-text); }
 [data-contrast="on"] .answer.offer { background: var(--reading-bg); backdrop-filter: none; border-top: 1px solid var(--border); }
 [data-contrast="on"] .answer.offer::before { content: none; }
-[data-contrast="on"] :is(.nav-item, .folder-choice, .row, .menu-item)[aria-current], [data-contrast="on"] .settings-tab[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--primary-text); }
+[data-contrast="on"] :is(.nav-item, .folder-choice, .row, .menu-item, .pdf-thumb)[aria-current], [data-contrast="on"] :is(.settings-tab, .sheet-tab)[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--primary-text); }
 [data-contrast="on"] :focus-visible { outline-width: 3px; outline-color: var(--primary-text); }
 [data-contrast="on"] :is(input, textarea):focus { border-color: var(--primary-text); box-shadow: 0 0 0 2px var(--primary-text); }
 
@@ -1076,11 +1154,14 @@ button.link:active:not(:disabled) { opacity: .6; }
   .icon { background: CanvasText; }
   button .icon { background: ButtonText; }
   a .icon { background: LinkText; }
-  :is(.nav-item, .row, .menu-item, .folder-choice, .color-swatch)[aria-current], .settings-tab[aria-selected="true"], .tool[aria-pressed="true"], .swatch:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
+  :is(.nav-item, .row, .menu-item, .folder-choice, .color-swatch, .pdf-thumb)[aria-current], :is(.settings-tab, .sheet-tab)[aria-selected="true"], .tool[aria-pressed="true"], .swatch:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
   :is(button.primary, .compose, .avatar) { forced-color-adjust: none; border-color: Highlight !important; background: Highlight !important; color: HighlightText; }
   :is(button.primary, .compose, .avatar) .icon { background: HighlightText; }
+  option:checked { outline: 3px solid Highlight; outline-offset: -3px; }
+  option::checkmark { background: CanvasText; }
   .unread .row-top::before { background: Highlight; }
   .dot { background: CanvasText; }
+  .sheet { forced-color-adjust: none; }
   .wait, .chip, .note, .sidebar .count.alert, .slim .category .count:not(:empty) { border: 1px solid CanvasText; }
   :is(input, textarea, select):focus { outline: 2px solid Highlight; outline-offset: 1px; }
 }
@@ -1097,6 +1178,7 @@ button.link:active:not(:disabled) { opacity: .6; }
 .icon-done { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.25'/%3E%3Cpath d='m8.5 12.25 2.5 2.5 4.75-5'/%3E%3C/svg%3E"); }
 .icon-other { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13.5 6.2 6.6A1.5 1.5 0 0 1 7.6 5.5h8.8a1.5 1.5 0 0 1 1.4 1.1L20 13.5V17a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17z'/%3E%3Cpath d='M4 13.5h4.5l1 2h5l1-2H20'/%3E%3C/svg%3E"); }
 .icon-menu { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3C/svg%3E"); }
+.icon-sidebar { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='14' rx='2'/%3E%3Cpath d='M9.5 5v14'/%3E%3C/svg%3E"); }
 .icon-search { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='m15 15 5 5'/%3E%3C/svg%3E"); }
 .icon-settings { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.39 5.07L10.38 2.54L13.62 2.54L14.61 5.07L15.05 5.26L17.54 4.16L19.84 6.46L18.74 8.95L18.93 9.39L21.46 10.38L21.46 13.62L18.93 14.61L18.74 15.05L19.84 17.54L17.54 19.84L15.05 18.74L14.61 18.93L13.62 21.46L10.38 21.46L9.39 18.93L8.95 18.74L6.46 19.84L4.16 17.54L5.26 15.05L5.07 14.61L2.54 13.62L2.54 10.38L5.07 9.39L5.26 8.95L4.16 6.46L6.46 4.16L8.95 5.26Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); }
 .icon-filter { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h9M17 7h3M4 17h3M11 17h9'/%3E%3Ccircle cx='15' cy='7' r='2'/%3E%3Ccircle cx='9' cy='17' r='2'/%3E%3C/svg%3E"); }
@@ -1130,6 +1212,7 @@ button.link:active:not(:disabled) { opacity: .6; }
 .icon-archive { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='4' rx='1'/%3E%3Cpath d='M5 8.5v9a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-9M10 12.5h4'/%3E%3C/svg%3E"); }
 .icon-chevron { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5.5 15.5 12 9 18.5'/%3E%3C/svg%3E"); }
 .icon-folder { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z'/%3E%3C/svg%3E"); }
+.icon-copy { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='11' height='11' rx='1.5'/%3E%3Cpath d='M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9'/%3E%3C/svg%3E"); }
 .icon-download { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14'/%3E%3C/svg%3E"); }
 .icon-print { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 9V3.75h10V9'/%3E%3Crect x='3.75' y='9' width='16.5' height='7.5' rx='1.5'/%3E%3Cpath d='M7 14h10v6.25H7z'/%3E%3C/svg%3E"); }
 .icon-expand { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 9.5 5-5 5 5M7 14.5l5 5 5-5'/%3E%3C/svg%3E"); }

@@ -370,7 +370,7 @@ function answer(method, url, body) {
     const plain = (list) => list.map((p) => p.address);
     return {
       folder: m.folder, uid: m.uid, from, to, cc, bcc, subject: m.subject, date: m.receivedAt, scheduledFor: m.detail.scheduledFor ?? null, hasBlockedImages: !!image,
-      attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^(image\/(png|jpeg|gif|webp|bmp)|text\/plain)/.test(f.blob.type) })),
+      attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^image\/(png|jpeg|gif|webp|bmp)/.test(f.blob.type) ? 'image' : /^text\/plain/.test(f.blob.type) ? 'text' : null })),
       reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain(to), cc: plain(cc) }, SELF),
     };
   }

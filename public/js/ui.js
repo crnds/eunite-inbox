@@ -85,20 +85,23 @@ export function openMenu(anchor, label, items) {
 /**
  * A modal dialog with a title, a body and buttons. `onSubmit` runs for the submit button;
  * return false (or throw) from it to keep the dialog open. `other` is a third way out, at the left: {label, run}.
+ * `tools` (elements): a dialog to look at something, with these and × beside the title and no buttons at the bottom.
  */
-export function openDialog({ title, body, submit, danger = false, cancel = t('Cancel'), other, onSubmit, onClose, wide = false, kind = '' }) {
+export function openDialog({ title, body, submit, danger = false, cancel = t('Cancel'), other, onSubmit, onClose, wide = false, kind = '', tools, notice }) {
   const titleId = `dialog-${Math.random().toString(36).slice(2)}`;
   const problem = h('p', { class: 'problem', role: 'alert' });
   const button = submit && h('button', { type: 'submit', class: danger ? 'danger' : 'primary' }, submit);
   const third = other && h('button', { type: 'button', class: 'other danger-text', onclick: () => { other.run(); dialog.close(); } }, other.label);
+  const closer = tools && h('button', { type: 'button', class: 'icon-button small', title: t('Close'), 'aria-label': t('Close'), onclick: () => dialog.close() }, icon('close'));
   const form = h('form', { class: 'dialog-form', novalidate: true },
-    h('h2', { id: titleId }, title),
+    tools ? h('header', { class: 'dialog-head' }, h('h2', { id: titleId, title }, title), tools, closer) : h('h2', { id: titleId }, title),
+    notice && h('p', { class: 'dialog-notice', id: `${titleId}-notice` }, icon('info'), h('span', {}, notice)),
     h('div', { class: 'dialog-body' }, body),
     problem,
-    h('div', { class: 'dialog-actions' }, third,
+    !tools && h('div', { class: 'dialog-actions' }, third,
       h('button', { type: 'button', class: submit ? '' : 'primary', onclick: () => dialog.close() }, cancel),
       button));
-  const dialog = h('dialog', { class: ['dialog', wide && 'wide', kind].filter(Boolean).join(' '), 'aria-labelledby': titleId }, form);
+  const dialog = h('dialog', { class: ['dialog', wide && 'wide', kind].filter(Boolean).join(' '), 'aria-labelledby': titleId, 'aria-describedby': notice ? `${titleId}-notice` : null }, form);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!onSubmit) { dialog.close(); return; }
@@ -114,5 +117,6 @@ export function openDialog({ title, body, submit, danger = false, cancel = t('Ca
   dialog.addEventListener('close', () => { leave(dialog); onClose?.(); });
   document.body.append(dialog);
   dialog.showModal();
+  if (tools && !dialog.querySelector('[autofocus]')) closer.focus(); // not the first tool: Enter would run it
   return { element: dialog, problem, close: () => dialog.close() };
 }

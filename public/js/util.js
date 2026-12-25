@@ -85,8 +85,19 @@ export const source = {
   showBody(frame, ref, images) { frame.src = `/api/mail/body?${ref}${images ? '&images=true' : ''}`; },
   attachmentUrl: (ref, index) => `/api/mail/attachment?${ref}&index=${index}`,
   previewUrl: (ref, index) => `/api/mail/attachment?${ref}&index=${index}&view=true`,
+  documentFrame: '/api/preview/frame', // an empty page that a Word file is drawn into
   zipUrl: (ref) => `/api/mail/attachments?${ref}`, // null: no Download all
 };
+
+/**
+ * Puts text on the clipboard; only from a click or a key. Not through navigator.clipboard: that asks for a permission, and the
+ * desktop app's window may have none but notifications.
+ */
+export function copyText(text) {
+  const give = (e) => { e.preventDefault(); e.stopImmediatePropagation(); e.clipboardData.setData('text/plain', text); };
+  document.addEventListener('copy', give, { capture: true });
+  try { return document.execCommand('copy'); } finally { document.removeEventListener('copy', give, { capture: true }); }
+}
 
 /** Text with each search term marked, for search results. */
 export function marked(text, terms = []) {
