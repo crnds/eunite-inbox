@@ -5666,7 +5666,61 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const { error } = await response?.json().catch(() => ({})) ?? {};
     throw Object.assign(new Error(error ? serverText(error) : t("This file cannot be shown.")), { shown: true });
   }
-  function viewerFrame(label, onZoom, { lead, side } = {}) {
+  var DRAG_PX = 4;
+  function dragToPan(pane) {
+    let last = null;
+    let panned = false;
+    const look = () => {
+      pane.classList.toggle("pannable", pane.scrollWidth > pane.clientWidth + 1 || pane.scrollHeight > pane.clientHeight + 1);
+    };
+    const scroll = (side, by) => {
+      const wanted = pane[side] + by;
+      pane[side] = wanted;
+      const rest = wanted - pane[side];
+      return Math.abs(rest) < 1 ? rest : 0;
+    };
+    pane.addEventListener("pointerenter", look);
+    pane.addEventListener("pointerdown", (e) => {
+      panned = false;
+      last = null;
+      const { left, top } = pane.getBoundingClientRect();
+      const onScrollbar = e.clientX - left - pane.clientLeft >= pane.clientWidth || e.clientY - top - pane.clientTop >= pane.clientHeight;
+      if (e.pointerType !== "mouse" || e.button !== 0 || onScrollbar) return;
+      look();
+      last = { x: e.clientX, y: e.clientY };
+    });
+    pane.addEventListener("pointermove", (e) => {
+      if (!last) return;
+      if (!(e.buttons & 1)) {
+        stop();
+        return;
+      }
+      if (!panned) {
+        if (Math.hypot(e.clientX - last.x, e.clientY - last.y) < DRAG_PX) return;
+        panned = true;
+        if (!pane.classList.contains("pannable")) {
+          last = null;
+          return;
+        }
+        pane.setPointerCapture(e.pointerId);
+        pane.classList.add("panning");
+      }
+      last = { x: e.clientX + scroll("scrollLeft", last.x - e.clientX), y: e.clientY + scroll("scrollTop", last.y - e.clientY) };
+    });
+    const stop = () => {
+      last = null;
+      pane.classList.remove("panning");
+    };
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) pane.addEventListener(type, stop);
+    pane.addEventListener("click", (e) => {
+      if (panned) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+    return look;
+  }
+  function viewerFrame(label, onZoom, { lead, side, pan = false } = {}) {
     const status = h("p", { class: "viewer-status", role: "status" }, t("Loading…"));
     const pane = h("div", { class: "viewer-pane", tabindex: "0", autofocus: true, "aria-label": label }, status);
     const where = h("span", { class: "viewer-where" });
@@ -5685,6 +5739,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }
     };
     pane.addEventListener("keydown", onKey);
+    const lookAgain = pan ? dragToPan(pane) : null;
     const element = h("div", { class: "file-viewer" }, h("div", { class: "viewer-tools" }, h("span", { class: "viewer-lead" }, lead, where), h("span", { class: "viewer-zoom-tools" }, zoomOut, zoomText, zoomIn)), side, pane);
     return {
       element,
@@ -5697,6 +5752,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         zoomText.textContent = `${Math.round(value * 100)}%`;
         zoomOut.disabled = first;
         zoomIn.disabled = last;
+        lookAgain?.();
       }
     };
   }
@@ -5751,7 +5807,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   function pdfViewer(url, name) {
     const strip = h("nav", { class: "pdf-strip", "aria-label": t("Page thumbnails"), hidden: true });
     const toggle = h("button", { type: "button", class: "icon-button small strip-toggle", title: t("Page thumbnails"), "aria-label": t("Page thumbnails"), "aria-expanded": "false", hidden: true, onclick: () => showStrip(strip.hidden, true) }, icon("sidebar"));
-    const frame = viewerFrame(t("Pages of {name}", { name }), (step2) => setZoom(zoom + step2), { lead: toggle, side: strip });
+    const frame = viewerFrame(t("Pages of {name}", { name }), (step2) => setZoom(zoom + step2), { lead: toggle, side: strip, pan: true });
     const { element, pane: pages, status, where } = frame;
     let doc = null;
     let task = null;
@@ -5784,7 +5840,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       resizing = setTimeout(layout, RESIZE_MS);
     });
     function scaleFor({ width, height }) {
-      const room = pages.clientWidth - 2 * rem();
+      const room = pages.clientWidth - 1 - 2 * rem();
       return Math.max(0.1, (height > width ? Math.min(room, UPRIGHT_REM * rem()) : room) / width) * ZOOMS[zoom];
     }
     function fitBox(item) {
@@ -6253,10 +6309,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   // public/js/image-viewer.js
   var ZOOMS4 = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
   function imageViewer(url, name) {
-    const frame = viewerFrame(name, (step2) => step2 > 0 ? zoomTo(levels().find((z) => z > scale + 1e-3)) : zoomTo(levels().findLast((z) => z < scale - 1e-3)));
+    const frame = viewerFrame(name, (step2) => step2 > 0 ? zoomTo(levels().find((z) => z > scale + 1e-3)) : zoomTo(levels().findLast((z) => z < scale - 1e-3)), { pan: true });
     const { element, pane, status, where } = frame;
     pane.classList.add("image-pane");
-    const img = h("img", { class: "viewer-image", alt: name, draggable: false });
+    const img = h("img", { class: "viewer-image", alt: name, draggable: "false" });
     let scale = 1;
     let fitted = true;
     let closed = false;

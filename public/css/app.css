@@ -14,7 +14,7 @@
   --surface: #ffffff;         /* panes, cards, dialogs */
   --surface-alt: #f8fafd;     /* the team's side of a conversation, quiet fills */
   --reading-bg: #eef2f7;      /* behind the mails in the reading pane, so each mail stands out white; text-3 4.8:1, fields 3:1 */
-  --viewer-bg: #5b6470;       /* behind the pages of a file: a strong grey, so the paper's edges show; white on it 6:1 */
+  --viewer-bg: #1e1e1e;       /* behind the pages of a file, the same in every theme; white on it 16:1 */
   --hover: rgb(10 37 64 / .05);
   --text: #0a2540;            /* deep navy, 15.5:1 on white */
   --text-2: #425466;          /* 7.8:1 */
@@ -68,7 +68,6 @@
   --surface: #10243a;
   --surface-alt: #152d47;
   --reading-bg: #091626;      /* below --bg, so the mails (--surface) stand out; text-3 7.1:1 */
-  --viewer-bg: #3b434d;       /* white on it 10:1 */
   --hover: rgb(255 255 255 / .06);
   --text: #f6f9fc;            /* 14.9:1 on --surface */
   --text-2: #adbdcc;          /* 8.2:1 */
@@ -114,7 +113,7 @@
 /* High contrast (Settings → Appearance, data-contrast on <html>, off by default): the same tokens, further apart, for both themes.
    Text is 7:1 or more, lines and marks 3:1 or more; test/unit/contrast.test.js checks them. Its few rules are near the end ("High contrast"). */
 :root[data-contrast="on"] {
-  --bg: #ffffff; --surface: #ffffff; --surface-alt: #f0f3f7; --reading-bg: #e6ebf1; --viewer-bg: #4a525c;
+  --bg: #ffffff; --surface: #ffffff; --surface-alt: #f0f3f7; --reading-bg: #e6ebf1;
   --hover: rgb(0 0 0 / .09); --press: rgb(0 0 0 / .18);
   --text: #000000; --text-2: #1f2a36; --text-3: #2f3b49;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' width='12' height='8' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
@@ -130,7 +129,7 @@
   --tag-teal: #086570; --tag-blue: #0052a8; --tag-purple: #3d25d6; --tag-pink: #a81c66;
 }
 :root[data-contrast="on"][data-theme="dark"] {
-  --bg: #000000; --surface: #000000; --surface-alt: #121a24; --reading-bg: #000000; --viewer-bg: #2b323a;
+  --bg: #000000; --surface: #000000; --surface-alt: #121a24; --reading-bg: #000000;
   --hover: rgb(255 255 255 / .14); --press: rgb(255 255 255 / .24);
   --text: #ffffff; --text-2: #e6edf5; --text-3: #d0dae6;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' width='12' height='8' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
@@ -632,7 +631,7 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .viewer-tools:has(.strip-toggle:not([hidden])) { padding-left: .5rem; }
 .viewer-zoom-tools { display: flex; align-items: center; gap: .25rem; }
 .viewer-zoom { min-width: 3rem; text-align: center; }
-.viewer-pane { position: relative; display: grid; justify-items: safe center; align-content: start; gap: 1rem; min-height: 0; overflow: auto; padding: 1rem; background: var(--viewer-bg); --text-2: #fff; --scroll-thumb: rgb(255 255 255 / .6); --scroll-thumb-active: rgb(255 255 255 / .9); } /* what is on the grey is white */
+.viewer-pane { position: relative; display: grid; justify-items: safe center; align-content: start; gap: 1rem; min-height: 0; overflow: auto; padding: 1rem; background: var(--viewer-bg); --text-2: #fff; --scroll-thumb: rgb(255 255 255 / .6); --scroll-thumb-active: rgb(255 255 255 / .9); } /* what is on it is white */
 .viewer-pane:focus-visible { outline-offset: -2px; }
 .viewer-pane:not(.sheet-pane):focus-visible { outline-color: #fff; }
 .pdf-page { max-width: none; background: #fff; box-shadow: 0 0 0 1px var(--border); }
@@ -705,6 +704,10 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .document-pane .document-frame.ready { visibility: visible; }
 .viewer-image { display: block; max-width: none; background: #fff; box-shadow: 0 0 0 1px var(--border); cursor: zoom-in; }
 .viewer-image.zoomed { cursor: zoom-out; }
+/* Larger than the pane: the mouse drags it about (viewer.js); a click on a picture still zooms. */
+.pannable { cursor: grab; user-select: none; }
+.pannable .viewer-image { cursor: inherit; }
+.panning { cursor: grabbing; }
 .viewer-status { padding: 2rem 1rem; color: var(--text-2); text-align: center; }
 .quote-line .link { font-size: .8125rem; }
 .undo-send { border-color: var(--primary); color: var(--primary-text); }

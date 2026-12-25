@@ -1,6 +1,6 @@
 // Picture preview (PNG, JPEG, GIF, WebP, BMP), in the same frame as the PDF preview: the picture on the grey pane, its size in
 // pixels, and zoom. It opens fitted to the pane, never larger than its real size; a click on the picture
-// zooms in there and the next one back out; Ctrl/Cmd + and − and the buttons zoom step by step.
+// zooms in there and the next one back out, a drag moves it when it is larger than the pane; Ctrl/Cmd + and − and the buttons zoom step by step.
 import { h } from './util.js';
 import { t } from './i18n.js';
 import { viewerFrame } from './viewer.js';
@@ -8,10 +8,10 @@ import { viewerFrame } from './viewer.js';
 const ZOOMS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8]; // of the real size
 
 export function imageViewer(url, name) {
-  const frame = viewerFrame(name, (step) => step > 0 ? zoomTo(levels().find((z) => z > scale + 0.001)) : zoomTo(levels().findLast((z) => z < scale - 0.001)));
+  const frame = viewerFrame(name, (step) => step > 0 ? zoomTo(levels().find((z) => z > scale + 0.001)) : zoomTo(levels().findLast((z) => z < scale - 0.001)), { pan: true });
   const { element, pane, status, where } = frame;
   pane.classList.add('image-pane');
-  const img = h('img', { class: 'viewer-image', alt: name, draggable: false });
+  const img = h('img', { class: 'viewer-image', alt: name, draggable: 'false' }); // as text: h() leaves false out, and the browser would drag a copy of the picture
   let scale = 1;
   let fitted = true;
   let closed = false;

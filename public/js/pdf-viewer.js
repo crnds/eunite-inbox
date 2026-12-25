@@ -1,7 +1,7 @@
 // PDF preview: pdf.js (Mozilla, Apache-2.0, served from public/vendor/pdfjs) draws each page on a canvas in the page.
 // The PDF is only read: its scripts, forms (XFA) and links never run, and nothing is loaded from elsewhere.
 // Pages are drawn when they come near the view and freed when they are far from it, so a long PDF opens at once and stays light.
-// Beside them a strip of small pages, after macOS Preview: a click or the arrow keys go to a page.
+// Beside them a strip of small pages, after macOS Preview: a click or the arrow keys go to a page. The pages are scrolled, or dragged with the mouse.
 import { h } from './util.js';
 import { icon } from './ui.js';
 import { t } from './i18n.js';
@@ -49,7 +49,7 @@ async function paint(page, scale) {
 export function pdfViewer(url, name) {
   const strip = h('nav', { class: 'pdf-strip', 'aria-label': t('Page thumbnails'), hidden: true });
   const toggle = h('button', { type: 'button', class: 'icon-button small strip-toggle', title: t('Page thumbnails'), 'aria-label': t('Page thumbnails'), 'aria-expanded': 'false', hidden: true, onclick: () => showStrip(strip.hidden, true) }, icon('sidebar'));
-  const frame = viewerFrame(t('Pages of {name}', { name }), (step) => setZoom(zoom + step), { lead: toggle, side: strip });
+  const frame = viewerFrame(t('Pages of {name}', { name }), (step) => setZoom(zoom + step), { lead: toggle, side: strip, pan: true });
   const { element, pane: pages, status, where } = frame;
 
   let doc = null;
@@ -82,7 +82,7 @@ export function pdfViewer(url, name) {
   const resizer = new ResizeObserver(() => { clearTimeout(resizing); resizing = setTimeout(layout, RESIZE_MS); });
 
   function scaleFor({ width, height }) {
-    const room = pages.clientWidth - 2 * rem(); // the pane's padding
+    const room = pages.clientWidth - 1 - 2 * rem(); // the pane's padding; clientWidth is rounded, and a part of a pixel too much brings a scrollbar
     return Math.max(0.1, (height > width ? Math.min(room, UPRIGHT_REM * rem()) : room) / width) * ZOOMS[zoom];
   }
   function fitBox(item) {

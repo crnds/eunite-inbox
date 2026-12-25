@@ -860,6 +860,26 @@ async function buttonsOnTop(name) {
   await page.screenshot({ path: path.join(import.meta.dirname, `../../test-results/preview-${name}.png`) });
 }
 
+/** Drags in the open preview with the mouse, `by` [x, y] from its middle; returns how far it scrolled and the pointer meanwhile. */
+async function drag(by) {
+  const pane = page.locator('.file-preview[open] .viewer-pane');
+  const at = () => pane.evaluate((e) => [e.scrollLeft, e.scrollTop]);
+  const box = await pane.boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const from = await at();
+  await page.mouse.move(x, y);
+  const before = await pane.evaluate((e) => getComputedStyle(e).cursor);
+  await page.mouse.down();
+  await page.mouse.move(x + by[0], y + by[1], { steps: 8 });
+  const during = await pane.evaluate((e) => getComputedStyle(e).cursor);
+  await page.mouse.up();
+  const to = await at();
+  await page.mouse.move(x, y); // let go: it no longer follows
+  assert.deepEqual(await at(), to);
+  return { moved: [from[0] - to[0], from[1] - to[1]].map(Math.round), cursors: [before, during] };
+}
+const near = (moved, by) => moved.every((n, i) => Math.abs(n - by[i]) <= 2);
+
 /** A plain grey PNG of this size. */
 function greyPng(width, height) {
   const chunk = (type, data) => {
@@ -893,7 +913,7 @@ test('one click on a previewed picture zooms in where it was clicked, the next o
   const point = { x: before.width * 0.75, y: before.height * 0.7 };
   await img.click({ position: point });
   assert.equal(await zoom(), '100%', 'one click is enough');
-  assert.equal(await cursor(), 'zoom-out');
+  assert.equal(await cursor(), 'grab');
   const after = await img.boundingBox();
   const under = [(before.x + point.x - after.x) / after.width, (before.y + point.y - after.y) / after.height];
   assert.ok(Math.abs(under[0] - 0.75) < 0.01 && Math.abs(under[1] - 0.7) < 0.01, `the same spot stays under the pointer: ${under}`);
@@ -903,6 +923,18 @@ test('one click on a previewed picture zooms in where it was clicked, the next o
   await page.waitForTimeout(600);
   await img.dblclick({ position: point });
   assert.equal(await zoom(), '100%', 'a double-click, by habit, zooms in too');
+
+  // Dragging moves it both ways, and letting go is not a click.
+  await page.waitForTimeout(600);
+  const { moved, cursors } = await drag([-120, 90]);
+  assert.ok(near(moved, [-120, 90]), `it follows the pointer: ${moved}`);
+  assert.deepEqual(cursors, ['grab', 'grabbing']);
+  assert.equal(await zoom(), '100%', 'a drag does not zoom');
+  await img.click({ position: { x: 1500, y: 1000 } });
+  assert.equal(await zoom(), fitted, 'a click still does');
+  assert.deepEqual((await drag([80, 80])).moved, [0, 0], 'nothing to drag when all of it is in view');
+  assert.equal(await zoom(), fitted, 'and it does not zoom either');
+  await page.waitForTimeout(600);
   await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
 
   await page.getByRole('button', { name: 'Preview small.png' }).click();
@@ -958,11 +990,12 @@ test('a PDF opens wide with its pages small at the side: a click or the arrow ke
   await settles(() => thumbs.nth(0).locator('canvas').count(), 1, 'the small pages are drawn');
   await page.waitForTimeout(400); // the dialog has opened
   assert.equal(await dialog.evaluate((e) => e.offsetWidth), 1600);
-  assert.equal(await page.evaluate(() => document.activeElement.className), 'viewer-pane', 'the keyboard scrolls the pages, Enter does not download');
+  assert.equal(await page.evaluate(() => document.activeElement.classList.contains('viewer-pane')), true, 'the keyboard scrolls the pages, Enter does not download');
   const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head > .icon-button:last-of-type'].map((s) => dialog.locator(s).boundingBox()));
   assert.ok(download.x + download.width < x.x && x.x + x.width <= head.x + head.width + 1 && x.y + x.height <= head.y + head.height + 1, 'Download, then ×, at the top right, however long the name');
   const lines = await thumbs.evaluateAll((els) => els.map((e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom, e.lastChild.getBoundingClientRect().bottom]));
   assert.ok(lines.every(([, bottom, number], i) => number <= bottom && (!i || lines[i - 1][1] <= lines[i][0])), 'each small page has its own place, with its number under it');
+  assert.ok(await dialog.locator('.viewer-pane').evaluate((e) => e.offsetHeight - e.clientHeight < 3), 'no scrollbar sideways');
   await picture('light');
 
   // A page picked in the strip stays at the top while the pages above it turn out to have other sizes.
@@ -994,6 +1027,19 @@ test('a PDF opens wide with its pages small at the side: a click or the arrow ke
   await dialog.locator('.viewer-pane').hover();
   await page.mouse.wheel(0, 3000);
   await settles(async () => (await marked())[0] !== '3', true, 'scrolling moves the mark');
+
+  // The mouse drags the pages; at a larger zoom sideways too.
+  await thumbs.nth(2).click();
+  await settles(() => sharp(3), true);
+  const down = await drag([0, -200]);
+  assert.ok(near(down.moved, [0, -200]), `the pages follow the pointer: ${down.moved}`);
+  assert.deepEqual(down.cursors, ['grab', 'grabbing']);
+  for (let i = 0; i < 4; i += 1) await dialog.getByRole('button', { name: 'Zoom in' }).click();
+  await settles(() => sharp(3), true);
+  await dialog.locator('.viewer-pane').evaluate((e) => { e.scrollLeft = 300; });
+  const both = await drag([-150, -100]);
+  assert.ok(near(both.moved, [-150, -100]), `both ways: ${both.moved}`);
+  for (let i = 0; i < 4; i += 1) await dialog.getByRole('button', { name: 'Zoom out' }).click();
 
   // Zooming while pages are being drawn leaves none at the old size.
   await thumbs.nth(1).click();
