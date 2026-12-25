@@ -56,6 +56,7 @@ for (const [name, theme, onPrimary] of [['light', light, 7], ['dark', dark, 6]])
     const panes = ['--bg', '--surface', '--surface-alt', '--reading-bg'];
     for (const back of [...panes, '--tint', '--tint-strong']) for (const text of ['--text', '--text-2', '--text-3', '--primary-text']) check(text, back, 7);
     for (const back of panes) check('--danger-text', back, 7);
+    check('#ffffff', '--viewer-bg', 7); // behind the pages of a file
     for (const back of ['--bg', '--surface', '--reading-bg']) {
       for (const line of ['--border', '--border-strong', '--border-field', '--primary', '--scroll-thumb', ...Object.keys(theme).filter((k) => k.startsWith('--tag-'))]) check(line, back, 3);
     }

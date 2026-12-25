@@ -14,6 +14,7 @@
   --surface: #ffffff;         /* panes, cards, dialogs */
   --surface-alt: #f8fafd;     /* the team's side of a conversation, quiet fills */
   --reading-bg: #eef2f7;      /* behind the mails in the reading pane, so each mail stands out white; text-3 4.8:1, fields 3:1 */
+  --viewer-bg: #5b6470;       /* behind the pages of a file: a strong grey, so the paper's edges show; white on it 6:1 */
   --hover: rgb(10 37 64 / .05);
   --text: #0a2540;            /* deep navy, 15.5:1 on white */
   --text-2: #425466;          /* 7.8:1 */
@@ -67,6 +68,7 @@
   --surface: #10243a;
   --surface-alt: #152d47;
   --reading-bg: #091626;      /* below --bg, so the mails (--surface) stand out; text-3 7.1:1 */
+  --viewer-bg: #3b434d;       /* white on it 10:1 */
   --hover: rgb(255 255 255 / .06);
   --text: #f6f9fc;            /* 14.9:1 on --surface */
   --text-2: #adbdcc;          /* 8.2:1 */
@@ -112,7 +114,7 @@
 /* High contrast (Settings → Appearance, data-contrast on <html>, off by default): the same tokens, further apart, for both themes.
    Text is 7:1 or more, lines and marks 3:1 or more; test/unit/contrast.test.js checks them. Its few rules are near the end ("High contrast"). */
 :root[data-contrast="on"] {
-  --bg: #ffffff; --surface: #ffffff; --surface-alt: #f0f3f7; --reading-bg: #e6ebf1;
+  --bg: #ffffff; --surface: #ffffff; --surface-alt: #f0f3f7; --reading-bg: #e6ebf1; --viewer-bg: #4a525c;
   --hover: rgb(0 0 0 / .09); --press: rgb(0 0 0 / .18);
   --text: #000000; --text-2: #1f2a36; --text-3: #2f3b49;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' width='12' height='8' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
@@ -128,7 +130,7 @@
   --tag-teal: #086570; --tag-blue: #0052a8; --tag-purple: #3d25d6; --tag-pink: #a81c66;
 }
 :root[data-contrast="on"][data-theme="dark"] {
-  --bg: #000000; --surface: #000000; --surface-alt: #121a24; --reading-bg: #000000;
+  --bg: #000000; --surface: #000000; --surface-alt: #121a24; --reading-bg: #000000; --viewer-bg: #2b323a;
   --hover: rgb(255 255 255 / .14); --press: rgb(255 255 255 / .24);
   --text: #ffffff; --text-2: #e6edf5; --text-3: #d0dae6;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' width='12' height='8' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
@@ -376,7 +378,7 @@ mark.tall { padding-top: .25em; }
 .nav-item:focus-visible { outline-offset: -2px; }
 /* What is cut off at its side is cut at the top and bottom too, where Thai has its tone marks and lower vowels (หนี้, ปุ๋ย): room for them that
    takes no space. A new rule with text-overflow: ellipsis goes into this list; only the top for texts of several lines, or the next line would show. */
-:is(.nav-label:not(.account-line), .row-who, .row-subject, .chip-name, .attachment-name, .attachment small, .dialog-head h2, .recent-text, .file-chip-name, .reply-name small) { padding-block: .35em; margin-block: -.35em; }
+:is(.nav-label:not(.account-line), .row-who, .row-subject, .chip-name, .attachment-name, .attachment small, .dialog-head h2, .preview-from-name, .recent-text, .file-chip-name, .reply-name small) { padding-block: .35em; margin-block: -.35em; }
 :is(.thread h1, .row-excerpt) { padding-top: .3em; margin-top: -.3em; }
 .nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .category { min-height: var(--sb-cat); color: var(--text); font-weight: 700; }   /* the four categories stay bold */
@@ -608,6 +610,12 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .dialog-notice .icon { flex: none; width: 1rem; height: 1rem; }
 .dialog-head { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .dialog-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The mail a file beside the mail came from, while another one is read: a line of its own under the name and the buttons. */
+.dialog-head:has(> .preview-from) { flex-wrap: wrap; row-gap: .125rem; }
+.preview-from { flex: 0 0 100%; display: flex; align-items: baseline; gap: .375rem; min-width: 0; margin: 0; color: var(--text-2); font-size: .8125rem; white-space: nowrap; }
+.preview-from[hidden] { display: none; }
+.preview-from .link { min-width: 0; font-size: inherit; }
+.preview-from-name { overflow: hidden; text-overflow: ellipsis; }
 :is(.preview-download, .preview-copy) { flex: none; display: inline-flex; align-items: center; gap: .375rem; min-height: 2rem; padding: 0 .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-small); background: var(--surface); color: var(--text); font-size: .8125rem; font-weight: 500; text-decoration: none; }
 .preview-copy { min-width: 6rem; } /* the same with “Copied”, so nothing moves */
 :is(.preview-download, .preview-copy) .icon { width: 1rem; height: 1rem; }
@@ -624,8 +632,9 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 .viewer-tools:has(.strip-toggle:not([hidden])) { padding-left: .5rem; }
 .viewer-zoom-tools { display: flex; align-items: center; gap: .25rem; }
 .viewer-zoom { min-width: 3rem; text-align: center; }
-.viewer-pane { position: relative; display: grid; justify-items: safe center; align-content: start; gap: 1rem; min-height: 0; overflow: auto; padding: 1rem; background: var(--reading-bg); }
+.viewer-pane { position: relative; display: grid; justify-items: safe center; align-content: start; gap: 1rem; min-height: 0; overflow: auto; padding: 1rem; background: var(--viewer-bg); --text-2: #fff; --scroll-thumb: rgb(255 255 255 / .6); --scroll-thumb-active: rgb(255 255 255 / .9); } /* what is on the grey is white */
 .viewer-pane:focus-visible { outline-offset: -2px; }
+.viewer-pane:not(.sheet-pane):focus-visible { outline-color: #fff; }
 .pdf-page { max-width: none; background: #fff; box-shadow: 0 0 0 1px var(--border); }
 .pdf-canvas { display: block; width: 100%; height: 100%; } /* after a zoom the old drawing fills the box until the new one is there */
 .pdf-preview .viewer-pane { scrollbar-gutter: stable; } /* the width that pages fill does not change when the scrollbar comes */
@@ -692,7 +701,7 @@ iframe { display: block; width: 100%; height: 3.75rem; border: 0; background: #f
 /* Word files: the pages are in a frame of their own (document-frame.css). */
 .viewer-pane.document-pane { grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-content: stretch; justify-items: stretch; overflow: hidden; padding: 0; }
 .document-pane > * { grid-area: 1 / 1; }
-.document-pane .document-frame { width: 100%; height: 100%; border: 0; background: var(--reading-bg); visibility: hidden; } /* not the white of a mail's frame: it shows at the edge when the width is not a whole number */
+.document-pane .document-frame { width: 100%; height: 100%; border: 0; background: var(--viewer-bg); visibility: hidden; } /* not the white of a mail's frame: it shows at the edge when the width is not a whole number */
 .document-pane .document-frame.ready { visibility: visible; }
 .viewer-image { display: block; max-width: none; background: #fff; box-shadow: 0 0 0 1px var(--border); cursor: zoom-in; }
 .viewer-image.zoomed { cursor: zoom-out; }

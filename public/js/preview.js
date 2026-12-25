@@ -1,11 +1,12 @@
 // The preview of an attachment: a window over the app, or a fourth column beside the mail (Settings → Appearance, and a button in the
 // preview itself). It is one <dialog> inside the shell for both, opened in the one way or the other. It is never moved in the page, or
-// the frame of a Word file would load again.
-import { copyText, h, source, fileSize } from './util.js';
+// the frame of a Word file would load again. Beside the mail it stays until × closes it, whatever is read meanwhile: files are compared with other mails.
+import { copyText, h, source, fileSize, mailRef, personName, subjectOf } from './util.js';
 import { icon, openDialog } from './ui.js';
 import { t } from './i18n.js';
 import { app } from './state.js';
 import { appearance, setAppearance } from './settings.js';
+import { go } from './navigation.js';
 import { pdfViewer } from './pdf-viewer.js';
 import { sheetViewer } from './sheet-viewer.js';
 import { documentViewer } from './document-viewer.js';
@@ -63,6 +64,21 @@ function holdStill(anchor) {
 
 let current = null; // the one open preview
 export const closePreview = () => current?.close();
+/** Something else is being read. A file beside the mail stays and says where it is from; a window would cover the new mail, so it closes. */
+export const mailChanged = () => current?.mailChanged();
+
+/** "From another mail: Kim Lee, Offer", with a way back, while the mail of the file (`ref`) is not the one that is open. */
+function originLine(ref) {
+  const { open } = app.state;
+  const address = location.hash;
+  const { subject, messages = [] } = app.thread?.data ?? {};
+  const from = messages.find((m) => mailRef(m) === ref)?.from;
+  const name = [from && personName(from), subjectOf(subject)].filter(Boolean).join(', ');
+  const element = h('p', { class: 'preview-from', hidden: true }, h('span', {}, t('From another mail:')),
+    h('button', { type: 'button', class: 'link', title: name, onclick: () => go(address) }, h('span', { class: 'preview-from-name' }, name)));
+  const isOpen = (now) => !!now && (open?.id ? now.id === open.id : !!now.folder && mailRef(now) === ref);
+  return { element, draw() { element.hidden = isOpen(app.state.open); } };
+}
 
 /** Shows an attachment instead of downloading it. `anchor`: its card in the mail. */
 export function preview(ref, a, anchor) {
@@ -125,10 +141,11 @@ export function preview(ref, a, anchor) {
       viewer?.close();
     },
   });
+  const origin = originLine(ref);
+  shown.element.querySelector('.dialog-head').append(origin.element);
+  shown.mailChanged = () => { if (beside) origin.draw(); else shown.close(); };
   const { close } = shown;
   shown.close = () => { if (current === shown) current = null; if (beside) holdStill(anchor); close(); };
-  // Every way out goes through close(): × and Escape in the window by themselves, Escape in the column here.
-  shown.element.addEventListener('keydown', (e) => { if (beside && e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); shown.close(); } });
   current = shown;
   watcher.observe(shell);
   watcher.observe(shell.querySelector('.sidebar'));

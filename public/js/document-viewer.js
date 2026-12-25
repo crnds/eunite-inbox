@@ -99,7 +99,7 @@ export function documentViewer(url, name) {
       show();
       resizer.observe(frame);
       // The keys work in the frame too, and it has the focus, so that they scroll the pages.
-      page.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); element.closest('dialog')?.close(); } else onKey(e); });
+      page.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); element.closest('dialog:modal')?.close(); } else onKey(e); }); // beside the mail only × closes it
       pane.tabIndex = -1;
       if (document.activeElement === pane) frame.focus();
     } catch (error) {

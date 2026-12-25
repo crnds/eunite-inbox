@@ -503,6 +503,7 @@
     "Beside the mail": "ข้างอีเมล",
     "Where a file opens when you click it in a mail. In a window too narrow for a fourth column it opens in a window.": "ตำแหน่งที่ไฟล์จะเปิดเมื่อคลิกไฟล์ในอีเมล ถ้าหน้าจอแคบเกินไปสำหรับคอลัมน์ที่สี่ ไฟล์จะเปิดในหน้าต่างแทน",
     "Show beside the mail": "แสดงข้างอีเมล",
+    "From another mail:": "จากอีเมลอื่น:",
     "Show in a window": "แสดงในหน้าต่าง",
     "Resize the preview": "ปรับความกว้างของตัวอย่างไฟล์",
     "List layout": "รูปแบบรายการอีเมล",
@@ -6232,7 +6233,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         page.addEventListener("keydown", (e) => {
           if (e.key === "Escape") {
             e.preventDefault();
-            element.closest("dialog")?.close();
+            element.closest("dialog:modal")?.close();
           } else onKey(e);
         });
         pane.tabIndex = -1;
@@ -6370,6 +6371,24 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }
   var current = null;
   var closePreview = () => current?.close();
+  var mailChanged = () => current?.mailChanged();
+  function originLine(ref) {
+    const { open } = app.state;
+    const address = location.hash;
+    const { subject, messages = [] } = app.thread?.data ?? {};
+    const from = messages.find((m) => mailRef(m) === ref)?.from;
+    const name = [from && personName(from), subjectOf(subject)].filter(Boolean).join(", ");
+    const element = h(
+      "p",
+      { class: "preview-from", hidden: true },
+      h("span", {}, t("From another mail:")),
+      h("button", { type: "button", class: "link", title: name, onclick: () => go(address) }, h("span", { class: "preview-from-name" }, name))
+    );
+    const isOpen = (now) => !!now && (open?.id ? now.id === open.id : !!now.folder && mailRef(now) === ref);
+    return { element, draw() {
+      element.hidden = isOpen(app.state.open);
+    } };
+  }
   function preview(ref, a, anchor) {
     closePreview();
     const url = source.previewUrl(ref, a.index);
@@ -6442,18 +6461,18 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         viewer?.close();
       }
     });
+    const origin = originLine(ref);
+    shown.element.querySelector(".dialog-head").append(origin.element);
+    shown.mailChanged = () => {
+      if (beside) origin.draw();
+      else shown.close();
+    };
     const { close } = shown;
     shown.close = () => {
       if (current === shown) current = null;
       if (beside) holdStill(anchor);
       close();
     };
-    shown.element.addEventListener("keydown", (e) => {
-      if (beside && e.key === "Escape" && !e.defaultPrevented) {
-        e.preventDefault();
-        shown.close();
-      }
-    });
     current = shown;
     watcher.observe(shell);
     watcher.observe(shell.querySelector(".sidebar"));
@@ -7159,7 +7178,7 @@ ${rhythm}` : rhythm;
     for (const part of element.querySelectorAll(":scope > header, :scope > header > .thread-top")) headSize.observe(part);
   }
   async function showOpen() {
-    closePreview();
+    mailChanged();
     app.thread = null;
     const { open } = app.state;
     if (!open) {

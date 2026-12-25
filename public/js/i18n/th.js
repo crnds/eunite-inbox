@@ -476,6 +476,7 @@ export const TH = {
   'Beside the mail': 'ข้างอีเมล',
   'Where a file opens when you click it in a mail. In a window too narrow for a fourth column it opens in a window.': 'ตำแหน่งที่ไฟล์จะเปิดเมื่อคลิกไฟล์ในอีเมล ถ้าหน้าจอแคบเกินไปสำหรับคอลัมน์ที่สี่ ไฟล์จะเปิดในหน้าต่างแทน',
   'Show beside the mail': 'แสดงข้างอีเมล',
+  'From another mail:': 'จากอีเมลอื่น:',
   'Show in a window': 'แสดงในหน้าต่าง',
   'Resize the preview': 'ปรับความกว้างของตัวอย่างไฟล์',
   'List layout': 'รูปแบบรายการอีเมล',

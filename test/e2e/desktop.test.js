@@ -852,7 +852,7 @@ test('the mail server\'s folders are listed small under the categories; delete g
 async function buttonsOnTop(name) {
   const dialog = page.locator('dialog[open]');
   await page.waitForTimeout(400); // the dialog has opened
-  const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head .icon-button:last-child'].map((s) => dialog.locator(s).boundingBox()));
+  const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head > .icon-button:last-of-type'].map((s) => dialog.locator(s).boundingBox()));
   assert.ok(download.x + download.width < x.x && Math.abs(x.x + x.width - head.x - head.width) < 2 && x.y + x.height <= head.y + head.height + 1, `${name}: Download and × at the top right`);
   assert.equal(await dialog.locator('.dialog-actions').count(), 0);
   const strip = await dialog.locator('.dialog-notice').evaluateAll((all) => all.map((e) => { const [box, outer] = [e.getBoundingClientRect(), e.closest('dialog').getBoundingClientRect()]; const [above, below] = [e.previousElementSibling, e.nextElementSibling]; return [box.left - outer.left, outer.right - box.right].every((gap) => gap <= 2) && above.matches('.dialog-head') && above.getBoundingClientRect().bottom <= box.top && box.bottom <= below.getBoundingClientRect().top && e.textContent.startsWith('This is only a preview.'); }));
@@ -959,7 +959,7 @@ test('a PDF opens wide with its pages small at the side: a click or the arrow ke
   await page.waitForTimeout(400); // the dialog has opened
   assert.equal(await dialog.evaluate((e) => e.offsetWidth), 1600);
   assert.equal(await page.evaluate(() => document.activeElement.className), 'viewer-pane', 'the keyboard scrolls the pages, Enter does not download');
-  const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head .icon-button:last-child'].map((s) => dialog.locator(s).boundingBox()));
+  const [head, download, x] = await Promise.all(['.dialog-head', '.preview-download', '.dialog-head > .icon-button:last-of-type'].map((s) => dialog.locator(s).boundingBox()));
   assert.ok(download.x + download.width < x.x && x.x + x.width <= head.x + head.width + 1 && x.y + x.height <= head.y + head.height + 1, 'Download, then ×, at the top right, however long the name');
   const lines = await thumbs.evaluateAll((els) => els.map((e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom, e.lastChild.getBoundingClientRect().bottom]));
   assert.ok(lines.every(([, bottom, number], i) => number <= bottom && (!i || lines[i - 1][1] <= lines[i][0])), 'each small page has its own place, with its number under it');
@@ -1249,7 +1249,7 @@ test('previews can open beside the mail: a fourth column where it fits, a window
     { filename: 'offer.pdf', content: pdfOf([a4, a4, a4, a4, a4]), contentType: 'application/pdf' }, { filename: 'letter.docx', content: await docx(Array.from({ length: 80 }, (_, i) => paragraph(`Line ${i} of the letter`)).join('')) },
     { filename: 'photo.png', content: greyPng(1200, 800) }, { filename: 'notes.txt', content: 'Some notes\n'.repeat(200) }, { filename: 'staff.csv', content: 'Name,Code\nKim,007\n' }];
   await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Files beside', text: 'Please check the files.\n'.repeat(12), attachments: files });
-  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Another talk', text: 'x' });
+  await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Another talk', text: 'x', attachments: [{ filename: 'other.txt', content: 'From the other mail' }] });
   await page.getByRole('button', { name: 'Fetch new mail' }).click();
   await page.evaluate(() => { location.hash = '#/all'; });
   await page.getByRole('link', { name: /Files beside/ }).click();
@@ -1351,18 +1351,67 @@ test('previews can open beside the mail: a fourth column where it fits, a window
   }
   await discard(page.locator('.composer'));
 
-  // Escape in the column closes it; then × does; then another mail does, here with the left-hand key.
+  // Only × closes the column: not Escape, in a Word file neither, and not another mail. The file stays as it was and says where it is from.
+  const from = shown.locator('.preview-from');
+  const subject = (text) => page.locator('.thread:not(.arriving) h1', { hasText: text }).waitFor();
+  await card('letter.docx').click();
+  await inside.getByText('Line 3 of the letter').waitFor();
+  await inside.locator('section').first().click();
+  await page.keyboard.press('Escape');
+  await card('offer.pdf').click();
+  await column.locator('.pdf-page canvas').first().waitFor();
   await column.locator('.viewer-pane').focus();
   await page.keyboard.press('Escape');
-  await shown.waitFor({ state: 'detached' });
-  await card('photo.png').click();
-  await column.getByRole('button', { name: 'Close' }).click();
-  await shown.waitFor({ state: 'detached' });
-  await card('photo.png').click();
-  await column.getByText('1200 × 800 pixels').waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await column.count(), 1, 'Escape leaves it');
+  assert.equal(await from.isVisible(), false, 'its own mail is open');
+  await column.getByRole('button', { name: 'Zoom in' }).click();
+  await column.locator('.pdf-page').nth(2).evaluate((e) => { e.parentElement.scrollTop = e.offsetTop; });
+  await settles(where, 'Page 3 of 5');
+  await shown.evaluate((e) => { e.dataset.same = 'pdf'; });
+  const asItWas = async () => assert.deepEqual([await where(), await shown.locator('.viewer-zoom').textContent(), await shown.getAttribute('data-same')], ['Page 3 of 5', '125%', 'pdf']);
   const address = await page.evaluate(() => location.hash);
   await page.keyboard.press('e');
   await settles(() => page.evaluate((was) => location.hash !== was, address), true, 'the shortcuts work beside a preview');
+  await page.getByRole('link', { name: /Another talk/ }).click();
+  await subject('Another talk');
+  await asItWas();
+  assert.match(await from.textContent(), /^From another mail:.*, Files beside$/);
+  assert.ok(await column.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight), 'the line has its room');
+  await picture('other-mail');
+  const lines = await from.evaluate((e) => [e.firstChild.firstChild, e.querySelector('.preview-from-name').firstChild].map((text) => { const r = document.createRange(); r.selectNode(text); return r.getBoundingClientRect().bottom; }));
+  assert.ok(Math.abs(lines[0] - lines[1]) < .6, `the words and the link stand on one line: ${lines}`);
+  assert.notEqual(await column.locator('.viewer-pane').evaluate((e) => getComputedStyle(e).backgroundColor), await page.locator('.reading').evaluate((e) => getComputedStyle(e).backgroundColor), 'the file has a grey of its own');
+  await page.evaluate(() => { location.hash = '#/done'; });
+  await page.getByText('Choose a conversation to read it.').waitFor();
+  await asItWas();
+  await from.getByRole('button').click();
+  await subject('Files beside');
+  await asItWas();
+  assert.equal(await from.isVisible(), false, 'back at its own mail');
+
+  // As a window it closes with Escape, and when another mail opens. Then ×.
+  await column.getByRole('button', { name: 'Show in a window' }).click();
+  await settles(modal, 1);
+  const own = await page.evaluate(() => location.hash);
+  await page.evaluate(() => { location.hash = '#/all'; });
+  await shown.waitFor({ state: 'detached' });
+  await page.evaluate((hash) => { location.hash = hash; }, own);
+  await subject('Files beside');
+  await card('photo.png').click();
+  await settles(modal, 1);
+  await page.keyboard.press('Escape');
+  await shown.waitFor({ state: 'detached' });
+  await card('photo.png').click();
+  await shown.getByRole('button', { name: 'Show beside the mail' }).click();
+  await column.waitFor();
+  await page.getByRole('link', { name: /Another talk/ }).click();
+  await subject('Another talk');
+  await from.waitFor();
+  await card('other.txt').click(); // a file of the mail that is open now takes its place
+  await column.getByText('From the other mail').waitFor();
+  assert.deepEqual([await shown.count(), await from.isVisible()], [1, false]);
+  await column.getByRole('button', { name: 'Close' }).click();
   await shown.waitFor({ state: 'detached' });
 
   await page.evaluate(() => { localStorage.removeItem('eunite-inbox-preview'); });
