@@ -2959,7 +2959,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     };
     function letters() {
       const plain = hexOf(plainInk());
-      const purple = area.querySelector("a") && hexOf(linkInk());
+      const linkColor = area.querySelector("a") && hexOf(linkInk());
       return textNodes().flatMap((node) => {
         const range = document.createRange();
         range.selectNodeContents(node);
@@ -2971,7 +2971,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           found.ink ??= hexOf(styleOf(e, "color")) ?? e.getAttribute("color") ?? (e.tagName === "A" ? "link" : void 0);
           found.link ??= e.tagName === "A" || void 0;
         }
-        const ink2 = found.link ? found.ink === purple ? "link" : found.ink : found.ink === plain ? null : found.ink ?? null;
+        const ink2 = found.link ? found.ink === linkColor ? "link" : found.ink : found.ink === plain ? null : found.ink ?? null;
         return Array(node.data.length).fill({ size: found.size ?? STANDARD_SIZE, mark: found.mark ?? null, ink: ink2, link: Boolean(found.link) });
       });
     }

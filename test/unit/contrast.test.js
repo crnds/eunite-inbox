@@ -35,7 +35,7 @@ test('colours in a message: black goes with every pale and medium background, wh
   assert.deepEqual(low, []);
 });
 
-for (const [name, theme, onPrimary] of [['light', light, 7], ['dark', dark, 6]]) { // dark: purple must also stand out on black, so white on it stops short of 7
+for (const [name, theme, onPrimary] of [['light', light, 7], ['dark', dark, 6]]) { // dark: the blue must also stand out on black, so white on it stops short of 7
   test(`high contrast, ${name}: text is 7:1 or more, lines and marks 3:1 or more`, () => {
     const low = [];
     const check = (front, back, least) => {

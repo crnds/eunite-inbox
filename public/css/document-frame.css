@@ -7,7 +7,7 @@ body .docx-wrapper { width: max-content; min-width: 100%; box-sizing: border-box
 body .docx-wrapper > section.docx { flex: none; width: 210mm; min-height: 297mm; padding: 25mm; margin-bottom: 16px; box-shadow: 0 0 0 1px rgb(100 116 139 / .35); }
 section .missing { display: inline-block; background: #e8e8ec; }
 a[href] { cursor: pointer; }
-a:focus-visible { outline: 2px solid #533afd; outline-offset: 2px; }
+a:focus-visible { outline: 2px solid #063ae9; outline-offset: 2px; }
 @media (forced-colors: none) {
   ::-webkit-scrollbar { width: 12px; height: 12px; background: var(--around); }
   ::-webkit-scrollbar-corner { background: var(--around); }

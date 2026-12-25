@@ -22,12 +22,12 @@
   --border: #e5edf5;
   --border-strong: #d0d8e0;   /* button outlines, hover */
   --border-field: #7a8ca3;    /* fields need 3:1 to be found: 3.4:1 */
-  --primary: #533afd;         /* clickable, current, focus, unread dot. White on it: 6.2:1 */
-  --primary-hover: #4328d9;
-  --primary-press: #3620b0;
-  --primary-text: #533afd;    /* purple used as text */
-  --tint: rgb(83 58 253 / .1);
-  --tint-strong: rgb(83 58 253 / .16);
+  --primary: #063ae9;         /* clickable, current, focus, unread dot. White on it: 7.5:1 */
+  --primary-hover: #0530c4;
+  --primary-press: #04269b;
+  --primary-text: #063ae9;    /* the same blue used as text */
+  --tint: rgb(6 58 233 / .1);
+  --tint-strong: rgb(6 58 233 / .16);
   --on-primary: #ffffff;
   --on-danger: #ffffff;
   --on-warning: #0a2540;
@@ -41,7 +41,7 @@
   --heat-1-text: #0a2540;
   --toast-bg: #0a2540;
   --toast-text: #ffffff;
-  --toast-link: #b9adff;
+  --toast-link: #a9bdff;
   --scrim: rgb(10 37 64 / .5);
   --press: rgb(10 37 64 / .1);  /* under the pointer while it is down: twice --hover */
   --material: 88%;            /* how solid a floating panel is: text on it keeps AA whatever it covers */
@@ -75,12 +75,12 @@
   --border: #1f3a57;
   --border-strong: #2c4b6c;
   --border-field: #6b829c;    /* 4:1 */
-  --primary: #635bff;         /* white on it: 4.7:1 */
-  --primary-hover: #7a73ff;
-  --primary-press: #5047e5;
-  --primary-text: #a99bff;    /* 6.6:1 on --surface */
-  --tint: rgb(140 125 255 / .16);
-  --tint-strong: rgb(140 125 255 / .24);
+  --primary: #2f5dff;         /* lighter than in the light theme, to be seen on --surface (3.1:1); white on it: 5.1:1 */
+  --primary-hover: #3d68ff;
+  --primary-press: #1f4bea;
+  --primary-text: #94afff;    /* 7.4:1 on --surface */
+  --tint: rgb(110 145 255 / .16);
+  --tint-strong: rgb(110 145 255 / .24);
   --danger: #df1b41;
   --danger-hover: #f0365b;
   --danger-text: #ff6b85;
@@ -88,7 +88,7 @@
   --heat-1-text: #fde68a;
   --toast-bg: #f6f9fc;
   --toast-text: #0a2540;
-  --toast-link: #533afd;
+  --toast-link: #063ae9;
   --scrim: rgb(0 0 0 / .6);
   --press: rgb(255 255 255 / .12);
   --material: 94%;            /* mails are white paper in this theme too, so panels let less through */
@@ -117,11 +117,11 @@
   --text: #000000; --text-2: #1f2a36; --text-3: #2f3b49;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' width='12' height='8' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
   --border: #66758a; --border-strong: #3f4c5e; --border-field: #1f2a36;
-  --primary: #2f1bb5; --primary-hover: #23128f; --primary-press: #180a6b; --primary-text: #2a16a8;
-  --tint: #e6e2ff; --tint-strong: #cdc5ff;
+  --primary: #0527a3; --primary-hover: #041e80; --primary-press: #03155c; --primary-text: #052494;
+  --tint: #dfe7ff; --tint-strong: #c4d2ff;
   --danger: #a30d2d; --danger-hover: #840823; --danger-text: #8f0826;
   --warning-tint: #fde68a; --heat-1-text: #000000;
-  --toast-bg: #000000; --toast-link: #d3cbff;
+  --toast-bg: #000000; --toast-link: #cbd7ff;
   --scrim: rgb(0 0 0 / .65); --material: 100%; --bar-material: 100%;
   --scroll-thumb: #5b6b84; --scroll-thumb-active: #1f2a36;
   --tag-gray: #4a586b; --tag-red: #b3122f; --tag-orange: #a84a00; --tag-green: #0b6b33;
@@ -133,11 +133,11 @@
   --text: #ffffff; --text-2: #e6edf5; --text-3: #d0dae6;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' width='12' height='8' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
   --border: #7f91a8; --border-strong: #a9b8ca; --border-field: #d0dae6;
-  --primary: #5b46e8; --primary-hover: #4c37d6; --primary-press: #3b28b8; --primary-text: #cdc5ff; /* --primary: white on it, and it on black, both have to be seen */
-  --tint: #221a5c; --tint-strong: #33288a;
+  --primary: #2450e0; --primary-hover: #1f49d6; --primary-press: #1a3fbd; --primary-text: #c2d0ff; /* --primary: white on it, and it on black, both have to be seen */
+  --tint: #0f2266; --tint-strong: #1a3590;
   --danger: #b80f35; --danger-hover: #9a0a2a; --danger-text: #ffa3b4;
   --warning-tint: #4a3a0f; --heat-1-text: #fff3c4;
-  --toast-bg: #ffffff; --toast-text: #000000; --toast-link: #2a16a8;
+  --toast-bg: #ffffff; --toast-text: #000000; --toast-link: #052494;
   --scrim: rgb(0 0 0 / .8);
   --scroll-thumb: #93a4b8; --scroll-thumb-active: #ffffff;
   --tag-gray: #c3cfdd; --tag-red: #ff8fa3; --tag-orange: #ffb775; --tag-green: #5cf09b;
@@ -216,7 +216,7 @@ button .icon { width: 1.125rem; height: 1.125rem; }
 @media (hover: hover) { button:hover { background-color: var(--surface-alt); border-color: var(--border-field); } } /* only the colour: a menu button keeps its arrow */
 button:disabled { opacity: .5; cursor: not-allowed; }
 button.primary { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
-@media (hover: hover) { button.primary:hover:not(:disabled) { border-color: var(--primary-hover); background: var(--primary-hover); box-shadow: 0 .375rem 1rem -.375rem rgb(83 58 253 / .6); } }
+@media (hover: hover) { button.primary:hover:not(:disabled) { border-color: var(--primary-hover); background: var(--primary-hover); box-shadow: 0 .375rem 1rem -.375rem rgb(6 58 233 / .6); } }
 button.primary:active:not(:disabled) { background: var(--primary-press); }
 button.danger { border-color: var(--danger); background: var(--danger); color: var(--on-danger); }
 @media (hover: hover) { button.danger:hover:not(:disabled) { border-color: var(--danger-hover); background: var(--danger-hover); } }
@@ -238,7 +238,7 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; min-hei
 input[type="checkbox"] { border-radius: 3px; }
 input[type="radio"] { border-radius: 50%; }
 :where([data-theme="dark"]) input:where([type="checkbox"], [type="radio"]):where(:not(:checked)):disabled { opacity: .5; }
-input[type="checkbox"]:indeterminate { color-scheme: light; } /* some of the list ticked: the dark scheme draws the dash dark grey on purple, 2.4:1 */
+input[type="checkbox"]:indeterminate { color-scheme: light; } /* some of the list ticked: the dark scheme draws the dash dark grey on blue, too weak to see */
 @media (hover: hover) { [data-theme="dark"] input:is([type="checkbox"]:not(:indeterminate), [type="radio"]):not(:checked, :disabled):hover { border-color: var(--primary-text); background: var(--tint); } }
 ::placeholder { color: var(--text-3); opacity: 1; }
 .problem { color: var(--danger-text); font-weight: 500; }
@@ -316,7 +316,7 @@ mark { padding: 0 1px; border-radius: 2px; background: var(--mark); color: var(-
 .topbar-end { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
 .last-fetch { margin-right: .25rem; color: var(--text-3); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fetch[aria-busy] .icon { opacity: .5; }
-/* "Update to 0.12.0", then "Updating 60%": a purple pill, meant to be noticed. */
+/* "Update to 0.12.0", then "Updating 60%": a blue pill, meant to be noticed. */
 .update-button { flex: none; gap: .375rem; min-height: 2rem; margin-right: .5rem; padding: 0 .875rem; border-radius: 9999px; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .update-button .spinner { width: .875rem; height: .875rem; }
 @media (max-width: 1279px) { /* no room for both beside the search box */
@@ -853,8 +853,8 @@ button.discard { color: var(--danger-text); }
 .folder-row { padding-left: 1.25rem; }
 .row time.wake { color: var(--text-2); font-weight: 500; }
 .signature-editor img { max-width: 100%; height: auto; vertical-align: middle; }
-.signature-editor img.picked { outline: 2px solid #533afd; outline-offset: 2px; }
-.signature-editor a { color: #533afd; }
+.signature-editor img.picked { outline: 2px solid #063ae9; outline-offset: 2px; }
+.signature-editor a { color: #063ae9; }
 .link-form { display: flex; gap: .5rem; padding: .5rem; }
 .link-form input { width: 16.25rem; }
 .check-line { display: flex; align-items: center; gap: .625rem; font-weight: 400; color: var(--text); }
@@ -945,13 +945,13 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 .theme-preview span { border-radius: 2px; }
 .theme-light .theme-preview { background: #f6f9fc; box-shadow: inset 0 0 0 1px #d0d8e0; }
 .theme-light .theme-preview span { background: #e5edf5; }
-.theme-light .theme-preview span:first-child { background: #533afd; }
+.theme-light .theme-preview span:first-child { background: #063ae9; }
 .theme-dark .theme-preview { background: #0b1a2c; box-shadow: inset 0 0 0 1px #2c4b6c; }
 .theme-dark .theme-preview span { background: #1f3a57; }
-.theme-dark .theme-preview span:first-child { background: #635bff; }
+.theme-dark .theme-preview span:first-child { background: #2f5dff; }
 .theme-system .theme-preview { background: linear-gradient(90deg, #f6f9fc 50%, #0b1a2c 50%); box-shadow: inset 0 0 0 1px #7a8ca3; }
 .theme-system .theme-preview span { background: #7a8ca3; }
-.theme-system .theme-preview span:first-child { background: #533afd; }
+.theme-system .theme-preview span:first-child { background: #063ae9; }
 .appearance-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: .25rem; }
 @media (max-width: 480px) { .search-options, .search-dates, .appearance-row { grid-template-columns: minmax(0, 1fr); } }
 .appearance-row div { display: grid; gap: .375rem; }

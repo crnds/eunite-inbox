@@ -3,7 +3,7 @@
 html { color-scheme: light; }
 body { margin: 0; padding: 2px 0; font: 15px/1.6 system-ui, sans-serif; color: #0a2540; background: #fff; overflow-wrap: anywhere; }
 p { margin: 0 0 .6em; }
-a { color: #533afd; }
+a { color: #063ae9; }
 img { max-width: 100%; height: auto; }
 /* A remote image that is still hidden: a grey box in the image's own size. */
 img:not([src]) { min-width: 24px; min-height: 24px; background: #e8e8ec; }

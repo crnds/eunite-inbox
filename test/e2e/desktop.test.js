@@ -554,7 +554,7 @@ test('text and background colours: only from the server’s list; typed next, ov
   const [yellow, green] = [textColors.background['yellow-medium'], textColors.background['green-pale']].map(rgb);
 
   const navy = rgb(textColors.background['blue-deep']);
-  const [white, purple] = ['rgb(255, 255, 255)', 'rgb(83, 58, 253)'];
+  const [white, linkBlue] = ['rgb(255, 255, 255)', 'rgb(6, 58, 233)'];
 
   await message.click();
   for (const [label, none, palette] of [['Text colour', 'Default colour', textColors.text], ['Background colour', 'No background', textColors.background]]) {
@@ -634,15 +634,15 @@ test('text and background colours: only from the server’s list; typed next, ov
     data.setData('text/html', `<span style="color: rgb(255, 255, 255)">a </span><span style="color: rgb(255, 255, 255); background-color: ${back}">b</span> see <a href="https://help.client.test/">this</a> q`);
     box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   }, navy);
-  await settles(seen, [['a ', black, 'none'], ['b', white, navy], [' see ', black, 'none'], ['this', purple, 'none'], [' q', black, 'none']]);
+  await settles(seen, [['a ', black, 'none'], ['b', white, navy], [' see ', black, 'none'], ['this', linkBlue, 'none'], [' q', black, 'none']]);
   await select('see this');
   await choose('Background colour', 'Blue, very dark');
-  await settles(seen, [['a ', black, 'none'], ['b', white, navy], [' ', black, 'none'], ['see ', black, navy], ['this', purple, navy], [' q', black, 'none']], 'a background leaves the text colour alone');
+  await settles(seen, [['a ', black, 'none'], ['b', white, navy], [' ', black, 'none'], ['see ', black, navy], ['this', linkBlue, navy], [' q', black, 'none']], 'a background leaves the text colour alone');
   await choose('Text colour', 'White');
   const paired = [['a ', black, 'none'], ['b', white, navy], [' ', black, 'none'], ['see this', white, navy], [' q', black, 'none']];
   await settles(seen, paired);
   await choose('Text colour', 'Default colour');
-  await settles(seen, [...paired.slice(0, 3), ['see ', black, navy], ['this', purple, navy], [' q', black, 'none']]);
+  await settles(seen, [...paired.slice(0, 3), ['see ', black, navy], ['this', linkBlue, navy], [' q', black, 'none']]);
   await choose('Text colour', 'White');
   await settles(seen, paired);
 
@@ -1676,7 +1676,7 @@ test('the dark theme is chosen in Settings and kept after a reload', async () =>
   const drawn = () => box.evaluate((el) => { const s = getComputedStyle(el); return [s.appearance, s.backgroundColor, s.borderTopColor]; });
   assert.deepEqual(await drawn(), ['none', 'rgba(0, 0, 0, 0)', 'rgb(147, 164, 184)'], 'an empty box is an outline, not a grey fill');
   await box.check();
-  assert.equal((await drawn())[0], 'auto', 'a ticked one is the usual purple box');
+  assert.equal((await drawn())[0], 'auto', 'a ticked one is the usual blue box');
   const some = page.locator('.list-tools input[type="checkbox"]');
   assert.equal(await some.evaluate((el) => { const was = el.indeterminate; el.indeterminate = true; const scheme = getComputedStyle(el).colorScheme; el.indeterminate = was; return scheme; }), 'light', 'some ticked: a white dash');
   await box.uncheck();

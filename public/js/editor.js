@@ -260,7 +260,7 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
   /** {size, ink, mark, link} of every letter in the box (ink: #rrggbb, null for the usual, 'link' for a link's own; link: it is in one); null for text that is not on the screen (line breaks between blocks). */
   function letters() {
     const plain = hexOf(plainInk());
-    const purple = area.querySelector('a') && hexOf(linkInk());
+    const linkColor = area.querySelector('a') && hexOf(linkInk());
     return textNodes().flatMap((node) => {
       const range = document.createRange();
       range.selectNodeContents(node);
@@ -272,7 +272,7 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
         found.ink ??= hexOf(styleOf(e, 'color')) ?? e.getAttribute('color') ?? (e.tagName === 'A' ? 'link' : undefined);
         found.link ??= e.tagName === 'A' || undefined;
       }
-      const ink = found.link ? (found.ink === purple ? 'link' : found.ink) : found.ink === plain ? null : found.ink ?? null;
+      const ink = found.link ? (found.ink === linkColor ? 'link' : found.ink) : found.ink === plain ? null : found.ink ?? null;
       return Array(node.data.length).fill({ size: found.size ?? STANDARD_SIZE, mark: found.mark ?? null, ink, link: Boolean(found.link) });
     });
   }
@@ -314,7 +314,7 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
       COMMANDS[what](wanted[start][what], times % 2 === 1); // the other way of writing it gets through where the first does not
     }
   }
-  /** The usual colour is purple for a letter in a link. */
+  /** The usual colour is the app's blue for a letter in a link. */
   const usual = (what, value, letter) => (what === 'ink' && value === null && letter?.link ? 'link' : value);
   let next = null; // chosen with only a cursor, for what is typed there: {size, ink, mark, node, offset}
   const nextHere = () => { const sel = getSelection(); next = { size, ink: COLORS.text[ink] ?? null, mark, node: sel.anchorNode, offset: sel.anchorOffset }; };
