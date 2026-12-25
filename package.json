@@ -44,6 +44,11 @@
     "playwright-core": "^1.66.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
+  "overrides": {
+    "htmlparser2@10": {
+      "domutils": "^4.1.2"
+    }
+  },
   "build": {
     "appId": "com.eunite.inbox",
     "productName": "eUnite Inbox",
