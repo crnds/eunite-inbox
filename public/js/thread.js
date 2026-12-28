@@ -12,6 +12,7 @@ import { preview } from './preview.js';
 import { fileKind, FILE_ICONS } from './file-kind.js';
 import { parseMailto } from './mailto.js';
 import { folderIcon } from './user-folders.js';
+import { fullScreen } from './full-screen.js';
 
 const DAY = 86_400_000;
 
@@ -96,6 +97,7 @@ export class ThreadView {
   #patterns = null;
   #messages = new Map();
   #composer = null;
+  #full = null;     // the reply box over the whole window
 
   constructor({ settings, onMove, onBack, onSent, tagById, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, onSaved, onContinue, role = null }) {
     Object.assign(this, { settings, onMove, onBack, onSent, onScheduled, onScheduledAction, onSaved, onContinue, tagById, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
@@ -232,7 +234,9 @@ export class ThreadView {
   }
 
   #offerAnswer() {
+    this.exitFullScreen();
     this.#composer = null;
+    this.#full = null;
     this.composeArea.replaceChildren();
     this.composeArea.hidden = true;
     this.answerArea.hidden = false;
@@ -246,6 +250,9 @@ export class ThreadView {
   /** The reply or forward being written here, or null. */
   get writing() { return this.#composer; }
 
+  /** Puts the reply box back into the conversation. */
+  exitFullScreen() { this.#full?.set(false); }
+
   /** Starts a reply (kind 'reply' or 'all') or a forward, to `message` or to the latest client mail, unless one is being written. */
   write(kind, message = null) { if (this.data && !this.#composer) this.#write(kind, message); }
 
@@ -256,6 +263,7 @@ export class ThreadView {
       const mail = await api('GET', `mail?${mailRef(target)}`);
       this.#composer = answer(kind, mail, {
         lastId: this.data.lastId, maxBytes: this.settings.maxAttachmentBytes, canFinish: !!this.data.status, canSchedule: this.settings.canSchedule,
+        onHold: () => this.exitFullScreen(),
         onCancel: () => { this.#offerAnswer(); this.answerArea.querySelector('button').focus(); },
         onScheduled: (result, here) => { if (here) this.#offerAnswer(); this.onScheduled({ ...result, conversationId: kind === 'forward' ? null : this.data.id }); },
         onSaved: (result, here) => { if (here) this.#offerAnswer(); this.onSaved(result); },
@@ -263,7 +271,11 @@ export class ThreadView {
       });
       // The reply box opens at the top, above the newest mail; the pinned buttons step aside meanwhile.
       this.answerArea.hidden = true;
-      this.composeArea.replaceChildren(this.#composer.element);
+      // Its dialog is open only in full screen; otherwise app.css shows it as a part of the conversation.
+      const box = h('dialog', { class: 'reply-box', 'aria-labelledby': 'reply-title' });
+      this.#full = fullScreen(box, { area: this.#composer.area, inThread: true });
+      box.append(h('header', { class: 'compose-head' }, h('h2', { id: 'reply-title' }, { reply: t('Reply'), all: t('Reply all'), forward: t('Forward') }[kind]), this.#full.button), this.#composer.element);
+      this.composeArea.replaceChildren(box);
       this.composeArea.hidden = false;
       this.#composer.element.scrollIntoView({ block: 'start' });
       this.#composer.focus();

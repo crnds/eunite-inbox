@@ -722,6 +722,184 @@ test('Compose mail is always 90% of the window high, and the text gets the room 
   await discard();
 });
 
+test('the composer fills the window, with nothing else in reach, and goes back', async () => {
+  const measure = (dialog) => dialog.evaluate((el) => {
+    const box = (node) => node.getBoundingClientRect();
+    const [all, button, send] = [box(el), box(el.querySelector('.full-screen')), box(el.querySelector('.send-row'))];
+    return { fills: all.left === 0 && all.top === 0 && all.width === innerWidth && all.height === innerHeight, right: all.right - button.right, top: button.top - all.top, text: box(el.querySelector('.compose-editor')).height, below: innerHeight - send.bottom, scrolls: el.scrollHeight > el.clientHeight + 1 };
+  });
+  const caret = () => page.evaluate(() => { const s = getSelection(); return document.activeElement.classList.contains('compose-editor') && s.isCollapsed ? s.focusOffset : null; });
+
+  const check = async (dialog, name) => {
+    const message = dialog.getByRole('textbox', { name: 'Message' });
+    const full = dialog.getByRole('button', { name: 'Full screen', exact: true });
+    const back = dialog.getByRole('button', { name: 'Exit full screen' });
+    const before = await measure(dialog);
+    assert.ok(!before.fills && before.right < 80 && before.top < 40, `${name}: the button is at the top right: ${JSON.stringify(before)}`);
+    await message.click();
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.type('Dear Kim');
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowLeft');
+
+    await full.click();
+    const now = await measure(dialog);
+    assert.ok(now.fills && now.right < 40 && now.top < 40, `${name}: it is the window, with the button in its corner: ${JSON.stringify(now)}`);
+    assert.ok(now.text > before.text && now.below >= 0 && now.below < 40 && !now.scrolls, `${name}: the text has the room, Send is in view: ${JSON.stringify(now)}`);
+    assert.equal(await dialog.getByRole('button', { name: 'Close', exact: true }).count(), 0, `${name}: no way to close it here`);
+    assert.equal(await caret(), 4, `${name}: the cursor stays`);
+    await page.keyboard.type('est');
+    assert.match(await message.innerText(), /^Dearest Kim/);
+    await page.keyboard.press('ControlOrMeta+Z');
+    assert.match(await message.innerText(), /^Dear/, `${name}: undo still works`);
+    assert.doesNotMatch(await message.innerText(), /^Dearest/);
+
+    // Nothing behind it can be reached, with the mouse or the keys.
+    const at = await page.evaluate(() => location.hash);
+    assert.ok(await dialog.evaluate((el) => [[20, 20], [100, 300], [innerWidth / 2, innerHeight / 2], [innerWidth - 5, innerHeight - 5]].every(([x, y]) => el.contains(document.elementFromPoint(x, y)))));
+    await back.focus();
+    for (let i = 0; i < 30; i += 1) {
+      await page.keyboard.press('Tab');
+      assert.ok(await dialog.evaluate((el) => el.contains(document.activeElement) || document.activeElement === document.body), `${name}: Tab stays inside`);
+      if (await caret() !== null || await message.evaluate((el) => el === document.activeElement)) await page.keyboard.press('Escape').then(() => full.click()); // Tab would indent here
+    }
+
+    // Escape closes an open menu first, then goes back; the form stays.
+    await dialog.getByRole('button', { name: 'Reply Templates' }).click();
+    await page.locator('.popover:not([data-leaving])').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.popover').waitFor({ state: 'detached' });
+    assert.ok((await measure(dialog)).fills, `${name}: only the menu closed`);
+    await message.focus();
+    await page.keyboard.press('Escape');
+    assert.ok(!(await measure(dialog)).fills, `${name}: Escape goes back`);
+    assert.equal(await page.locator('.ask-draft').count(), 0);
+    assert.match(await message.innerText(), /^Dear/);
+    assert.equal(await page.evaluate(() => location.hash), at);
+    await full.click();
+    await back.click();
+    assert.ok(!(await measure(dialog)).fills, `${name}: so does the button`);
+  };
+
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  await page.waitForTimeout(500); // grown to its full size
+  await check(page.locator('.compose-dialog'), 'Compose mail');
+  await discard();
+
+  await page.getByRole('link', { name: /Report is blank/ }).click();
+  await page.locator('.answer.offer').getByRole('button', { name: 'Reply', exact: true }).click();
+  const reply = page.locator('.reply-box');
+  await reply.waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('dialog[open]').count(), 0, 'at normal size it is a part of the conversation');
+  await check(reply, 'Reply');
+
+  // The conversation behind it stays where it was.
+  const pane = page.locator('.reading');
+  await reply.getByRole('textbox', { name: 'Message' }).fill('Dear Kim\n'.repeat(60));
+  const place = await pane.evaluate((el) => { el.scrollTop = 60; return el.scrollTop; });
+  assert.ok(place > 0);
+  const press = () => reply.locator('.full-screen').evaluate((el) => el.click()); // Playwright's own click would scroll to the button first
+  await press();
+  assert.ok((await measure(reply)).fills);
+  await press();
+  assert.equal(await pane.evaluate((el) => el.scrollTop), place);
+
+  // Sending goes back to normal size, or the notice with Undo would be behind it.
+  await reply.getByRole('button', { name: 'Full screen', exact: true }).click();
+  await reply.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await settles(() => reply.getByRole('button', { name: 'Send', exact: true }).isEnabled(), true);
+  assert.ok(!(await measure(reply)).fills);
+  assert.match(await reply.getByRole('textbox', { name: 'Message' }).innerText(), /^Dear/, 'the text is still there');
+  await discard();
+});
+
+test('a picture in the message is resized by its four corners and four edges, and always keeps its shape', async () => {
+  await page.getByRole('link', { name: 'Compose mail' }).click();
+  const message = page.getByRole('textbox', { name: 'Message' });
+  await page.waitForTimeout(500); // grown to its full size
+  const paste = (width, height) => message.evaluate(async (el, [w, h]) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').fillRect(0, 0, w, h);
+    const data = new DataTransfer();
+    data.items.add(new File([await new Promise((r) => canvas.toBlob(r, 'image/png'))], 'shot.png', { type: 'image/png' }));
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, [width, height]);
+  const picture = message.locator('img').first();
+  const now = () => picture.evaluate((img) => {
+    const [box, frame, area] = [img, document.querySelector('.picture-frame'), img.closest('.compose-editor')].map((e) => e.getBoundingClientRect());
+    return { left: box.left, top: box.top, width: box.width, height: box.height, attribute: img.getAttribute('width'), tall: img.getAttribute('height'), shape: box.width / box.height, zoom: Number(getComputedStyle(img.closest('.compose-editor')).zoom),
+      framed: ['left', 'top', 'width', 'height'].every((side) => Math.abs(box[side] - frame[side]) < 1), inside: box.right <= area.right };
+  });
+  /** Drags a handle; at the end the button is let go unless `hold`. */
+  const drag = async (way, dx, dy, hold = false) => {
+    const { left, top, width, height } = await now();
+    const x = way.includes('w') ? left : way.includes('e') ? left + width : left + width / 4; // an edge anywhere, not only at its mark
+    const y = way.includes('n') ? top : way.includes('s') ? top + height : top + height / 4;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx / 2, y + dy / 2);
+    await page.mouse.move(x + dx, y + dy);
+    if (!hold) await page.mouse.up();
+  };
+
+  await paste(300, 200);
+  await picture.waitFor();
+  assert.equal(await page.locator('.picture-frame').isVisible(), false, 'not before it is clicked');
+  await picture.click();
+  assert.ok((await now()).framed, 'the frame is round the picture');
+  for (const [way, [x, y]] of Object.entries({ e: [1, 0], w: [-1, 0], n: [0, -1], s: [0, 1], se: [1, 1], nw: [-1, -1], ne: [1, -1], sw: [-1, 1] })) {
+    for (const by of [45, -45]) {
+      const before = await now();
+      await drag(way, (x || (y && 0.7)) * by, (y || 0.7) * by); // a hand never moves quite straight
+      const after = await now();
+      const what = `${way} by ${by}: ${JSON.stringify(after)}`;
+      assert.ok(by > 0 ? after.width > before.width + 20 : after.width < before.width - 20, `it follows, ${what}`);
+      if (!y) assert.ok(Math.abs(after.width - before.width - by) < 1.5, `as far as the pointer, ${what}`);
+      if (!x) assert.ok(Math.abs(after.height - before.height - by) < 1.5, `as far as the pointer, ${what}`);
+      assert.ok(Math.abs(after.shape - 1.5) < 0.02, `its shape stays, ${what}`);
+      assert.ok(after.tall === null && Math.abs(Number(after.attribute ?? 300) * after.zoom - after.width) < 1, `the mail gets its width only, ${what}`);
+      assert.ok(after.framed, `the frame stays round it, ${what}`);
+    }
+  }
+  assert.match(await page.getByRole('button', { name: /^Image size/ }).innerText(), /px$|^Real size$/);
+
+  // Escape while dragging gives it its size back and closes nothing.
+  const kept = await now();
+  await drag('se', 60, 60, true);
+  assert.notEqual((await now()).attribute, kept.attribute);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  assert.deepEqual(await now(), kept);
+  assert.ok(await page.locator('.compose-dialog[open]').isVisible() && !await page.locator('.ask-draft').count());
+
+  // Never wider than the box, never too small to catch.
+  await drag('e', 2000, 0);
+  assert.ok((await now()).inside && Math.abs((await now()).shape - 1.5) < 0.02);
+  await drag('w', 2000, 0);
+  assert.ok((await now()).height >= 10 && Math.abs((await now()).shape - 1.5) < 0.15, JSON.stringify(await now())); // whole pixels
+  await page.locator('.compose-dialog').getByRole('button', { name: 'Full screen', exact: true }).click();
+  await settles(async () => (await now()).framed, true, 'the frame follows into full screen');
+  await page.locator('.compose-dialog').getByRole('button', { name: 'Exit full screen' }).click();
+
+  // Typing takes the frame away, and it is never in the text.
+  await message.press('End');
+  assert.equal(await page.locator('.picture-frame').isVisible(), false);
+  assert.equal(await message.locator('.picture-frame, .picture-handle').count(), 0);
+
+  // A picture larger than the box is shown smaller: pulling it out leaves its real size, and in the mail too.
+  await message.fill('');
+  await paste(2400, 1200);
+  await picture.waitFor();
+  await picture.click();
+  await drag('e', 80, 0);
+  assert.equal((await now()).attribute, null);
+  await drag('e', -80, 0);
+  assert.ok(Number((await now()).attribute) < 700 && Math.abs((await now()).shape - 2) < 0.02);
+  await discard();
+});
+
 test('Image size is a menu at the right of the toolbar: Real size until another is chosen for the clicked picture', async () => {
   await page.getByRole('link', { name: 'Compose mail' }).click();
   const message = page.getByRole('textbox', { name: 'Message' });
@@ -2158,6 +2336,26 @@ test('Update Version: one click installs the new release and the agent stays sig
     const box = page.getByRole('group', { name: 'Version' });
     await box.getByText(`eUnite Inbox ${current}`).waitFor();
     await box.getByText('Version 9.9.9 is out.').waitFor();
+
+    // View changelog opens over Settings; this version comes first. × and Escape close only the changelog.
+    const shots = path.join(import.meta.dirname, '../../test-results');
+    const log = page.getByRole('dialog', { name: 'Changelog' });
+    const settings = page.locator('dialog.settings[open]');
+    await box.getByRole('button', { name: 'View changelog' }).click();
+    assert.equal(await log.getByRole('heading', { level: 3 }).first().textContent(), `Version ${current}This version`);
+    assert.equal(await log.locator('.this-version').count(), 1);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(shots, 'changelog.png') });
+    await page.keyboard.press('End');
+    await log.getByRole('heading', { name: 'Version 0.12.0' }).waitFor();
+    await settles(() => log.locator('.changelog-list').evaluate((e) => e.scrollTop > 0 && e.scrollWidth <= e.clientWidth), true, 'the keyboard scrolls it');
+    assert.ok(await log.getByRole('button', { name: 'Close' }).evaluate((e) => e.getBoundingClientRect().top > 0), '× stays');
+    await page.keyboard.press('Escape');
+    await log.waitFor({ state: 'detached' });
+    assert.equal(await settings.count(), 1, 'Settings is still open');
+    await box.getByRole('button', { name: 'View changelog' }).click();
+    await log.getByRole('button', { name: 'Close' }).click();
+    await log.waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     // A damaged download: an error, still signed in, and the button is back.

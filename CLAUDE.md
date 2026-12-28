@@ -17,7 +17,7 @@ A rule that changes is changed in both places, here and there.
 ## Never without the user's word
 
 - **Build a new version only when the user says so.** Without that word: no `npm run dist:win` or `dist:mac`, no new `version` in `package.json`, no installers, no release. `npm run build:demo` is not a release: run it whenever the demo needs it.
-- **"build" also publishes the release.** The order of the steps is in `docs/release.md`.
+- **"build" also publishes the release.** The order of the steps is in `docs/release.md`. Every build gets an entry in `public/js/changelog.js`, in English and Thai: agents read it in Settings → Version.
 - **The repository is public.** No passwords, keys or agents' mail in it; fonts only under an open licence.
 
 ## Safety
@@ -63,12 +63,12 @@ A rule that changes is changed in both places, here and there.
 - **Motion**: only opacity, scale and translate, with transitions and `@starting-style`, inside `prefers-reduced-motion: no-preference`. Close dialogs and popovers through `leave()`, never `remove()`. Never `alert` or `confirm`.
 - Never set `scrollbar-width` or `scrollbar-color` outside the Firefox block. Keep the page title format "(3) eUnite Inbox": the badge comes from it.
 - **Text sizes and colours of the message** live only in `src/mail/text-sizes.js` and `text-colors.js`. In the editor use `style()`, never `run()`. Pictures in a message are never re-encoded.
-- **Compose mail is a dialog of its own**; replies and forwards stay in the thread. Conversations read newest first.
+- **Compose mail is a dialog of its own**; replies and forwards stay in the thread. Full screen (`public/js/full-screen.js`) makes either a modal dialog over the window: never move the form for it. Conversations read newest first.
 - Shortcuts are for the left hand alone (`public/js/shortcuts.js`).
 
 ## Checking
 
 - After a feature: `npm test` and one small smoke test of what changed (`node --test --test-name-pattern="…" test/e2e/<file>`), nothing more. The full `npm run test:e2e` only before building a new version (a test mail server and real windows; the files use separate ports, so several can run at once, the window ones at most three).
-- **`public/js/demo.bundle.js` is generated**: after changing `demo/`, `public/js/` or `src/mail/` run `npm run build:demo`. The demo must work from `file://`.
+- **`public/js/demo.bundle.js` and `demo.viewers.js` are generated**: after changing `demo/`, `public/js/` or `src/mail/` run `npm run build:demo`. The demo must work from `file://`.
 - Never pass an async function to `page.waitForFunction`: use `settles()`.
 - Speed: `node test/tools/bench.js [mails] [groups]` (lists, search, cleaning) and `node test/tools/open-bench.js [mails] [delay]` (opening mails).

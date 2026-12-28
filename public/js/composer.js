@@ -21,10 +21,11 @@ export async function flushDrafts() {
 
 /**
  * The writing form. The message is rich text; drafts are kept by the app, so they survive a restart.
- * @param {object} o {mode:'new'|'reply'|'forward', source, to, cc, bcc, subject, body, draft, lastId, maxBytes, canFinish, canSchedule, onSent, onScheduled, onSaved, onCancel}
+ * @param {object} o {mode:'new'|'reply'|'forward', source, to, cc, bcc, subject, body, draft, lastId, maxBytes, canFinish, canSchedule, onSent, onScheduled, onSaved, onCancel, onHold}
  *   mails: other mails that go along as files (.eml), [{folder, uid, subject, from, date, size}]; label: the form's name
  *   saved: a draft from the Drafts folder being finished, {folder, uid, html, quoteHtml, files:[{index, name, type, size}]}; its files stay on
  *   the mail server and are named by index (`kept`), its quoted original is in `quoteHtml` or null
+ *   onHold: the mail is on its way to the server, so notices at the bottom of the window (Undo) must be in reach
  */
 export function composer(o) {
   let files = [];
@@ -44,7 +45,7 @@ export function composer(o) {
   const toRow = withSuggestions(t('To'), 'to', initial.to);
   toRow.append(showCopies); // at the right end, no row of its own
 
-  const editor = signatureEditor('', { label: t('Message'), compose: true, onFiles: (dropped) => { files.push(...dropped); drawFiles(); } });
+  const editor = signatureEditor('', { label: t('Message'), compose: true, onFiles: (dropped) => { files.push(...dropped); drawFiles(); }, onProblem: (text) => { problem.textContent = text; } }); // in the form: a notice would be behind it in full screen
   if (o.body) editor.area.append(...o.body.split('\n').flatMap((line, i) => (i ? [h('br'), line] : [line]))); // not insertText: the box is not on screen yet
   // The signature is part of the text, put in once: the agent changes or deletes it there, and a draft remembers that it was put in.
   let signed = false;
@@ -111,7 +112,7 @@ export function composer(o) {
       quote = 'edited';
       drawQuote();
       changed();
-    } catch (error) { toast(error.message); }
+    } catch (error) { problem.textContent = error.message; }
   }
 
   const repliesButton = h('button', { type: 'button', 'aria-haspopup': 'true', onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.ownText }) }, t('Reply Templates'));
@@ -212,6 +213,7 @@ export function composer(o) {
     const before = button && [...button.childNodes];
     controls.forEach((b) => { b.disabled = true; });
     held = true;
+    o.onHold?.();
     problem.textContent = '';
     if (button) button.textContent = label;
     return () => {
@@ -319,7 +321,7 @@ export function composer(o) {
   });
   drawQuote();
   drawFiles();
-  return { element: form, asks, leave, focus: () => (form.elements.to.value ? editor.area : form.elements.to).focus() };
+  return { element: form, area: editor.area, asks, leave, focus: () => (form.elements.to.value ? editor.area : form.elements.to).focus() };
 }
 
 /**

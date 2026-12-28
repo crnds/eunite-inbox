@@ -2,7 +2,7 @@
 // The PDF is only read: its scripts, forms (XFA) and links never run, and nothing is loaded from elsewhere.
 // Pages are drawn when they come near the view and freed when they are far from it, so a long PDF opens at once and stays light.
 // Beside them a strip of small pages, after macOS Preview: a click or the arrow keys go to a page. The pages are scrolled, or dragged with the mouse.
-import { h } from './util.js';
+import { h, source } from './util.js';
 import { icon } from './ui.js';
 import { t } from './i18n.js';
 import { viewerFrame } from './viewer.js';
@@ -18,7 +18,7 @@ let library = null;
 
 /** pdf.js, loaded the first time a PDF is shown. */
 function pdfjs() {
-  library ??= import(`${BASE}pdf.min.mjs`).then((lib) => {
+  library ??= source.library('vendor/pdfjs/pdf.min.mjs').then((lib) => {
     lib.GlobalWorkerOptions.workerSrc = `${BASE}pdf.worker.min.mjs`;
     return lib;
   }).catch((error) => { library = null; throw error; });

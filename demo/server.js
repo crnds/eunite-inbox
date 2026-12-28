@@ -9,9 +9,11 @@ import { isIn, keywordKey, keywordPattern, readKeywords, MAX_KEYWORDS } from '..
 import { replyRecipients } from '../src/mail/recipients.js';
 import { TEXT_SIZES } from '../src/mail/text-sizes.js';
 import { TEXT_COLORS } from '../src/mail/text-colors.js';
-import { source } from '../public/js/util.js';
+import { h, source } from '../public/js/util.js';
 import { SCHEDULED_FOLDER } from '../public/js/scheduled.js';
-import { ANSWERS, ARCHIVE, ARRIVALS, SELF, TEAM, THREADS, person } from './mails.js';
+import { ANSWERS, ARRIVALS, DRAFTS, ELSEWHERE, FOLDERS, GROUPS, REPLIES, SCHEDULED, SELF, SIGNATURE, TAGS, TEAM, filesFor, languageOf, person, sampleConversations } from './mails.js';
+import { previewKind, zip } from './files.js';
+import documentStyle from '../public/css/document-frame.css';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -19,52 +21,59 @@ const MAX_BYTES = 25 * 1024 * 1024;
 const config = { teamDomains: [TEAM], autoDoneDays: 14 };
 const mailbox = { address: SELF, account: { id: 1, since: 0 } };
 
-let conversations; let archive; let nextId; let nextConversation; let arrivals; let answers; let signedIn = true;
+let conversations; let elsewhere; // mails in no conversation: older ones, spam, deleted
+let nextId; let nextConversation; let arrivals; let answers; let signedIn = true;
 let userFolders = []; let nextFolder = 1; let tags; let nextTag; let groups; let nextGroup; let signature = ''; let replies = []; let nextReply = 1; const drafts = new Map(); let scheduled = []; let nextScheduled = 1; let savedDrafts = [];
 const COLORS = ['gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'];
-// Sample tags, so the sidebar shows what tags look like. Keyed by thread subject.
-const SAMPLE_TAGS = [['Billing', 'blue', ['Update our invoice address', 'ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้']], ['Payroll', 'purple', ['Payroll export is missing two employees', 'Payslips show the old logo']]];
-// Sample groups, as the team's DEFAULT_GROUPS would give: every conversation with a client's domain.
-const SAMPLE_GROUPS = [['@siamfoods.example', ['@siamfoods.example']], ['Northwind', ['@northwind.example', 'lena@fjordlogistik.example']], ['Payroll words', [], ['payroll', 'payslips', 'november export']]];
 let pollSeconds = 60;
 const streams = new Set();
 const changed = () => streams.forEach((s) => s.dispatchEvent(new Event('change')));
 setInterval(() => streams.forEach((s) => s.dispatchEvent(new MessageEvent('synced', { data: String(Date.now()) }))), 60_000); // the round the real server makes by itself
 
-function makeMail({ from, to, cc = [], bcc = [], subject, text, at, auto = 0, seen = true, files = [], image = null }) {
+function makeMail({ from, to, cc = [], bcc = [], subject, text, at, auto = 0, seen = true, files = [], html = null, remote = false, folder = null }) {
   const id = nextId++;
   const mine = from.address === SELF;
   const recipients = [...to, ...cc, ...bcc];
   return {
-    id, uid: id, folder: mine ? 'Sent' : 'INBOX', messageId: `<${id}@demo>`, mine, fromName: from.name, from: from.address, replyTo: [],
+    id, uid: id, folder: folder ?? (mine ? 'Sent' : 'INBOX'), messageId: `<${id}@demo>`, mine, fromName: from.name, from: from.address, replyTo: [],
     get files() { return this.detail.files.map((f) => f.name); }, // for the keywords of groups, as in the database
     recipients, to: recipients.map((p) => p.address), subject, receivedAt: at, auto, seen: seen || mine, hasAttachments: files.length > 0,
-    detail: { from, to, cc, bcc, text, files, image },
+    detail: { from, to, cc, bcc, text, files, html, remote }, // html(images): a mail with a design; remote: it has pictures from elsewhere
   };
 }
 
+/** Fills the mailbox with the sample mails of mails.js. Called at the end of this file. */
 export function reset() {
   nextId = 1; nextConversation = 1; arrivals = 0; answers = 0; signedIn = true;
   const now = Date.now();
-  conversations = THREADS.map(({ subject, mails, done }) => {
-    const client = person(mails[0][1]);
-    const messages = mails.map(([hours, who, text, o = {}], i) => makeMail({
-      from: person(who), to: [who === 'ann' ? client : person('ann')], cc: (o.cc ?? []).map(person), subject: i ? `Re: ${subject}` : subject,
-      text, at: now - hours * HOUR, auto: o.auto, seen: !o.unread, files: (o.files ?? []).map(([name, content]) => ({ name, blob: new Blob([content], { type: 'text/plain' }) })), image: o.image,
-    }));
-    return { id: nextConversation++, messages, tags: [], manual: done ? { state: 'done', through: messages.at(-1).id, at: now - done * HOUR } : null };
-  });
+  mailbox.account.since = now - 120 * DAY;
   nextTag = 1;
-  tags = SAMPLE_TAGS.map(([name, color, subjects]) => {
-    const tag = { id: nextTag++, name, color };
-    for (const c of conversations) if (subjects.includes(c.messages[0].subject)) c.tags.push(tag.id);
-    return tag;
+  tags = TAGS.map(([name, color]) => ({ id: nextTag++, name, color }));
+  userFolders = [];
+  nextFolder = 1;
+  for (const [name, color, parent] of FOLDERS) userFolders.push({ id: nextFolder++, name, color, parent: userFolders.find((f) => f.name === parent)?.id ?? null, position: nextFolder });
+  const folderOf = (name) => userFolders.find((f) => f.name === name)?.id ?? null;
+  conversations = sampleConversations(now).map(({ subject, mails, tags: names, folder, manual }) => {
+    const messages = mails.map((m, i) => makeMail({ ...m, from: person(m.from), to: m.to.map(person), cc: (m.cc ?? []).map(person), subject: m.subject ?? (i ? `Re: ${subject}` : subject) }));
+    return { id: nextConversation++, messages, tags: tags.filter((t) => names.includes(t.name)).map((t) => t.id), userFolder: folderOf(folder), manual: manual && { ...manual, through: messages.at(-1).id } };
   });
+  elsewhere = ELSEWHERE.map(({ folder, days, from, subject, text, files }) => ({ m: makeMail({ from: person(from), to: [person('ann')], subject, text, at: now - days * DAY, folder, files: filesFor(from, files, now - days * DAY) }), conversationId: null }));
   nextGroup = 1;
-  groups = SAMPLE_GROUPS.map(([name, members, keywords = []]) => ({ id: nextGroup++, name, color: 'gray', members, keywords, match: 'both', filter: { awaiting: false, answered: false } }));
-  archive = [makeMail({ from: person(ARCHIVE.from), to: [person('ann')], subject: ARCHIVE.subject, text: ARCHIVE.text, at: now - ARCHIVE.hours * HOUR })];
+  groups = GROUPS.map(([name, members, keywords, more = {}]) => ({ id: nextGroup++, name, color: 'gray', members, keywords, match: 'both', filter: { awaiting: false, answered: false }, ...more }));
+  nextReply = 1;
+  replies = REPLIES.map(([name, body]) => ({ id: nextReply++, name, body }));
+  signature = SIGNATURE;
+  const form = ({ to, subject, text, ...more }) => {
+    const data = new FormData();
+    for (const [name, value] of Object.entries({ to: to.map((key) => person(key).address).join(', '), cc: '', bcc: '', subject, text, html: escape(text).replace(/\n/g, '<br>'), quote: 'false', mode: 'new', ...more })) data.append(name, value);
+    return data;
+  };
+  savedDrafts = [];
+  for (const { hours, ...mail } of DRAFTS) { answerDrafts('POST', null, form(mail)); savedDrafts.at(-1).m.receivedAt = now - hours * HOUR; }
+  for (const m of scheduled) clearTimeout(m.timer);
+  scheduled = [];
+  for (const { days, hour, ...mail } of SCHEDULED) answerScheduled('POST', 'schedule', form({ ...mail, at: new Date(now + days * DAY).setHours(hour, 0, 0, 0), draftKey: `sample-${days}`, signed: 'false' }));
 }
-reset();
 
 /** The conversation with the keywords in its mail text, which the real server finds beforehand (src/mail/keyword-scan.js). */
 const looked = (c) => {
@@ -104,14 +113,14 @@ function answerFolders(method, path, body) {
   changed();
   return saved;
 }
-const everything = () => [...conversations.flatMap((c) => c.messages.map((m) => ({ m, conversationId: c.id }))), ...archive.map((m) => ({ m, conversationId: null }))];
+const everything = () => [...conversations.flatMap((c) => c.messages.map((m) => ({ m, conversationId: c.id }))), ...elsewhere.map(({ m }) => ({ m, conversationId: null }))];
 const findMail = (params) => (params.get('folder') === SCHEDULED_FOLDER ? waitingMail(params.get('uid')) : params.get('folder') === 'Drafts' ? savedDrafts.find((d) => d.m.uid === Number(params.get('uid'))) : everything().find(({ m }) => m.folder === params.get('folder') && m.uid === Number(params.get('uid'))));
 
 // ---- what the demo buttons do ----
 
 export function receiveNew() {
   const a = ARRIVALS[arrivals++ % ARRIVALS.length];
-  conversations.push({ id: nextConversation++, manual: null, tags: [], messages: [makeMail({ from: person(a.from), to: [person('ann')], subject: a.subject, text: a.text, at: Date.now(), seen: false })] });
+  conversations.push({ id: nextConversation++, manual: null, tags: [], messages: [makeMail({ from: person(a.from), to: [person('ann')], subject: a.subject, text: a.text, at: Date.now(), seen: false, files: filesFor(a.from, a.files) })] });
   changed();
   return person(a.from).name;
 }
@@ -124,7 +133,8 @@ export function receiveAnswer(openId) {
   const c = db.conversation(1, target.id);
   const [who] = target.people;
   const subject = c.messages[0].subject;
-  c.messages.push(makeMail({ from: who, to: [person('ann')], subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, text: ANSWERS[answers++ % ANSWERS.length], at: Date.now(), seen: false }));
+  const lines = ANSWERS[languageOf(who.address)];
+  c.messages.push(makeMail({ from: who, to: [person('ann')], subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, text: lines[answers++ % lines.length], at: Date.now(), seen: false }));
   changed();
   return who.name || who.address;
 }
@@ -135,7 +145,8 @@ export function skipDays(days) {
   const showAll = () => listConversations(config, db, mailbox, 'done', 1000).items;
   const before = closed();
   for (const { m } of everything()) m.receivedAt -= days * DAY;
-  for (const c of conversations) if (c.manual) c.manual.at -= days * DAY;
+  for (const c of conversations) if (c.manual) { c.manual.at -= days * DAY; if (c.manual.until) c.manual.until -= days * DAY; }
+  mailbox.account.since -= days * DAY;
   changed();
   return closed() - before;
 }
@@ -181,7 +192,9 @@ function written(form, incomplete = false) {
   } else if (quoted) {
     text += `\n\n${original.m.fromName} wrote:\n${original.m.detail.text.split('\n').map((l) => `> ${l}`).join('\n')}`;
   }
-  return { original, mode, saved, quoted, quote: text.slice(form.get('text').length), mail: makeMail({ from: person('ann'), to, cc, bcc, subject: form.get('subject'), text, at: Date.now(), files }) };
+  const quote = text.slice(form.get('text').length);
+  const html = `${form.get('html')}${escape(quote).replace(/\n/g, '<br>')}`; // from the editor, which lets only its own elements through
+  return { original, mode, saved, quoted, quote, mail: makeMail({ from: person('ann'), to, cc, bcc, subject: form.get('subject'), text, html: () => html, at: Date.now(), files }) };
 }
 
 /** Save draft: the page keeps it; in the app the mail server's Drafts folder does. */
@@ -326,6 +339,32 @@ function answerGroups(method, path, body) {
   return method === 'DELETE' ? { ok: true } : group;
 }
 
+const SERVER_FOLDERS = { INBOX: 'inbox', Sent: 'sent', Drafts: 'drafts', Junk: 'junk', Trash: 'trash', Archive: 'archive' };
+const PAGE = 50; // mails of a folder at a time, as in src/mail/sync.js
+
+/** Delete, Report spam, back again, or gone for good. A mail in Trash or Junk is in no conversation; moved back, it finds its own again. */
+function moveMails({ ids = [], items = [], to }) {
+  const target = { trash: 'Trash', junk: 'Junk', inbox: 'INBOX' }[to] ?? to;
+  const chosen = [...ids.flatMap((id) => conversations.find((c) => c.id === id)?.messages ?? []).filter((m) => to !== 'junk' || !m.mine), ...items.map((ref) => everything().find(({ m }) => m.folder === ref.folder && m.uid === ref.uid)?.m).filter(Boolean)];
+  for (const ref of items) if (ref.folder === 'Drafts') savedDrafts = savedDrafts.filter((d) => d.m.uid !== ref.uid);
+  const moved = [];
+  for (const m of chosen) {
+    const home = conversations.find((c) => c.messages.includes(m)) ?? elsewhere.find((x) => x.m === m)?.home;
+    elsewhere = elsewhere.filter((x) => x.m !== m);
+    if (home) home.messages = home.messages.filter((x) => x !== m);
+    if (to === 'delete') continue;
+    moved.push({ from: m.folder, folder: target, uid: m.uid });
+    m.folder = target;
+    if (target !== 'INBOX' && target !== 'Sent') { elsewhere.push({ m, home }); continue; }
+    const c = home ?? { id: nextConversation++, manual: null, tags: [], messages: [] };
+    c.messages = [...c.messages, m].sort((a, b) => a.receivedAt - b.receivedAt);
+    if (!conversations.includes(c)) conversations.push(c);
+  }
+  conversations = conversations.filter((c) => c.messages.length);
+  changed();
+  return { moved };
+}
+
 function answer(method, url, body) {
   const path = url.pathname.replace(/^.*?\/api\//, '');
   const params = url.searchParams;
@@ -377,30 +416,27 @@ function answer(method, url, body) {
     const hit = findMail(params);
     if (!hit) throw gone();
     const { m } = hit;
-    const { from, to, cc, bcc, files, image } = m.detail;
+    const { from, to, cc, bcc, files, remote } = m.detail;
     if (!m.seen) { m.seen = true; setTimeout(changed); }
     const plain = (list) => list.map((p) => p.address);
     return {
-      folder: m.folder, uid: m.uid, from, to, cc, bcc, subject: m.subject, date: m.receivedAt, scheduledFor: m.detail.scheduledFor ?? null, hasBlockedImages: !!image,
-      attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^image\/(png|jpeg|gif|webp|bmp)/.test(f.blob.type) ? 'image' : /^text\/plain/.test(f.blob.type) ? 'text' : null })),
+      folder: m.folder, uid: m.uid, from, to, cc, bcc, subject: m.subject, date: m.receivedAt, scheduledFor: m.detail.scheduledFor ?? null, hasBlockedImages: remote,
+      attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: previewKind(f.name) })),
       reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain(to), cc: plain(cc) }, SELF),
     };
   }
   if (path === 'search/local') return searchConversations(config, db, mailbox, params.get('q'), 200, Date.now(), { unread: params.get('unread') === 'true', attachments: params.get('attachments') === 'true', reverse: params.get('reverse') === 'true' });
-  if (path === 'folders') return { items: [{ path: 'Drafts', name: 'Drafts', delimiter: '/', role: 'drafts' }] }; // the only mail server folder of the demo
+  if (path === 'folders') return { items: Object.entries(SERVER_FOLDERS).map(([name, role]) => ({ path: name, name: name === 'INBOX' ? 'Inbox' : name, delimiter: '/', role })) };
+  if (path === 'folders/counts') return { inbox: everything().filter(({ m }) => m.folder === 'INBOX').length };
   if (path === 'folder') {
-    const items = savedDrafts.filter((d) => !d.gone).map(({ m }) => ({ folder: m.folder, uid: m.uid, mine: true, seen: true, hasAttachments: m.hasAttachments, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId: null }));
-    return { folder: 'Drafts', total: items.length, page: 0, pageSize: 50, items: items.sort((a, b) => b.receivedAt - a.receivedAt) };
+    const folder = params.get('path');
+    const page = Number(params.get('page')) || 0;
+    const all = (folder === 'Drafts' ? savedDrafts.filter((d) => !d.gone) : everything().filter(({ m }) => m.folder === folder)).sort((a, b) => b.m.receivedAt - a.m.receivedAt);
+    return { folder, total: all.length, page, pageSize: PAGE, items: all.slice(page * PAGE, (page + 1) * PAGE).map(({ m, conversationId = null }) => ({ folder: m.folder, uid: m.uid, mine: m.mine, seen: m.seen, hasAttachments: m.hasAttachments, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId })) };
   }
   if (path === 'drafts') return answerDrafts(method, params, body);
   if (path === 'backup') return { conversations: 0, tags: 0, replies: 0, signature: false, unmatched: 0 }; // nothing is kept in the demo
-  if (path === 'mail/move') {
-    const gone = new Set(body.ids ?? []);
-    conversations = conversations.filter((c) => !gone.has(c.id));
-    for (const ref of body.items ?? []) if (ref.folder === 'Drafts') savedDrafts = savedDrafts.filter((d) => d.m.uid !== ref.uid);
-    changed();
-    return { moved: [] };
-  }
+  if (path === 'mail/move') return moveMails(body);
   if (path === 'mail/quote') {
     const { m } = findMail(params);
     return { html: `<br>${escape(`${m.fromName} wrote:`)}<blockquote>${escape(m.detail.text).replace(/\n/g, '<br>')}</blockquote>` };
@@ -409,7 +445,7 @@ function answer(method, url, body) {
     const q = parseQuery(params.get('q'));
     if (localOnly(q)) return { items: [], limited: false, terms: q.terms };
     const has = (values, needle) => !needle || values.join('\n').toLowerCase().includes(needle);
-    const items = everything().filter(({ m }) => q.words.every((w) => has([m.subject, m.detail.text, m.fromName, m.from, ...m.recipients.flatMap((p) => [p.name, p.address])], w))
+    const items = everything().filter(({ m }) => m.folder !== 'Trash' && m.folder !== 'Junk' && q.words.every((w) => has([m.subject, m.detail.text, m.fromName, m.from, ...m.recipients.flatMap((p) => [p.name, p.address])], w))
       && (q.from === 'me' ? m.mine : has([m.fromName, m.from], q.from)) && (q.to === 'me' ? m.recipients.some((p) => p.address === SELF) : has(m.recipients.flatMap((p) => [p.name, p.address]), q.to)) && has([m.subject], q.subject)
       && (!q.after || m.receivedAt >= q.after) && (!q.before || m.receivedAt < q.before))
       .map(({ m, conversationId }) => ({ folder: m.folder, uid: m.uid, mine: m.mine, seen: m.seen, hasAttachments: m.detail.files.length > 0, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId,
@@ -447,7 +483,7 @@ function answer(method, url, body) {
   if (path === 'fetch-every') { pollSeconds = body.seconds; return { seconds: pollSeconds }; }
   if (path === 'sync') return { lastSync: Date.now() };
   if (path === 'mailbox') {
-    const [sent, inbox] = [true, false].map((mine) => everything().filter(({ m }) => m.mine === mine).length);
+    const [sent, inbox] = [true, false].map((mine) => everything().filter(({ m }) => m.folder === (mine ? 'Sent' : 'INBOX')).length);
     const folder = (name, n, isSent) => ({ path: name, sent: isSent, exists: n, onServer: n, loaded: n, loadingOlder: false });
     return { folders: [folder('INBOX', inbox, false), folder('Sent', sent, true)], conversations: conversations.length, loadingOlder: false };
   }
@@ -477,11 +513,37 @@ window.EventSource = class extends EventTarget {
 };
 
 const escape = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const detailOf = (ref) => findMail(new URLSearchParams(ref)).m.detail;
 source.showBody = (frame, ref, images) => {
-  const { text, image } = findMail(new URLSearchParams(ref)).m.detail;
-  const picture = image ? `<p><br><img width="150" height="36" ${images ? `alt="Northwind" src="${image}"` : 'aria-label="Northwind"'}></p>` : '';
-  frame.srcdoc = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="css/mail-body.css"><div class="plain">${escape(text)}</div>${picture}`;
+  const { text, html } = detailOf(ref);
+  frame.srcdoc = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="css/mail-body.css">${html ? html(images) : `<div class="plain">${escape(text)}</div>`}`;
 };
-source.attachmentUrl = (ref, index) => URL.createObjectURL(findMail(new URLSearchParams(ref)).m.detail.files[index].blob);
+source.attachmentUrl = (ref, index) => URL.createObjectURL(detailOf(ref).files[index].blob);
 source.previewUrl = source.attachmentUrl;
-source.zipUrl = () => null;
+source.documentFrame = URL.createObjectURL(new Blob([`<!doctype html><meta charset="utf-8"><style>${documentStyle}</style><body></body>`], { type: 'text/html' }));
+
+/** Download all: the zip is made at the click, since the files are only there then. */
+source.zipUrl = (ref) => `#download-all?${ref}`;
+addEventListener('click', async (e) => {
+  const link = e.target.closest?.('a.download-all');
+  if (!link) return;
+  e.preventDefault();
+  const { m } = findMail(new URLSearchParams(link.getAttribute('href').split('?')[1]));
+  const files = await Promise.all(m.detail.files.map(async (f) => [f.name, new Uint8Array(await f.blob.arrayBuffer())]));
+  h('a', { href: URL.createObjectURL(zip(files)), download: `${m.subject.replace(/[\\/:*?"<>|]/g, ' ')} - attachments.zip` }).click();
+}, true);
+
+// Opened by double-click, a page may load no modules, workers or fonts: then the viewers come from one plain script (viewers.js).
+if (location.protocol === 'file:') {
+  let ready = null;
+  const viewers = () => (ready ??= new Promise((resolve, reject) => { document.head.append(h('script', { src: 'js/demo.viewers.js', onload: () => resolve(window.demoViewers), onerror: () => { ready = null; reject(); } })); }));
+  source.documentFrame = 'about:blank'; // the page may not reach into a frame from a blob here, so the frame's style comes with the drawing
+  source.library = async (path) => {
+    const library = (await viewers())[path];
+    if (!library.renderAsync) return library;
+    return { renderAsync(file, body, ...rest) { body.ownerDocument.head.append(Object.assign(body.ownerDocument.createElement('style'), { textContent: documentStyle })); return library.renderAsync(file, body, ...rest); } };
+  };
+  source.sheetWorker = async () => new Worker(URL.createObjectURL(new Blob([(await viewers()).sheetWorker], { type: 'text/javascript' })));
+}
+
+reset();

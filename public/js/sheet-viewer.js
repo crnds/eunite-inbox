@@ -1,6 +1,6 @@
 // Excel and CSV preview: the sheets as tabs over a grid like Excel's, on white paper. sheet-worker.js reads the file; here only its
 // texts are put into a table. Rows are added while scrolling, so a long sheet opens at once.
-import { h } from './util.js';
+import { h, source } from './util.js';
 import { t } from './i18n.js';
 import { fetchFile, viewerFrame } from './viewer.js';
 
@@ -121,7 +121,8 @@ export function sheetViewer(url, name, onText = null) {
     try {
       const file = await fetchFile(url);
       if (closed) return;
-      worker = new Worker(new URL('js/sheet-worker.js', document.baseURI), { type: 'module' });
+      worker = await source.sheetWorker();
+      if (closed) { worker.terminate(); return; }
       const { names, text } = await ask({ file, table: onText && (name.replace(/\.[^.]+$/, '') || name) }, [file]);
       if (closed) return;
       onText?.(text);

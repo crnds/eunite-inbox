@@ -42,7 +42,7 @@ The same server can still run as one shared web server for all agents; that inst
 
 ## Demo
 
-Open `public/demo.html` by double-click, or at `/demo.html` on a running server. It is the real interface and the real sorting rules with sample mail kept in the browser; nothing is sent or saved, and no sign-in is needed. The bar on top makes clients write and skips 15 days ahead.
+Open `public/demo.html` by double-click, or at `/demo.html` on a running server. It is the real interface and the real sorting rules with a sample mailbox of about 500 mails (about 180 conversations in English and Thai, with files to preview) kept in the browser; nothing is sent or saved, and no sign-in is needed. The bar on top makes clients write and skips 15 days ahead.
 
 After changing `demo/`, `public/js/` or `src/mail/`, run `npm run build:demo`. `npm test` fails if it was forgotten.
 

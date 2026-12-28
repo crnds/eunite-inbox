@@ -78,7 +78,7 @@ export function documentViewer(url, name) {
 
   (async () => {
     try {
-      library ??= import(new URL('vendor/office/docx.mjs', document.baseURI).href).catch((error) => { library = null; throw error; });
+      library ??= source.library('vendor/office/docx.mjs').catch((error) => { library = null; throw error; });
       const [{ renderAsync }, file] = await Promise.all([library, fetchFile(url), loaded]);
       if (closed) return;
       const page = frame.contentDocument;

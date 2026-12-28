@@ -88,6 +88,8 @@ export const source = {
   previewUrl: (ref, index) => `/api/mail/attachment?${ref}&index=${index}&view=true`,
   documentFrame: '/api/preview/frame', // an empty page that a Word file is drawn into
   zipUrl: (ref) => `/api/mail/attachments?${ref}`, // null: no Download all
+  library: (path) => import(new URL(path, document.baseURI).href), // what the previews need, loaded with the first one
+  sheetWorker: async () => new Worker(new URL('js/sheet-worker.js', document.baseURI), { type: 'module' }),
 };
 
 /**

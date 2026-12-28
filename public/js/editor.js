@@ -3,6 +3,7 @@
 import { h, toast } from './util.js';
 import { icon, openPopover } from './ui.js';
 import { t } from './i18n.js';
+import { pictureFrame } from './picture-frame.js';
 import { IMAGE, LINK, SIZE_LIST, STANDARD_SIZE, faceOf, sizeInFace, styleOf, ownSize, COLORS, colorWord, hexOf, nameIn, ownMark, signatureNodes, serialize } from './mail-html.js';
 
 const MAX_IMAGE_PX = 600;   // stored size; enough for sharp logos on high-DPI screens
@@ -84,11 +85,12 @@ function indentWithTab(area) {
 /**
  * A small rich-text editor: the signature in Settings, and the message in the composer.
  * @param {string} html the saved text
- * @param {{label?: string, compose?: boolean, onFiles?: (files: File[]) => void}} [options]
- *   compose: text sizes and colours, bigger pictures and a taller box; onFiles gets dropped or pasted files that are not pictures
+ * @param {{label?: string, compose?: boolean, onFiles?: (files: File[]) => void, onProblem?: (text: string) => void}} [options]
+ *   compose: text sizes and colours, bigger pictures and a taller box; onFiles gets dropped or pasted files that are not pictures;
+ *   onProblem shows what went wrong with a picture (a notice at the bottom of the window unless given)
  * @returns {{element: HTMLElement, area: HTMLElement, html: () => string, text: () => string, setHtml: (html: string) => void, insertText: (text: string) => void}}
  */
-export function signatureEditor(html, { label = t('Signature'), compose = false, onFiles } = {}) {
+export function signatureEditor(html, { label = t('Signature'), compose = false, onFiles, onProblem = toast } = {}) {
   const sizes = compose ? [['Small', 240], ['Medium', 400], ['Large', 600], ['Real size', 0]] : SIZES; // picture widths; 0: none set
   const area = h('div', { class: `signature-editor${compose ? ' compose-editor' : ''}`, contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'true' });
   const nodes = (from) => signatureNodes(from, compose ? 'edit' : null); // the message keeps its text sizes and backgrounds; a signature has none
@@ -362,12 +364,13 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
 
   async function insertImages(files) {
     for (const file of files) {
-      try { insertNodes(await imageFrom(file, { keep: compose })); } catch (error) { toast(error.message); }
+      try { insertNodes(await imageFrom(file, { keep: compose })); } catch (error) { onProblem(error.message); }
     }
   }
 
+  const changed = () => area.dispatchEvent(new Event('input', { bubbles: true }));
   // Only the width is set, so the height follows and the picture keeps its shape; Real size takes both away.
-  const resize = (px) => { if (!picked) return; if (px) picked.setAttribute('width', String(px)); else picked.removeAttribute('width'); picked.removeAttribute('height'); drawImageSize(); area.dispatchEvent(new Event('input', { bubbles: true })); };
+  const resize = (px) => { if (!picked) return; if (px) picked.setAttribute('width', String(px)); else picked.removeAttribute('width'); picked.removeAttribute('height'); drawImageSize(); changed(); };
   // Click a picture, then choose. With none clicked it is off and shows the size pictures come in at.
   const imageSizeButton = h('button', { type: 'button', class: 'tool tool-image-size', 'aria-haspopup': 'dialog', disabled: true, onclick: () => choose(imageSizeButton, t('Image size'), sizes.map(([label, px]) => [px, t(label)]), imageWidth(), resize, true) });
   const imageWidth = () => (picked ? Number.parseInt(picked.getAttribute('width'), 10) || 0 : compose ? 0 : SHOWN_PX);
@@ -380,10 +383,13 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
     imageSizeButton.disabled = !picked;
   }
   drawImageSize();
+  // In the message a picture can also be dragged to any size, by its corners and edges.
+  const frame = compose ? pictureFrame(area, { onWidth: drawImageSize, onDone: changed, onGone: () => pick(null) }) : null;
   const pick = (img) => {
     picked?.classList.remove('picked');
     picked = img;
     img?.classList.add('picked');
+    frame?.show(img);
     drawImageSize();
   };
   area.addEventListener('click', (e) => pick(e.target instanceof HTMLImageElement ? e.target : null));
@@ -458,7 +464,7 @@ export function signatureEditor(html, { label = t('Signature'), compose = false,
     return [line, block];
   };
   return {
-    element: h('div', { class: `signature-field${compose ? ' compose-field' : ''}` }, toolbar, area), area,
+    element: h('div', { class: `signature-field${compose ? ' compose-field' : ''}` }, toolbar, area, frame?.element), area,
     html: () => serialize(area, compose ? 'mail' : null),
     /** Bytes of the pictures in the text (data: URLs), which go out as inline attachments. */
     pictureBytes: () => [...area.querySelectorAll('img[src^="data:"]')].reduce((sum, img) => { const data = img.getAttribute('src').split(',')[1] ?? ''; return sum + Math.floor(data.replace(/\s+/g, '').length * 3 / 4); }, 0),

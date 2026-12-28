@@ -15,6 +15,7 @@ import { drawSelection } from './list.js';
 import { moveMail, mailAction, toggleUnread, move } from './batch.js';
 import { refresh } from './live.js';
 import { mailChanged } from './preview.js';
+import { fullScreen } from './full-screen.js';
 
 // ---- schedule send: mails the mail server sends later ----
 
@@ -116,6 +117,7 @@ function swapIn(element) {
 
 export async function showOpen() {
   mailChanged(); // a file beside the mail stays, to be compared with this one
+  app.thread?.exitFullScreen();
   app.thread = null;
   const { open } = app.state;
   if (!open) { closeNewMail(); fill(placeholder(t('Choose a conversation to read it.'))); return; }
@@ -170,6 +172,7 @@ export function showNewMail(prefill = null) {
     onScheduled: (result, here) => { if (here) finish(prefill ? null : base()); prefill?.onGone?.(); scheduledNow(result); },
     onSaved: (result, here) => { if (here) finish(prefill ? null : base()); prefill?.onGone?.(); draftSaved(result); },
     ...prefill && { ...prefill, draft: (prefill.draft ?? `new:${prefill.to.join(',').toLowerCase()}`).slice(0, 500), label: prefill.title },
+    onHold: () => full.set(false),
     onCancel: () => { finish(prefill ? null : base()); prefill?.onDiscard?.(); },
     onSent: (result) => {
       report(t('Sent'), result.warnings);
@@ -178,10 +181,12 @@ export function showNewMail(prefill = null) {
     },
   });
   const titleId = 'compose-title';
-  const dialog = h('dialog', { class: 'dialog compose-dialog', 'aria-labelledby': titleId },
+  const dialog = h('dialog', { class: 'dialog compose-dialog', 'aria-labelledby': titleId });
+  const full = fullScreen(dialog, { area: form.area }); // before the Escape below: in full screen it only goes back
+  dialog.append(
     h('div', { class: 'dialog-form' },
-      h('header', { class: 'compose-head' }, h('h2', { id: titleId }, prefill?.title ?? t('Compose mail')),
-        h('button', { type: 'button', class: 'icon-button small', title: t('Close'), 'aria-label': t('Close'), onclick: () => close() }, icon('close'))),
+      h('header', { class: 'compose-head' }, h('h2', { id: titleId }, prefill?.title ?? t('Compose mail')), full.button,
+        h('button', { type: 'button', class: 'icon-button small compose-close', title: t('Close'), 'aria-label': t('Close'), onclick: () => close() }, icon('close'))),
       form.element));
   const close = async () => { if (await form.leave() === 'gone') dialog.close(); };
   dialog.addEventListener('keydown', (e) => {

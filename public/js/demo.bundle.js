@@ -505,6 +505,8 @@
     "Show beside the mail": "แสดงข้างอีเมล",
     "From another mail:": "จากอีเมลอื่น:",
     "Show in a window": "แสดงในหน้าต่าง",
+    "Full screen": "เต็มหน้าจอ",
+    "Exit full screen": "ออกจากโหมดเต็มหน้าจอ",
     "Resize the preview": "ปรับความกว้างของตัวอย่างไฟล์",
     "List layout": "รูปแบบรายการอีเมล",
     "Two lines": "สองบรรทัด",
@@ -649,6 +651,10 @@
     "Update to {version}": "อัปเดตเป็น {version}",
     "Install version {version} now. eUnite Inbox restarts and you stay signed in.": "ติดตั้งเวอร์ชัน {version} ตอนนี้ eUnite Inbox จะเปิดใหม่และคุณยังอยู่ในระบบ",
     "What’s new": "มีอะไรใหม่",
+    "View changelog": "ดูบันทึกการเปลี่ยนแปลง",
+    "Changelog": "บันทึกการเปลี่ยนแปลง",
+    "Version {version}": "เวอร์ชัน {version}",
+    "This version": "เวอร์ชันที่ใช้อยู่",
     "Version {version} is out.": "มีเวอร์ชัน {version} แล้ว",
     "You have the newest version.": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว",
     "Update now": "อัปเดตตอนนี้",
@@ -964,8 +970,11 @@
     previewUrl: (ref, index) => `/api/mail/attachment?${ref}&index=${index}&view=true`,
     documentFrame: "/api/preview/frame",
     // an empty page that a Word file is drawn into
-    zipUrl: (ref) => `/api/mail/attachments?${ref}`
+    zipUrl: (ref) => `/api/mail/attachments?${ref}`,
     // null: no Download all
+    library: (path) => import(new URL(path, document.baseURI).href),
+    // what the previews need, loaded with the first one
+    sheetWorker: async () => new Worker(new URL("js/sheet-worker.js", document.baseURI), { type: "module" })
   };
   function copyText(text) {
     const give = (e) => {
@@ -1173,15 +1182,15 @@
     const found = [];
     let rest = text;
     for (const [pattern, read3] of DATE_FORMS) {
-      rest = rest.replace(pattern, (whole, ...parts) => {
+      rest = rest.replace(pattern, (whole2, ...parts) => {
         const range = span(read3(...parts.slice(0, -2)), now);
-        if (!range) return whole;
+        if (!range) return whole2;
         found.push(range);
         return " \0 ";
       });
     }
     if (!found.length) return { rest: text };
-    rest = rest.replace(/\u0000\s+(\S+)\s+(?=\u0000)/g, (whole, between) => JOINERS.has(between.toLowerCase()) ? "\0 " : whole).replace(/\u0000/g, " ");
+    rest = rest.replace(/\u0000\s+(\S+)\s+(?=\u0000)/g, (whole2, between2) => JOINERS.has(between2.toLowerCase()) ? "\0 " : whole2).replace(/\u0000/g, " ");
     return { rest, after: Math.min(...found.map(([start2]) => start2)), before: Math.max(...found.map(([, end]) => end)) };
   }
   function parseQuery(text, now = Date.now()) {
@@ -1191,12 +1200,12 @@
       if (before2 !== void 0) query.before = Math.min(query.before ?? Infinity, before2);
     };
     const plainParts = [];
-    for (const [whole, key, quoted, plain2] of String(text ?? "").matchAll(/(?:(\w+):)?(?:"([^"]*)"|(\S+))/g)) {
-      const value = (quoted ?? plain2 ?? "").trim();
+    for (const [whole2, key, quoted, plain3] of String(text ?? "").matchAll(/(?:(\w+):)?(?:"([^"]*)"|(\S+))/g)) {
+      const value = (quoted ?? plain3 ?? "").trim();
       const name = key?.toLowerCase();
       if (!value) continue;
       if (!name || !KEYS.has(name)) {
-        plainParts.push(quoted !== void 0 ? `"${key ? `${key}:` : ""}${value}"` : key ? whole : value);
+        plainParts.push(quoted !== void 0 ? `"${key ? `${key}:` : ""}${value}"` : key ? whole2 : value);
         continue;
       }
       const lower = value.toLowerCase();
@@ -1223,7 +1232,7 @@
     }
     const { rest, after, before } = takeDates(plainParts.join(" "), now);
     narrow(after, before);
-    for (const [, quoted, plain2] of rest.matchAll(/"([^"]*)"|(\S+)/g)) if ((quoted ?? plain2).trim()) query.words.push((quoted ?? plain2).trim());
+    for (const [, quoted, plain3] of rest.matchAll(/"([^"]*)"|(\S+)/g)) if ((quoted ?? plain3).trim()) query.words.push((quoted ?? plain3).trim());
     query.words = query.words.map((w) => w.toLowerCase());
     query.terms = [...query.words, query.from, query.to, query.subject].filter((t2) => t2 && t2 !== "me");
     return query;
@@ -1402,7 +1411,7 @@
       return known.get(c);
     };
   }
-  function summaries(config2, db2, mailbox2, now, plain2 = false) {
+  function summaries(config2, db2, mailbox2, now, plain3 = false) {
     const all = cachedSummaries(config2, db2, mailbox2, now);
     const counts = Object.fromEntries(VIEWS.map((c) => [c, 0]));
     const tagCounts = {};
@@ -1414,7 +1423,7 @@
       for (const t2 of c.tags) tagCounts[t2] = (tagCounts[t2] ?? 0) + 1;
       folderCounts[c.userFolder ?? 0] = (folderCounts[c.userFolder ?? 0] ?? 0) + 1;
     }
-    const groups2 = (db2.groups?.(mailbox2.account.id) ?? []).map((g) => plain2 ? { ...g, filter: { awaiting: false, answered: false } } : g);
+    const groups2 = (db2.groups?.(mailbox2.account.id) ?? []).map((g) => plain3 ? { ...g, filter: { awaiting: false, answered: false } } : g);
     const groupIds = groupsOfConversation(db2, mailbox2.account.id, groups2);
     const groupShows = (c, group) => groupIds(c).includes(group.id) && filterLets(c, group);
     const byId = new Map(groups2.map((g) => [g.id, g]));
@@ -1440,8 +1449,8 @@
     const order = category === SNOOZED ? (a, b) => a.since - b.since : [NEW, WAITING].includes(category) ? (a, b) => b.since - a.since : newestFirst;
     return { category, ...answer(found, shape(found.all.filter((c) => category === ALL || c.status === category), order, filters), limit) };
   }
-  function listArrivals(config2, db2, mailbox2, now = Date.now(), plain2 = false) {
-    const unread = cachedSummaries(config2, db2, mailbox2, now).filter((c) => c.unread && (plain2 || [NEW, WAITING].includes(c.status))).sort(newestFirst);
+  function listArrivals(config2, db2, mailbox2, now = Date.now(), plain3 = false) {
+    const unread = cachedSummaries(config2, db2, mailbox2, now).filter((c) => c.unread && (plain3 || [NEW, WAITING].includes(c.status))).sort(newestFirst);
     return { ids: unread.map((c) => c.id), items: unread.slice(0, 20).map(({ id, status, subject, people }) => ({ id, status, subject, people })) };
   }
   function listTagged(config2, db2, mailbox2, tagId, limit, now = Date.now(), filters = {}) {
@@ -1452,8 +1461,8 @@
     const found = summaries(config2, db2, mailbox2, now);
     return { userFolder: folderId, ...answer(found, shape(found.all.filter((c) => (c.userFolder ?? 0) === folderId), newestFirst, filters), limit) };
   }
-  function listGrouped(config2, db2, mailbox2, groupId, limit, now = Date.now(), filters = {}, plain2 = false) {
-    const found = summaries(config2, db2, mailbox2, now, plain2);
+  function listGrouped(config2, db2, mailbox2, groupId, limit, now = Date.now(), filters = {}, plain3 = false) {
+    const found = summaries(config2, db2, mailbox2, now, plain3);
     const group = found.groups.find((g) => g.id === groupId);
     if (!group) return null;
     return { group: groupId, ...answer(found, shape(found.all.filter((c) => found.groupShows(c, group)).map(asInGroup), newestFirst, filters), limit) };
@@ -1531,8 +1540,8 @@
 
   // src/mail/excerpt.js
   function excerpt(text, terms2 = [], width = 160) {
-    const whole = String(text ?? "");
-    const own = whole.split(/\r?\n/).filter((line) => !line.trimStart().startsWith(">")).join("\n").split(/^(?:On .{4,200} wrote:|-----\s*Original Message\s*-----)\s*$/im)[0];
+    const whole2 = String(text ?? "");
+    const own = whole2.split(/\r?\n/).filter((line) => !line.trimStart().startsWith(">")).join("\n").split(/^(?:On .{4,200} wrote:|-----\s*Original Message\s*-----)\s*$/im)[0];
     const found = (body) => {
       const lower = body.toLowerCase();
       return terms2.filter(Boolean).map((term) => lower.indexOf(term.toLowerCase())).filter((i) => i >= 0);
@@ -1540,7 +1549,7 @@
     let flat = own.replace(/\s+/g, " ").trim();
     let hits = found(flat);
     if (!hits.length) {
-      const all = whole.replace(/\s+/g, " ").trim();
+      const all = whole2.replace(/\s+/g, " ").trim();
       const inAll = found(all);
       if (inAll.length || !flat) [flat, hits] = [all, inAll];
     }
@@ -1844,76 +1853,1293 @@
     );
   }
 
-  // demo/mails.js
-  var SELF = "ann@team.example";
-  var TEAM = "team.example";
-  var PEOPLE = {
-    ann: ["Ann Suwan", SELF],
-    bob: ["Bob Keller", "bob@team.example"],
-    mali: ["Mali Srisuk", "mali@siamfoods.example"],
-    david: ["David Okafor", "david@northwind.example"],
-    priya: ["Priya Nair", "priya@harborclinic.example"],
-    tomas: ["Tomás Vidal", "tomas@vidalhoteles.example"],
-    lena: ["Lena Berg", "lena@fjordlogistik.example"],
-    krit: ["Krit Thongdee", "krit@andamanresort.example"],
-    hana: ["Hana Mori", "hana@moriprint.example"],
-    news: ["Cloud Weekly", "news@cloudweekly.example"],
-    backup: ["Backup service", "no-reply@backup.example"]
-  };
-  var person = (key) => ({ name: PEOPLE[key][0], address: PEOPLE[key][1] });
-  var LOGO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="150" height="36"><rect width="36" height="36" rx="6" fill="#0d6b5e"/><path d="M9 26V10l18 16V10" fill="none" stroke="#fff" stroke-width="3.5"/><text x="46" y="24" font-family="sans-serif" font-size="17" font-weight="700" fill="#0d6b5e">Northwind</text></svg>')}`;
-  var THREADS = [
-    { subject: "เข้าระบบ PMS ไม่ได้ตั้งแต่เช้า", mails: [
-      [98, "mali", "สวัสดีค่ะ\n\nตั้งแต่เช้านี้พนักงานฝ่ายบุคคลเข้าระบบไม่ได้เลย ขึ้นข้อความว่า “Session expired” ทุกครั้ง\nรบกวนช่วยตรวจสอบด้วยค่ะ\n\nขอบคุณค่ะ\nมะลิ", { unread: true }]
+  // demo/scenarios.js
+  var ENGLISH = [
+    { tags: ["Payroll"], s: ["{month} payroll: {e1} has the wrong overtime", "Overtime is missing on {e1}’s payslip"], t: [
+      ["c", "{e1} worked {n} hours of overtime on the last weekend of {month}, but the payslip shows none. The timesheet was approved on time. Can you see what happened?", ["payslip"]],
+      ["a", "I found it. The overtime was approved after the payroll was locked, so it moved to {nextMonth}. I can reopen the {month} payroll for {e1} alone, or pay it next month. Which do you prefer?"],
+      ["c", "Please reopen it. {e1} is counting on that money this month."],
+      ["a", "Done. The new payslip is in the app and the difference of {amount} is in today’s payment file."],
+      ["t", "I see it now. That was quick, thank you."]
     ] },
-    { subject: "Payroll export is missing two employees", mails: [
-      [80, "david", "Hi,\n\nThe November export only has 46 of our 48 employees. We pay people on Friday, so we need this fixed before then.\n\nDavid"],
-      [72, "ann", "Hi David,\n\nThanks for telling us. Can you send me the names of the two missing employees?\n\nAnn"],
-      [30, "david", "Hi Ann,\n\nThey are Grace Lim and Tom Reyes. Both joined in October. I attached the export we got.\n\nDavid", { image: LOGO, files: [["november-export.csv", "id,name,department\n1001,Somchai Dee,Operations\n1002,Anna Holt,Finance\n"]] }]
+    { tags: ["Payroll", "Urgent"], s: ["Payment file rejected by the bank", "Bank says our payment file has an error"], t: [
+      ["c", "Our bank rejected the {month} payment file this morning. They say line {N} has an invalid account number. Pay day is {day}. What do we do?"],
+      ["a", "Line {N} is {e1}. The account number has one digit too few. Please correct it under Employees, Bank details. Then choose Payroll, Payment file, Make again. The amounts do not change."],
+      ["c", "Corrected and sent again. The bank accepted the file, but it now shows {e1} twice. Is that right?"],
+      ["a", "No, that is the old line. I removed it and made a clean file: please cancel the one at the bank and upload this one. The total is {payroll}.", ["exported"]],
+      ["t", "Accepted, and the total matches. Thank you for staying on it."]
     ] },
-    { subject: "How do we change the approver for leave requests?", mails: [
-      [7, "priya", "Hello,\n\nOur HR manager left last week, and leave requests still go to them. How do we change the approver?\n\nThank you,\nPriya", { unread: true, cc: ["bob"] }]
+    { tags: ["Payroll"], s: ["New hire in the middle of {month}", "Pay for someone who starts mid-month"], t: [
+      ["c", "{e1} starts on the 16th. Does the system work out half a month by itself, or do we enter the amount?"],
+      ["a", "It does it by itself, from the start date. It counts calendar days; you can change that to working days under Payroll, Rules. You see the amount in the preview before you confirm."],
+      ["t", "The preview shows exactly half. Perfect."]
     ] },
-    { subject: "Update our invoice address", mails: [
-      [0.4, "tomas", "Hello,\n\nWe moved offices. Could you use this address from the next invoice?\n\nVidal Hoteles\nCarrer de la Marina 18\n08005 Barcelona\n\nTomás", { unread: true }]
+    { us: true, tags: ["Payroll", "Year-end"], s: ["W-2 forms for {year}", "When are the W-2s ready?"], t: [
+      ["c", "Our people are asking about their W-2 for {year}. When can they download it, and do we have to do anything first?"],
+      ["a", "They can download it from the third week of January. Before that, please check three things: addresses, social security numbers, and the state for anyone who moved. The report “Year-end check” lists what is missing."],
+      ["c", "The report lists {n} people without an apartment number. Does that stop the form?"],
+      ["r:james", "It does not stop the form, but the post may come back. If they download it in the app, you can leave it."],
+      ["t", "Good to know. We will tell everyone to use the app."]
     ] },
-    { subject: "Can a shift run past midnight?", mails: [
-      [60, "lena", "Hi,\n\nOur night shift runs from 22:00 to 06:00. The template will not let me save it.\n\nLena"],
-      [50, "ann", "Hi Lena,\n\nYes, it can. Turn on “Ends the next day” in the shift template, then set the end time to 06:00.\n\nAnn"]
+    { us: true, tags: ["Payroll", "Year-end"], s: ["1099 for two contractors", "Contractors at year-end: 1099 or not?"], t: [
+      ["c", "We paid two contractors through the system this year, {total} together. Do you make the 1099 for them too?"],
+      ["a", "Yes, if they are entered as contractors and not as employees. I checked: {e1} is, but {e2} is entered as an employee with no tax. Shall I change that?"],
+      ["c", "Yes please, {e2} was always a contractor."],
+      ["a", "Changed, from the first payment of the year. Both appear in the 1099 preview now."],
+      ["t", "Both are there. Thanks!"]
     ] },
-    { subject: "ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้", mails: [
-      [120, "krit", "สวัสดีครับ\n\nต้องการเพิ่มผู้ใช้งานอีก 20 คน ขอใบเสนอราคาด้วยครับ\n\nกฤต"],
-      [116, "ann", "สวัสดีค่ะคุณกฤต\n\nแนบใบเสนอราคามาให้แล้วค่ะ ราคานี้ใช้ได้ถึงสิ้นเดือน\n\nแอน", { files: [["quotation.txt", "Quotation: 20 additional users\n"]] }],
-      [92, "krit", "อยู่นอกสำนักงานถึงวันจันทร์ครับ", { auto: 2 }]
+    { us: true, tags: ["Payroll"], s: ["401(k) contribution stopped", "401(k) deduction missing since {month}"], t: [
+      ["c", "{e1} noticed that the 401(k) contribution stopped in {month}. Nobody changed it here. Can you look?"],
+      ["i:james", "{company}: the 401(k) of {e1} stopped in {month}. Could it be the yearly limit?"],
+      ["b:james", "Yes, {e1} reached the limit with the bonus. The system stops by itself and starts again in January. Nothing to repair."],
+      ["a", "Good news: nothing is broken. {e1} reached the yearly limit with the bonus, so the contribution stops by itself. It starts again with the first payroll in January."],
+      ["t", "That explains it. {e1} is happy, thanks to you both."]
     ] },
-    { subject: "Payslips show the old logo", mails: [
-      [24 * 23, "hana", "Hello,\n\nOur payslips still show the old logo. Where can we change it?\n\nHana"],
-      [24 * 22, "ann", "Hi Hana,\n\nGo to Company, then Branding, and upload the new file. It shows on the next payslips.\n\nAnn"]
+    { tags: ["Payroll"], s: ["Correcting a payroll that is already confirmed", "We confirmed the payroll too early"], t: [
+      ["c", "We confirmed the {month} payroll and then saw that the bonus of {e1} is missing ({amount}). Is it too late?"],
+      ["a", "Not yet: the payment file goes out at 16:00. I opened the payroll again. Add the bonus, confirm once more, and I will watch that the new file goes out."],
+      ["t", "Added and confirmed. You saved my day."]
     ] },
-    { subject: "Holiday calendar for next year", done: 20, mails: [
-      [49, "lena", "Hi,\n\nIs the calendar for next year ready to import?\n\nLena"],
-      [45, "ann", "Hi Lena,\n\nYes, it is in your account now.\n\nAnn"],
-      [26, "lena", "It works. Thank you!\n\nLena"]
+    { us: true, tags: ["Payroll"], s: ["State tax for a remote employee", "Employee moved to another state"], t: [
+      ["c", "{e1} moved to Oregon last month and works from home now. What do we change so the right state tax is taken?"],
+      ["a", "Change the home address and the work state under Employees, Tax, with the date of the move. You also need an Oregon employer number; James can tell you how to get it."],
+      ["r:james", "You register online, and the number comes in about a week. Until then the system collects the tax and holds it, so {e1} does not have to pay later."],
+      ["c", "We have the number now. Where do we enter it?"],
+      ["a", "Company, Tax, State accounts, then Add. Choose Oregon and paste the number. The tax we held goes out with the next filing."]
     ] },
-    { subject: "Five ways to cut cloud costs", mails: [[12, "news", "This week: five ways to cut your cloud costs.\n\nUnsubscribe at any time.", { auto: 1, unread: true }]] },
-    { subject: "Nightly backup finished", mails: [[9, "backup", "The nightly backup finished without errors.", { auto: 2 }]] }
+    { tags: ["Bug"], s: ["Report “Working time” stays empty", "Working time report shows an error"], t: [
+      ["c", "When I open the working time report for {month}, I get an error. Other months are fine. A screenshot is attached.", ["error"]],
+      ["i:bob", "Can you look at {ticket}? The working time report of {company} fails for {month} only."],
+      ["b:bob", "One entry has a clock-out before the clock-in ({e1}, on the 14th). The report should skip it, so I am fixing that. For now, correcting the entry is enough."],
+      ["a", "One time entry stops the report: {e1}, on the 14th, clocked out before clocking in. If you correct it, the report works at once. We are also changing the report so that such an entry no longer stops it."],
+      ["t", "Corrected, and the report is back. Thank you!"]
+    ] },
+    { tags: ["Bug"], s: ["Time clock does not send data", "Clock-ins from the back entrance are missing"], t: [
+      ["c", "The time clock at the back entrance has sent nothing since {day}. The one at the front works. I attached its log.", ["log"]],
+      ["a", "Thank you for the log. The clock reaches your network but not our server. Did anything change in your firewall last week? It needs port 443 to clock.eunite.example."],
+      ["c", "IT put in a new firewall on {day}. They have opened the port now. Do we lose the days in between?"],
+      ["a", "Nothing is lost. The clock keeps 90 days and has just sent {N} entries. Please look at the timesheets before you approve the week."],
+      ["t", "All there. Our IT says sorry."]
+    ] },
+    { tags: ["Bug"], s: ["App shows yesterday’s shifts", "Mobile app does not refresh"], t: [
+      ["c", "Three people say the phone app still shows last week’s shifts. The website is right. What can they do?"],
+      ["a", "Which version of the app do they have? It is at the bottom of the menu. Version 5.2 had this problem, and 5.2.1 repairs it."],
+      ["c", "Two have 5.2, but {e1} has 5.2.1 and still sees the old week."],
+      ["a", "Please ask {e1} to sign out and in once. That clears what the old version kept."],
+      ["t", "That did it for everyone."]
+    ] },
+    { tags: [], s: ["{e1} cannot sign in", "Password reset mail does not arrive"], t: [
+      ["c", "{e1} asked for a new password three times, and no mail arrives. Nothing in the spam folder either."],
+      ["a", "The address in the system has a typing error: it ends in “.con”. Correct it under Employees, then the mail arrives within a minute."],
+      ["t", "Oh dear, you are right. It works now."]
+    ] },
+    { tags: [], s: ["Two-step sign-in with a new phone", "{e1} has a new phone and is locked out"], t: [
+      ["c", "{e1} has a new phone and cannot get past the code at sign-in. How do we reset that?"],
+      ["a", "Open Employees, {e1}, Security, and choose Reset two-step sign-in. At the next sign-in the app shows a new QR code to scan."],
+      ["t", "Done in a minute, thanks."]
+    ] },
+    { tags: [], s: ["How do we close a department?", "Merging two departments"], t: [
+      ["c", "We are merging Sales and Front office next month: {N} people. Do we have to change each person, and what happens to the old reports?"],
+      ["a", "You can move them all at once: Employees, tick the department, Move. Choose the first of next month as the date. Old reports keep the old department names."],
+      ["c", "And the managers? {e1} should approve for everyone from then on."],
+      ["a", "Set {e1} as the manager of the new department with the same date. Requests that are already waiting stay with the old manager until they are answered."],
+      ["t", "Clear. We will do it on the last day of the month."]
+    ] },
+    { tags: ["Leave"], s: ["Leave balance is negative", "{e1} has minus one day of leave"], t: [
+      ["c", "{e1} shows −1 day of annual leave, but should have 0. I attached the list; the line is yellow.", ["leave"]],
+      ["a", "A half day in {month} was booked twice: once by {e1} and once by the manager. I removed the second one. The balance is 0 now."],
+      ["t", "Thank you, that is right."]
+    ] },
+    { tags: ["Leave"], s: ["Carrying over leave to next year", "New leave policy from next month"], t: [
+      ["c", "We have a new leave policy: up to 5 unused days move to the next year and expire on 31 March. The draft is attached. Can the system do that?", ["policy"]],
+      ["a", "Yes, both parts. I can set it up for you, but I have one question about the draft: does the limit of 5 days also apply to part-time staff?"],
+      ["c", "Good point. For part-time staff it is 3 days."],
+      ["a", "It is set up in your test account. Please try it with two or three people. When you are happy, I will copy it to the real one."],
+      ["c", "We tried it with four people. All correct, please copy it."],
+      ["a", "Copied. Everyone sees the new rule in the app from tomorrow, and gets a reminder in February before days expire."]
+    ] },
+    { tags: ["Leave"], s: ["Sick leave certificate cannot be uploaded", "Uploading a doctor’s note"], t: [
+      ["c", "{e1} tries to upload a photo of a doctor’s note and gets “File too large”. What is the limit?"],
+      ["a", "It is 10 MB. New phones make larger photos. In the app, Take photo (instead of Choose file) makes a smaller picture by itself."],
+      ["t", "That works, thanks."]
+    ] },
+    { tags: ["Leave"], s: ["Public holidays for next year", "Holiday calendar: add our founding day"], t: [
+      ["c", "Can you add our founding day, the 12th of {nextMonth}, as a paid holiday for everyone except the night shift?"],
+      ["a", "You can add it under Company, Holidays. To leave out the night shift, choose “Only these groups” and tick the others. Shall I do it for you?"],
+      ["t", "I found it, no need. Nice that this can be done per group."]
+    ] },
+    { tags: ["Billing"], s: ["Question about invoice {invoice}", "Invoice {invoice}: number of employees"], t: [
+      ["c", "Invoice {invoice} counts {N} employees, but {n} of them left during {month}. Is that right?", ["invoice"]],
+      ["a", "We count who is active on the last day of the month. They left, but their last day in the system is on the 1st of {nextMonth}. I will send a credit note for the difference."],
+      ["c", "Thank you. Should we pay the full amount now, or wait for the credit note?"],
+      ["a", "Please pay the corrected amount: {total}. The credit note is attached to the invoice in your account."],
+      ["t", "Paid today."]
+    ] },
+    { tags: ["Billing"], s: ["Purchase order number on our invoices", "Please add our PO number"], t: [
+      ["c", "Our finance team needs the number PO-{num} on every invoice from now on. Can you add it?"],
+      ["a", "Added. It is on invoice {invoice} too, which I made again. You can change the number yourself under Company, Billing.", ["invoice"]],
+      ["t", "Perfect, thank you."]
+    ] },
+    { tags: ["Billing"], s: ["Quotation for {N} more employees", "We are growing: price for {N} more people"], t: [
+      ["c", "We are taking over a smaller company next quarter and will have about {N} more employees. Could you send us a quotation?"],
+      ["a", "Congratulations! The quotation is attached. From 200 employees on, the price per person goes down, and I already used the lower price for everyone. It is valid for 30 days.", ["quotation"]],
+      ["c", "The board likes it. Can we start with the new people one month later, without a new quotation?"],
+      ["a", "Of course. The price stays the same. Tell me the date when you know it, and I will prepare the import."]
+    ] },
+    { tags: ["Billing"], s: ["Reminder for an invoice we have paid", "Payment reminder {invoice}"], t: [
+      ["c", "We received a reminder for {invoice}, but we paid it on the 3rd. Please check."],
+      ["a", "You did, and I am sorry about the reminder. The payment came without the invoice number, so it was not matched. It is now."],
+      ["t", "No problem. We will add the number next time."]
+    ] },
+    { tags: ["Setup"], s: ["Import of our employee list", "Employee import: 3 lines fail"], t: [
+      ["c", "The import stops with “3 lines have errors”, but does not say which. The file is attached.", ["import"]],
+      ["a", "Lines 9, 17 and 31: the start date is text, not a date. In Excel they stand on the left side of the cell. I corrected them; you can import this file.", ["import"]],
+      ["t", "All {N} people are in. Thank you!"]
+    ] },
+    { tags: ["Setup"], s: ["Changing the approver for {e1}’s team", "Who approves when a manager is away?"], t: [
+      ["c", "{e1} is on parental leave from next week. Who gets the leave requests of the team, and can we choose?"],
+      ["a", "You can choose. Open {e1}, then Approvals, then Stand-in. Pick a person and the dates. After that everything goes back to {e1} by itself."],
+      ["c", "Can there be two stand-ins, one for leave and one for timesheets?"],
+      ["a", "Yes. Choose “Different person per type” below the dates."],
+      ["t", "Found it. Very useful."]
+    ] },
+    { tags: ["Setup"], s: ["Shift template for the weekend", "Shift plan: how do we copy a week?"], t: [
+      ["c", "We plan shifts on a board and type them in every week. A photo is attached. Is there a faster way?", ["board"]],
+      ["a", "Yes: make this one week in the system, then choose Copy to, and tick the weeks. People who are on leave are left out, and you get a list of the gaps."],
+      ["t", "This saves me two hours a week!"]
+    ] },
+    { tags: ["Training"], s: ["Training for {n} new managers", "Can you train our new managers?"], t: [
+      ["c", "We have {n} new managers. Could someone show them approvals and shift plans? About an hour, online."],
+      ["a", "Gladly. Ploy, who does our training, can do {day} at 10:00 or 14:00. Which is better? The guide is attached, so they can have a look before.", ["guide"]],
+      ["c", "14:00 is better. Can you record it for those who cannot come?"],
+      ["r:ploy", "You are booked for {day} at 14:00, and I will record it. The link follows in a calendar invitation."],
+      ["t", "It is in our calendars. Thank you both!"]
+    ] },
+    { tags: ["Training"], s: ["Guide for employees", "Do you have a short guide for our staff?"], t: [
+      ["c", "Do you have something short that we can give to new employees? Not the full manual."],
+      ["a", "Here is our quick start guide: four pages, one for each thing people do in their first week. There is a Thai version too.", ["guide"]],
+      ["t", "Exactly what I was looking for."]
+    ] },
+    { tags: ["Feature request"], s: ["Birthday list for managers", "Idea: remind managers of work anniversaries"], t: [
+      ["c", "Could managers get a reminder of birthdays and work anniversaries in their team? We do this by hand now."],
+      ["a", "I like it, and you are the fourth to ask. I put it on our list with your name. Until then, the report “Employees by start date” can be sent to managers each month."],
+      ["t", "The report helps already. Looking forward to the rest."]
+    ] },
+    { tags: ["Feature request"], s: ["Dark mode for the website", "Export of the shift plan to a calendar"], t: [
+      ["c", "Two wishes from our team: a dark mode for the website, and the shift plan in the phone’s own calendar. Is either planned?"],
+      ["a", "The calendar is planned for {nextMonth}. Dark mode has no date yet, but I added your vote. I will write to you when the calendar is there."]
+    ] },
+    { tags: ["Bug", "API"], s: ["Webhook signature does not match", "API: signature check fails now and then"], t: [
+      ["c", "Our check of the webhook signature fails for about 1 in 50 calls. The code and one example are attached. Are we doing something wrong?", ["code", "json"]],
+      ["i:bob", "A question for you: their signature check fails sometimes. The code is in the mail from {company}."],
+      ["b:bob", "They make the JSON again before they check it. That changes numbers like 1.0 and some accents. They need the raw body."],
+      ["a", "Nearly right: the code makes the JSON again before the check, and that can change it (1.0 becomes 1, for example). Use the raw text of the request as it arrived, and it matches every time."],
+      ["t", "That was it. No failures since yesterday."]
+    ] },
+    { tags: ["API"], s: ["API limit for the night export", "Error 429 from the API"], t: [
+      ["c", "Our export at night gets error 429 after some minutes. How many calls are allowed?"],
+      ["a", "It is 120 calls a minute. You ask for one employee at a time; with ?limit=100 you get a hundred in one call, so the whole export needs {n} calls."],
+      ["t", "From 40 minutes to 10 seconds. Wow."]
+    ] },
+    { tags: [], s: ["Employee left: what to do with the data?", "Deleting the data of former employees"], t: [
+      ["c", "How long do we have to keep the data of people who left, and can the system delete it after that?"],
+      ["a", "Payroll records usually have to be kept for several years; your accountant knows the rule for you. Under Company, Data you can set a period for each kind, and the system deletes the rest after a confirmation."],
+      ["c", "We set 5 years for payroll and 1 year for the rest. Does {e1}, who left in {month}, get a copy of the payslips?"],
+      ["a", "{e1} can sign in and download them for 90 days after the last day. After that, you can send them from the employee’s page."]
+    ] },
+    { tags: ["Payroll"], s: ["Expense receipts for {month}", "Travel costs in the payroll"], t: [
+      ["c", "Three people had travel costs in {month}. The receipts are attached. Can we pay them with the salary, without tax?", ["receipts"]],
+      ["a", "Yes. Add them under Payroll, Extra payments, with the type “Expenses”: no tax is taken. Each person can also send receipts in the app next time."],
+      ["t", "Added. We will use the app from now on."]
+    ] }
   ];
-  var ARCHIVE = { subject: "Signed contract", hours: 24 * 160, from: "krit", text: "สวัสดีครับ\n\nส่งสัญญาที่ลงนามแล้วครับ\n\nกฤต" };
-  var ARRIVALS = [
-    { from: "hana", subject: "New starter cannot see their payslip", text: "Hello,\n\nOur new colleague started this month and cannot see their payslip in the app. Can you check?\n\nHana" },
-    { from: "krit", subject: "พิมพ์รายงานเวลาทำงานไม่ออก", text: "สวัสดีครับ\n\nกดพิมพ์รายงานเวลาทำงานแล้วหน้าจอว่างเปล่าครับ ช่วยดูให้หน่อยครับ\n\nกฤต" },
-    { from: "tomas", subject: "Two locations in one account", text: "Hello,\n\nWe are opening a second hotel. Can both locations use the same account?\n\nTomás" }
+  var THAI = [
+    { tags: ["Payroll"], s: ["เงินเดือน{month}ของ{e1}ไม่ถูกต้อง", "ค่าล่วงเวลาเดือน{month}ไม่ขึ้นในสลิป"], t: [
+      ["c", "คุณ{e1}ทำล่วงเวลา {n} ชั่วโมงช่วงปลายเดือน{month} แต่ในสลิปเงินเดือนไม่มียอดนี้{k} หัวหน้าอนุมัติแล้วด้วย รบกวนช่วยตรวจสอบให้หน่อย{k}", ["payslip"]],
+      ["a", "ตรวจสอบแล้วค่ะ รายการนี้อนุมัติหลังจากปิดรอบเงินเดือน ระบบจึงยกไปเดือน{nextMonth} ถ้าต้องการจ่ายในรอบนี้ แอนเปิดรอบให้เฉพาะคุณ{e1}ได้ค่ะ ต้องการแบบไหนคะ"],
+      ["c", "ขอจ่ายในรอบนี้เลย{k} พนักงานรอใช้เงิน"],
+      ["a", "เรียบร้อยแล้วค่ะ สลิปใหม่อยู่ในแอปแล้ว ส่วนต่าง {amount} บาท รวมอยู่ในไฟล์ธนาคารของวันนี้ค่ะ"],
+      ["t", "เห็นแล้ว{k} รวดเร็วมาก ขอบคุณ{k}"]
+    ] },
+    { tags: ["Payroll", "Urgent"], s: ["ด่วน ไฟล์โอนเงินเดือนธนาคารไม่รับ", "ธนาคารแจ้งว่าไฟล์เงินเดือนผิดรูปแบบ"], t: [
+      ["c", "ธนาคารไม่รับไฟล์โอนเงินเดือน{month} แจ้งว่าเลขบัญชีบรรทัดที่ {N} ไม่ถูกต้อง เงินเดือนออก{day}นี้แล้ว{k} ด่วนมาก{k}"],
+      ["a", "บรรทัดที่ {N} คือคุณ{e1}ค่ะ เลขบัญชีขาดไป 1 หลัก แก้ได้ที่เมนูพนักงาน หัวข้อบัญชีธนาคาร แล้วกดสร้างไฟล์ใหม่ ยอดเงินไม่เปลี่ยนค่ะ"],
+      ["c", "แก้แล้ว{k} แต่ไฟล์ใหม่มีชื่อคุณ{e1}สองบรรทัด ส่งให้ธนาคารได้เลยไหม{ka}"],
+      ["a", "ยังไม่ต้องส่งนะคะ บรรทัดหนึ่งเป็นรายการเก่า แอนลบออกและสร้างไฟล์ให้ใหม่แล้ว ใช้ไฟล์ที่แนบมานี้ได้เลยค่ะ", ["exported"]],
+      ["t", "ธนาคารรับไฟล์แล้ว{k} ขอบคุณมาก{k}"]
+    ] },
+    { tags: ["Year-end", "Payroll"], s: ["ขอไฟล์ 50 ทวิ ปี {year}", "หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ) ปี {year}"], t: [
+      ["c", "พนักงานเริ่มถามหา 50 ทวิ ของปี {year} แล้ว{k} จะดาวน์โหลดได้เมื่อไร และต้องเตรียมอะไรก่อนไหม{ka}"],
+      ["a", "ดาวน์โหลดได้หลังปิดรอบเงินเดือนธันวาคมค่ะ ก่อนหน้านั้นรบกวนตรวจเลขบัตรประชาชนและที่อยู่ของพนักงาน รายงาน “ตรวจสอบสิ้นปี” จะบอกว่าใครข้อมูลไม่ครบค่ะ"],
+      ["c", "ในรายงานมี {n} คนที่ไม่มีรหัสไปรษณีย์ ออกเอกสารได้ไหม{ka}"],
+      ["a", "ออกได้ค่ะ แต่แนะนำให้เติมให้ครบ เพราะใช้ข้อมูลชุดเดียวกันยื่น ภ.ง.ด.1ก ด้วยค่ะ"],
+      ["t", "เข้าใจแล้ว{k} จะให้พนักงานแก้ในแอปเอง"]
+    ] },
+    { tags: ["Year-end"], s: ["ยื่น ภ.ง.ด.1ก จากระบบได้ไหม", "ไฟล์ ภ.ง.ด.1ก ยื่นไม่ผ่าน"], t: [
+      ["c", "ไฟล์ ภ.ง.ด.1ก ที่ออกจากระบบอัปโหลดไม่ผ่าน ระบบแจ้งว่าคำนำหน้าชื่อของ{n}คนไม่ถูกต้อง{k}"],
+      ["a", "คำนำหน้าต้องเป็นคำเต็ม เช่น “นางสาว” ไม่ใช่ “น.ส.” ค่ะ แอนแก้ให้ทั้ง {n} คนแล้ว สร้างไฟล์ใหม่แล้วอัปโหลดอีกครั้งได้เลยค่ะ"],
+      ["t", "ผ่านแล้ว{k} ขอบคุณ{k}"]
+    ] },
+    { tags: ["Payroll"], s: ["ประกันสังคมของพนักงานใหม่", "แจ้งเข้าประกันสังคมพนักงาน {n} คน"], t: [
+      ["c", "เดือน{month}มีพนักงานใหม่ {n} คน ระบบออกแบบฟอร์มแจ้งเข้าประกันสังคมให้ได้ไหม{ka}"],
+      ["a", "ได้ค่ะ ไปที่เมนูเงินเดือน หัวข้อประกันสังคม แล้วเลือก สปส. 1-03 ระบบจะรวมพนักงานที่เริ่มงานในเดือนนั้นให้เองค่ะ"],
+      ["t", "เจอแล้ว{k} สะดวกมาก"]
+    ] },
+    { tags: ["Payroll"], s: ["กองทุนสำรองเลี้ยงชีพ เปลี่ยนอัตราสะสม", "เปลี่ยนอัตรากองทุนสำรองเลี้ยงชีพของ{e1}"], t: [
+      ["c", "คุณ{e1}ขอเปลี่ยนเงินสะสมกองทุนจาก 3% เป็น 5% ตั้งแต่เดือน{nextMonth} ต้องแก้ตรงไหน{ka}"],
+      ["a", "ไปที่เมนูพนักงาน เลือกคุณ{e1} หัวข้อกองทุน ใส่ 5% และวันที่มีผลเป็นวันที่ 1 {nextMonth} ค่ะ ส่วนของบริษัทจะไม่เปลี่ยนค่ะ"],
+      ["c", "ถ้ามีหลายคนพร้อมกัน นำเข้าจาก Excel ได้ไหม{ka}"],
+      ["a", "ได้ค่ะ กดนำเข้า แล้วเลือก “อัตรากองทุน” ในไฟล์ใส่แค่รหัสพนักงาน อัตรา และวันที่มีผลค่ะ"],
+      ["t", "ลองแล้วใช้ได้{k} ขอบคุณ{k}"]
+    ] },
+    { tags: [], s: ["ขอหนังสือรับรองเงินเดือน", "แก้แบบหนังสือรับรองเงินเดือน"], t: [
+      ["c", "ต้องการเพิ่มบรรทัด “ค่าตำแหน่ง” ในหนังสือรับรองเงินเดือน แนบตัวอย่างมาให้แล้ว{k}", ["letter"]],
+      ["a", "เพิ่มให้แล้วค่ะ ลองออกหนังสือของคุณ{e1}ดูได้เลย ถ้าต้องการแก้ข้อความอื่น แก้เองได้ที่เมนูบริษัท หัวข้อแบบเอกสารค่ะ"],
+      ["t", "ตรงตามที่ต้องการเลย{k}"]
+    ] },
+    { tags: ["Bug"], s: ["รายงานเวลาทำงานเปิดไม่ได้", "กดรายงานแล้วขึ้นข้อผิดพลาด"], t: [
+      ["c", "เปิดรายงานเวลาทำงานเดือน{month}แล้วขึ้นข้อผิดพลาดตามภาพ{k} เดือนอื่นเปิดได้ปกติ", ["error"]],
+      ["i:bob", "Can you look at {ticket}? The working time report of {company} fails for one month only."],
+      ["b:bob", "One entry has a clock-out before the clock-in. Correcting it is enough for now; I am fixing the report."],
+      ["a", "มีรายการหนึ่งที่เวลาออกก่อนเวลาเข้า คือคุณ{e1} วันที่ 14 ค่ะ แก้รายการนั้นแล้วรายงานจะเปิดได้ทันที ทีมกำลังแก้ระบบไม่ให้เกิดซ้ำค่ะ"],
+      ["t", "เปิดได้แล้ว{k} ขอบคุณ{k}"]
+    ] },
+    { tags: ["Bug"], s: ["เครื่องสแกนนิ้วไม่ส่งข้อมูล", "ข้อมูลเข้างานหายตั้งแต่{day}"], t: [
+      ["c", "เครื่องสแกนที่ประตูหลังไม่ส่งข้อมูลตั้งแต่{day}{k} เครื่องด้านหน้าปกติดี แนบ log มาให้{k}", ["log"]],
+      ["a", "ขอบคุณสำหรับ log ค่ะ เครื่องต่อเน็ตได้แต่ติดต่อเซิร์ฟเวอร์ไม่ได้ ช่วงนี้มีการเปลี่ยนไฟร์วอลล์ไหมคะ ต้องเปิดพอร์ต 443 ไปที่ clock.eunite.example ค่ะ"],
+      ["c", "ฝ่ายไอทีเพิ่งเปลี่ยนไฟร์วอลล์จริง ๆ {k} เปิดพอร์ตให้แล้ว ข้อมูลช่วงที่หายจะกลับมาไหม{ka}"],
+      ["a", "กลับมาครบค่ะ เครื่องเก็บข้อมูลไว้ 90 วัน เพิ่งส่งเข้ามา {N} รายการ รบกวนตรวจก่อนอนุมัติเวลาทำงานนะคะ"],
+      ["t", "ครบแล้ว{k} ขอบคุณมาก{k}"]
+    ] },
+    { tags: [], s: ["ลืมรหัสผ่าน ไม่ได้รับอีเมล", "{e1}เข้าแอปไม่ได้"], t: [
+      ["c", "คุณ{e1}กดลืมรหัสผ่านแล้วแต่ไม่ได้รับอีเมล{k} ดูในอีเมลขยะแล้วก็ไม่มี"],
+      ["a", "อีเมลในระบบพิมพ์ผิดค่ะ ลงท้ายด้วย “.con” แก้ที่เมนูพนักงานแล้วกดส่งใหม่ จะได้รับภายใน 1 นาทีค่ะ"],
+      ["t", "ได้แล้ว{k} พิมพ์ผิดเองจริง ๆ"]
+    ] },
+    { tags: ["Leave"], s: ["ยอดวันลาของ{e1}ติดลบ", "วันลาพักร้อนไม่ตรง"], t: [
+      ["c", "วันลาพักร้อนของคุณ{e1}ขึ้นเป็น −1 ที่ถูกต้องคือ 0 {k} ทำสีเหลืองไว้ในไฟล์แล้ว", ["leave"]],
+      ["a", "มีลาครึ่งวันบันทึกซ้ำสองรายการค่ะ แอนลบรายการที่ซ้ำแล้ว ยอดเป็น 0 เรียบร้อยค่ะ"],
+      ["t", "ถูกต้องแล้ว{k} ขอบคุณ{k}"]
+    ] },
+    { tags: ["Leave"], s: ["ตั้งค่าวันหยุดประเพณีปีหน้า", "เพิ่มวันหยุดชดเชยเดือน{nextMonth}"], t: [
+      ["c", "ต้องการเพิ่มวันหยุดชดเชยในเดือน{nextMonth} ให้ทุกคนยกเว้นกะกลางคืน ทำได้ไหม{ka}"],
+      ["a", "ได้ค่ะ ไปที่เมนูบริษัท หัวข้อวันหยุด กดเพิ่ม แล้วเลือก “เฉพาะกลุ่ม” ติ๊กทุกกลุ่มยกเว้นกะกลางคืนค่ะ ให้แอนตั้งให้ไหมคะ"],
+      ["c", "รบกวนตั้งให้ด้วย{k} วันที่ 12 {nextMonth}"],
+      ["a", "ตั้งให้แล้วค่ะ พนักงานจะเห็นในปฏิทินของแอปตั้งแต่วันนี้ค่ะ"]
+    ] },
+    { tags: ["Billing"], s: ["ขอใบเสนอราคาเพิ่ม {N} ผู้ใช้", "ขอใบเสนอราคาสำหรับสาขาใหม่"], t: [
+      ["c", "บริษัทกำลังเปิดสาขาใหม่ มีพนักงานเพิ่มประมาณ {N} คน ขอใบเสนอราคาด้วย{k}"],
+      ["a", "ยินดีด้วยค่ะ แนบใบเสนอราคามาให้แล้ว ราคานี้ใช้ได้ 30 วันค่ะ", ["quotation"]],
+      ["c", "ได้รับแล้ว{k} ถ้าเริ่มใช้ช้ากว่ากำหนด 1 เดือน ราคายังเท่าเดิมไหม{ka}"],
+      ["a", "ราคาเดิมค่ะ แจ้งวันเริ่มใช้มาได้เลย แอนจะเตรียมนำเข้าข้อมูลให้ค่ะ"]
+    ] },
+    { tags: ["Billing"], s: ["ขอแก้ไขใบแจ้งหนี้ {invoice}", "ที่อยู่ในใบแจ้งหนี้ {invoice} ไม่ถูกต้อง"], t: [
+      ["c", "ใบแจ้งหนี้ {invoice} ยังเป็นที่อยู่เดิม{k} รบกวนแก้เป็นที่อยู่ใหม่ตามที่แจ้งไว้เดือนก่อน", ["invoice"]],
+      ["a", "ขออภัยด้วยค่ะ แก้ให้แล้วตามไฟล์แนบ ใบต่อไปจะเป็นที่อยู่ใหม่ทั้งหมดค่ะ", ["invoice"]],
+      ["t", "ได้รับแล้ว{k} ขอบคุณ{k}"]
+    ] },
+    { tags: ["Billing"], s: ["แจ้งชำระเงิน {invoice}", "ส่งหลักฐานหัก ณ ที่จ่ายของ {invoice}"], t: [
+      ["c", "โอนชำระ {invoice} แล้ววันนี้{k} ยอด {total} บาท หลังหักภาษี ณ ที่จ่าย 3% รบกวนส่งใบเสร็จด้วย{k}"],
+      ["a", "ได้รับยอดแล้วค่ะ ใบเสร็จอยู่ในเมนูบริษัท หัวข้อการชำระเงินค่ะ"],
+      ["t", "ดาวน์โหลดแล้ว ขอบคุณ{k}"]
+    ] },
+    { tags: ["Setup"], s: ["นำเข้ารายชื่อพนักงานไม่ผ่าน 3 บรรทัด", "นำเข้าข้อมูลพนักงานจาก Excel"], t: [
+      ["c", "นำเข้าไฟล์พนักงานแล้วแจ้งว่ามี 3 บรรทัดไม่ถูกต้อง แต่ไม่บอกว่าบรรทัดไหน{k} แนบไฟล์มาให้แล้ว", ["import"]],
+      ["a", "บรรทัดที่ 9, 17 และ 31 ค่ะ วันเริ่มงานเป็นข้อความ ไม่ใช่วันที่ แอนแก้ให้แล้ว ใช้ไฟล์นี้นำเข้าได้เลยค่ะ", ["import"]],
+      ["t", "เข้าครบ {N} คนแล้ว{k} ขอบคุณ{k}"]
+    ] },
+    { tags: ["Setup"], s: ["เปลี่ยนผู้อนุมัติของแผนก", "ผู้อนุมัติลาคลอด ใครอนุมัติแทน"], t: [
+      ["c", "คุณ{e1}จะลาคลอดตั้งแต่สัปดาห์หน้า{k} ต้องตั้งใครอนุมัติแทนอย่างไร{ka}"],
+      ["a", "เปิดหน้าคุณ{e1} หัวข้อการอนุมัติ เลือก “ผู้อนุมัติแทน” ใส่ชื่อและช่วงวันที่ค่ะ เมื่อครบกำหนดจะกลับไปที่คุณ{e1}เองค่ะ"],
+      ["t", "ตั้งเรียบร้อยแล้ว{k}"]
+    ] },
+    { tags: ["Training"], s: ["ขอนัดอบรมหัวหน้างาน {n} คน", "อบรมการจัดกะให้หัวหน้างานใหม่"], t: [
+      ["c", "มีหัวหน้างานใหม่ {n} คน ต้องการให้ช่วยอบรมเรื่องการอนุมัติและจัดกะ ออนไลน์ประมาณ 1 ชั่วโมง{k}"],
+      ["a", "ยินดีค่ะ คุณพลอยว่าง{day} เวลา 10:00 หรือ 14:00 สะดวกช่วงไหนคะ แนบคู่มือมาให้ดูก่อนได้ค่ะ", ["guide"]],
+      ["c", "ขอเป็น 14:00 {k} บันทึกวิดีโอให้ด้วยได้ไหม{ka}"],
+      ["r:ploy", "จองให้แล้วค่ะ {day} เวลา 14:00 และจะบันทึกวิดีโอให้ค่ะ เดี๋ยวส่งลิงก์ให้ทางปฏิทินนะคะ"],
+      ["t", "ได้รับลิงก์แล้ว{k} ขอบคุณคุณแอนและคุณพลอยมาก{k}"]
+    ] },
+    { tags: ["Feature request"], s: ["อยากให้แจ้งเตือนผ่าน LINE", "ขอให้มีการแจ้งเตือนวันครบทดลองงาน"], t: [
+      ["c", "อยากให้ระบบเตือนหัวหน้าก่อนพนักงานครบทดลองงาน 119 วัน{k} ตอนนี้ต้องดูเองใน Excel"],
+      ["a", "ขอบคุณสำหรับข้อเสนอค่ะ แอนส่งให้ทีมพัฒนาแล้ว ระหว่างนี้ตั้งให้ส่งรายงาน “ใกล้ครบทดลองงาน” ทุกวันจันทร์ได้ค่ะ"],
+      ["t", "ใช้รายงานไปก่อนได้{k} ขอบคุณ{k}"]
+    ] },
+    { tags: ["Payroll"], s: ["โบนัสปลายปี คำนวณภาษีอย่างไร", "จ่ายโบนัสแยกจากเงินเดือนได้ไหม"], t: [
+      ["c", "จะจ่ายโบนัส {N} คน แยกจากรอบเงินเดือนปกติ ภาษีจะคำนวณให้เองไหม{ka}"],
+      ["a", "คำนวณให้ค่ะ สร้างรอบใหม่แล้วเลือกประเภท “โบนัส” ระบบจะเฉลี่ยภาษีทั้งปีให้ และดูตัวอย่างก่อนยืนยันได้ค่ะ"],
+      ["c", "ถ้าพนักงานลาออกหลังรับโบนัส ภาษีจะคืนอย่างไร{ka}"],
+      ["a", "ระบบจะคำนวณใหม่ในเงินเดือนงวดสุดท้ายค่ะ ถ้าหักไว้เกิน จะคืนในงวดนั้นเลยค่ะ"]
+    ] }
   ];
-  var ANSWERS = ["Thanks for the quick answer. One more question: does this also apply to our part-time staff?", "I tried that, but it still does not work. Could you have another look?"];
 
-  // demo/server.js
+  // demo/files.js
+  var bytes = (text) => new TextEncoder().encode(text);
+  var latin = (text) => Uint8Array.from(text, (ch) => ch.charCodeAt(0) < 256 ? ch.charCodeAt(0) : 63);
+  var xml = (s) => String(s).replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  var money = (n) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var CRC = Uint32Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+    return c;
+  });
+  var crc32 = (data) => {
+    let c = ~0;
+    for (const b of data) c = CRC[(c ^ b) & 255] ^ c >>> 8;
+    return ~c >>> 0;
+  };
+  var pack = (...fields) => Uint8Array.from(fields.flatMap(([value, size]) => Array.from({ length: size }, (_, i) => value >>> 8 * i & 255)));
+  function zip(files) {
+    const parts = [];
+    const central = [];
+    let offset = 0;
+    for (const [name, content] of files) {
+      const data = typeof content === "string" ? bytes(content) : content;
+      const title = bytes(name);
+      const about = [[20, 2], [2048, 2], [0, 2], [0, 2], [23073, 2], [crc32(data), 4], [data.length, 4], [data.length, 4], [title.length, 2], [0, 2]];
+      const local = pack([67324752, 4], ...about);
+      parts.push(local, title, data);
+      central.push(pack([33639248, 4], [20, 2], ...about, [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]), title);
+      offset += local.length + title.length + data.length;
+    }
+    const size = central.reduce((n, p) => n + p.length, 0);
+    return new Blob([...parts, ...central, pack([101010256, 4], [0, 4], [files.length, 2], [files.length, 2], [size, 4], [offset, 4], [0, 2])], { type: "application/zip" });
+  }
+  var HEAD = 1;
+  var MONEY = 2;
+  var TOTAL = 3;
+  var DATE = 4;
+  var MARK = 5;
+  var XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  var RELS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  var PACKAGE = "http://schemas.openxmlformats.org/package/2006";
+  var START = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  var STYLES = `${START}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0A2540"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDBEAFE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="7"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="4" applyNumberFormat="1"/><xf numFmtId="4" fontId="2" fillId="3" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="14" applyNumberFormat="1"/><xf fillId="4" applyFill="1"/><xf fontId="2" applyFont="1"/></cellXfs></styleSheet>`;
+  var letter = (i) => (i > 25 ? letter(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + i % 26);
+  var serial = (time) => Math.floor(time / 864e5) + 25569;
+  function xlsx(sheets) {
+    const cell = (given, column, row) => {
+      const [value, style = 0] = Array.isArray(given) ? given : [given];
+      if (value === null || value === void 0) return "";
+      const at2 = `r="${letter(column)}${row + 1}" s="${style}"`;
+      return typeof value === "number" ? `<c ${at2}><v>${value}</v></c>` : `<c ${at2} t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
+    };
+    return new Blob([zip([
+      ["[Content_Types].xml", `${START}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${XLSX}.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+      ["_rels/.rels", `${START}<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${RELS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ["xl/workbook.xml", `${START}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${RELS}"><sheets>${sheets.map((s, i) => `<sheet name="${xml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
+      ["xl/_rels/workbook.xml.rels", `${START}<Relationships xmlns="${PACKAGE}/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${RELS}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="${RELS}/styles" Target="styles.xml"/></Relationships>`],
+      ["xl/styles.xml", STYLES],
+      ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, `${START}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${s.widths.map((w, n) => `<col min="${n + 1}" max="${n + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${s.rows.map((row, y) => `<row r="${y + 1}">${row.map((v, x) => cell(v, x, y)).join("")}</row>`).join("")}</sheetData></worksheet>`])
+    ])], { type: XLSX });
+  }
+  var DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  function docx(blocks) {
+    const run = (text, { size = 22, bold = false, color = "0A2540" } = {}) => `<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Sarabun"/>${bold ? "<w:b/><w:bCs/>" : ""}<w:color w:val="${color}"/><w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
+    const paragraph = (inside, { before = 0, after = 140, left = 0 } = {}) => `<w:p><w:pPr><w:spacing w:before="${before}" w:after="${after}"/><w:ind w:left="${left}"/></w:pPr>${inside}</w:p>`;
+    const line = (side) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="B6C2D1"/>`;
+    const draw = {
+      title: (text) => paragraph(run(text, { size: 40, bold: true }), { after: 240 }),
+      h: (text) => paragraph(run(text, { size: 26, bold: true, color: "063AE9" }), { before: 200 }),
+      p: (text) => paragraph(run(text)),
+      li: (text) => paragraph(run(`•  ${text}`), { left: 360, after: 70 }),
+      table: (rows) => `<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblBorders>${["top", "left", "bottom", "right", "insideH", "insideV"].map(line).join("")}</w:tblBorders></w:tblPr><w:tblGrid>${rows[0].map(() => `<w:gridCol w:w="${Math.floor(9600 / rows[0].length)}"/>`).join("")}</w:tblGrid>${rows.map((row, y) => `<w:tr>${row.map((text) => `<w:tc><w:tcPr><w:tcW w:w="${Math.floor(9600 / row.length)}" w:type="dxa"/>${y ? "" : '<w:shd w:val="clear" w:color="auto" w:fill="DBEAFE"/>'}</w:tcPr>${paragraph(run(text, { bold: !y, size: 20 }), { before: 60, after: 60, left: 80 })}</w:tc>`).join("")}</w:tr>`).join("")}</w:tbl>${paragraph("")}`
+    };
+    return new Blob([zip([
+      ["[Content_Types].xml", `${START}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${DOCX}.main+xml"/></Types>`],
+      ["_rels/.rels", `${START}<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${RELS}/officeDocument" Target="word/document.xml"/></Relationships>`],
+      ["word/document.xml", `${START}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${blocks.map(([kind, content]) => draw[kind](content)).join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1200" w:right="1150" w:bottom="1200" w:left="1150" w:header="600" w:footer="600" w:gutter="0"/></w:sectPr></w:body></w:document>`]
+    ])], { type: DOCX });
+  }
+  var WIDTH = { " ": 278, ",": 278, ".": 278, "-": 333, "(": 333, ")": 333 };
+  function pdf(pages) {
+    const NAVY = "0.04 0.15 0.25";
+    const GRAY = "0.36 0.42 0.52";
+    const objects = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(" ")}] >>`,
+      ...["Helvetica", "Helvetica-Bold"].map((font) => `<< /Type /Font /Subtype /Type1 /BaseFont /${font} /Encoding /WinAnsiEncoding >>`)
+    ];
+    pages.forEach((draw, i) => {
+      let out = "";
+      const page = {
+        text(x, y, text, { size = 10, bold = false, right = false, color = NAVY } = {}) {
+          const safe = String(text).replace(/[–—]/g, "-").replace(/[“”]/g, '"').replace(/’/g, "'").replace(/฿/g, "THB ");
+          const wide = right ? [...safe].reduce((n, ch) => n + (WIDTH[ch] ?? 556), 0) * size / 1e3 : 0;
+          out += `BT /F${bold ? 2 : 1} ${size} Tf ${color} rg ${(x - wide).toFixed(1)} ${842 - y} Td (${safe.replace(/[\\()]/g, "\\$&")}) Tj ET
+`;
+        },
+        soft(x, y, text, o) {
+          page.text(x, y, text, { color: GRAY, ...o });
+        },
+        /** Text over several lines; returns the y below it. */
+        block(x, y, text, { letters = 92, ...o } = {}) {
+          for (const paragraph of text.split("\n")) {
+            let line = "";
+            for (const word of paragraph.split(" ")) {
+              if (`${line} ${word}`.length > letters) {
+                page.text(x, y, line, o);
+                y += 15;
+                line = word;
+              } else line = line ? `${line} ${word}` : word;
+            }
+            page.text(x, y, line, o);
+            y += 15;
+          }
+          return y;
+        },
+        line(y, from = 50, to = 545) {
+          out += `0.8 0.84 0.89 RG 0.7 w ${from} ${842 - y} m ${to} ${842 - y} l S
+`;
+        },
+        box(x, y, w, h2, color) {
+          out += `${color} rg ${x} ${842 - y - h2} ${w} ${h2} re f
+`;
+        },
+        foot(text) {
+          page.soft(50, 805, text, { size: 8 });
+          page.soft(545, 805, `${i + 1} / ${pages.length}`, { size: 8, right: true });
+        }
+      };
+      draw(page);
+      objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`, `<< /Length ${latin(out).length} >>
+stream
+${out}endstream`);
+    });
+    let file = "%PDF-1.4\n";
+    const starts = objects.map((object, i) => {
+      const at2 = file.length;
+      file += `${i + 1} 0 obj
+${object}
+endobj
+`;
+      return at2;
+    });
+    const table = file.length;
+    file += `xref
+0 ${objects.length + 1}
+0000000000 65535 f 
+${starts.map((s) => `${String(s).padStart(10, "0")} 00000 n 
+`).join("")}trailer
+<< /Size ${objects.length + 1} /Root 1 0 R >>
+startxref
+${table}
+%%EOF`;
+    return new Blob([latin(file)], { type: "application/pdf" });
+  }
+  var letterhead = (page, title, number) => {
+    page.box(50, 46, 26, 26, "0.02 0.23 0.91");
+    page.text(84, 64, "eUnite", { size: 16, bold: true });
+    page.text(545 - title.length * 11, 64, title, { size: 16, bold: true });
+    page.soft(50, 92, "Sample document. All names and numbers are invented.", { size: 8 });
+    page.soft(545, 92, number, { size: 9, right: true });
+    page.line(102);
+  };
+  function bill(c, title, number, terms2) {
+    const items = [["PMS and payroll, monthly fee per employee", c.big, c.rate], ["Mobile time clock", c.big, c.rate / 5], ["Implementation and data import", 1, c.rate * 100], ["Online training, 2 hours", 2, c.rate * 25]];
+    const sum = items.reduce((n, [, count, price]) => n + count * price, 0);
+    return pdf([(page) => {
+      letterhead(page, title, number);
+      page.soft(50, 128, "For");
+      page.text(50, 144, c.company, { size: 12, bold: true });
+      page.text(50, 160, c.contact);
+      page.soft(380, 128, "Date");
+      page.text(380, 144, c.dateLong);
+      page.soft(380, 164, terms2);
+      page.box(50, 190, 495, 24, "0.86 0.92 1");
+      page.text(60, 206, "Description", { bold: true });
+      page.text(360, 206, "Quantity", { bold: true });
+      page.text(425, 206, "Price", { bold: true });
+      page.text(495, 206, "Amount", { bold: true });
+      items.forEach(([name, count, price], i) => {
+        const y = 236 + i * 26;
+        page.text(60, y, name);
+        page.text(400, y, count, { right: true });
+        page.text(460, y, money(price), { right: true });
+        page.text(537, y, money(count * price), { right: true });
+        page.line(y + 9);
+      });
+      page.soft(400, 356, "Subtotal");
+      page.text(537, 356, money(sum), { right: true });
+      page.soft(400, 374, "Tax 7%");
+      page.text(537, 374, money(sum * 0.07), { right: true });
+      page.text(400, 398, `Total ${c.currency}`, { bold: true, size: 12 });
+      page.text(537, 398, money(sum * 1.07), { bold: true, size: 12, right: true });
+      page.block(50, 450, `Prices are in ${c.currency}. The monthly fee follows the number of active employees at the end of each month.
+Questions about this document: Ann Suwan, ann@eunite.example.`, { size: 9 });
+      page.foot(`${title} ${number}`);
+    }]);
+  }
+  var CLAUSES = [
+    ["1. Services", "The Provider gives the Client access to the personnel management and payroll service, with support by email on working days from 8:30 to 18:00. New versions are included."],
+    ["2. Term", "This agreement runs for twelve months from the start date and renews for the same period, unless one side gives notice in writing at least 60 days before it ends."],
+    ["3. Fees", "Fees follow the number of active employees at the end of each month. Invoices are due within 30 days. A price change is announced at least 90 days before it applies."],
+    ["4. Data", "The Client owns all employee data. The Provider uses it only to deliver the service, keeps it encrypted, and returns or deletes it within 30 days after the agreement ends."],
+    ["5. Availability", "The Provider aims for an availability of 99.5% per month, measured outside announced maintenance. Below that, the Client receives a credit of 5% of the monthly fee."],
+    ["6. Payroll dates", "The Client confirms the payroll at least two bank days before pay day. The Provider is not liable for payments that are late because the confirmation was late."],
+    ["7. Confidentiality", "Both sides keep what they learn about each other confidential, during the agreement and for three years afterwards."],
+    ["8. Ending early", "Either side may end this agreement at once if the other breaks it in an important way and does not repair that within 30 days of a written notice."]
+  ];
+  var csv = (rows) => new Blob([rows.map((r) => r.map((v) => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v).join(",")).join("\r\n")], { type: "text/csv" });
+  var plain2 = (text) => new Blob([text], { type: "text/plain" });
+  function png(width, height, draw) {
+    const canvas = document.createElement("canvas");
+    Object.assign(canvas, { width, height });
+    const g = canvas.getContext("2d");
+    const say = (x, y, text, { size = 16, color = "#0a2540", bold = false, align = "left" } = {}) => {
+      g.font = `${bold ? 600 : 400} ${size}px system-ui, sans-serif`;
+      g.textAlign = align;
+      g.fillStyle = color;
+      g.fillText(text, x, y);
+    };
+    const box = (x, y, w, h2, color, r = 0) => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.roundRect(x, y, w, h2, r);
+      g.fill();
+    };
+    draw({ g, say, box });
+    return new Blob([Uint8Array.from(atob(canvas.toDataURL("image/png").split(",")[1]), (ch) => ch.charCodeAt(0))], { type: "image/png" });
+  }
+  var screen = (address, inside) => png(1280, 800, (d) => {
+    d.box(0, 0, 1280, 800, "#eef2f7");
+    d.box(0, 0, 1280, 56, "#d5dde8");
+    ["#f87171", "#fbbf24", "#4ade80"].forEach((color, i) => d.box(20 + i * 24, 21, 14, 14, color, 7));
+    d.box(120, 12, 900, 32, "#ffffff", 16);
+    d.say(140, 34, address, { size: 15, color: "#5b6b84" });
+    inside(d);
+  });
+  var nameAt = ({ names }, i) => i < names.length ? names[i] : `${names[i % names.length].split(" ")[0]} ${names[(i + 5 * Math.floor(i / names.length)) % names.length].split(" ")[1]}`;
+  var staff = (c, count) => Array.from({ length: count }, (_, i) => {
+    const base2 = Math.round((c.rate * 90 + i * 7919 % 61 * c.rate) * 100) / 100;
+    return { id: 1001 + i, name: nameAt(c, i), team: ["Operations", "Finance", "Sales", "Front office", "Warehouse"][i % 5], base: base2, overtime: i * 37 % 9 * c.rate, tax: Math.round(base2 * 8) / 100, start: c.at - (200 + i * 131 % 1500) * 864e5 };
+  });
+  var MAKERS = {
+    payroll: (c) => [`Payroll ${c.monthEn} ${c.year}.xlsx`, () => {
+      const people = staff(c, 24);
+      const net = (p) => p.base + p.overtime - p.tax;
+      const add = (f) => people.reduce((n, p) => n + f(p), 0);
+      return xlsx([
+        { name: "Payroll", widths: [8, 24, 16, 13, 13, 13, 14, 13], rows: [
+          ["ID", "Employee", "Department", "Base pay", "Overtime", "Tax", "Net pay", "Start date"].map((x) => [x, HEAD]),
+          ...people.map((p, i) => [p.id, i === 6 || i === 7 ? [p.name, MARK] : p.name, p.team, [p.base, MONEY], [p.overtime, MONEY], [p.tax, MONEY], [net(p), MONEY], [serial(p.start), DATE]]),
+          [["", TOTAL], ["Total", TOTAL], ["", TOTAL], ...[(p) => p.base, (p) => p.overtime, (p) => p.tax, net].map((f) => [add(f), TOTAL])]
+        ] },
+        { name: "By department", widths: [20, 12, 16], rows: [["Department", "People", "Net pay"].map((x) => [x, HEAD]), ...[...new Set(people.map((p) => p.team))].map((team) => [team, people.filter((p) => p.team === team).length, [people.filter((p) => p.team === team).reduce((n, p) => n + net(p), 0), MONEY]])] },
+        { name: "Notes", widths: [70], rows: [["Yellow: these two people joined during the month. Please check their pay."], ["Overtime is paid at 1.5 times the hourly rate."]] }
+      ]);
+    }],
+    import: (c) => ["Employee import.xlsx", () => xlsx([
+      { name: "Employees", widths: [8, 24, 30, 16, 13, 13], rows: [["ID", "Name", "Email", "Department", "Start date", "Base pay"].map((x) => [x, HEAD]), ...staff(c, 40).map((p) => [p.id, p.name, `${p.name.toLowerCase().replace(/[^a-z]+/g, ".")}@${c.domain}`, p.team, [serial(p.start), DATE], [p.base, MONEY]])] },
+      { name: "Leave balance", widths: [8, 24, 12, 12], rows: [["ID", "Name", "Annual", "Sick"].map((x) => [x, HEAD]), ...staff(c, 40).map((p, i) => [p.id, p.name, 6 + i % 9, 30 - i % 4])] }
+    ])],
+    leave: (c) => [`Leave balance ${c.year}.xlsx`, () => xlsx([{ name: "Leave", widths: [24, 12, 10, 12, 30], rows: [["Employee", "Entitled", "Used", "Left", "Remark"].map((x) => [x, HEAD]), ...staff(c, 18).map((p, i) => [p.name, 10, i % 11, i === 4 ? [-1, MARK] : 10 - i % 11, i === 4 ? "Shows −1, should be 0" : ""])] }])],
+    exported: (c) => [`${c.monthEn.toLowerCase()}-export.csv`, () => csv([["id", "name", "department", "base_pay", "net_pay"], ...staff(c, 48).filter((p, i) => !c.missing || i !== 6 && i !== 7).map((p) => [p.id, p.name, p.team, p.base.toFixed(2), (p.base + p.overtime - p.tax).toFixed(2)])])],
+    timesheet: (c) => [`timesheet-${c.monthEn.toLowerCase()}.csv`, () => csv([["date", "employee", "clock_in", "clock_out", "hours", "note"], ...staff(c, 60).map((p, i) => [`${c.year}-${String(c.month).padStart(2, "0")}-${String(1 + i % 28).padStart(2, "0")}`, p.name, `08:${String(i * 7 % 60).padStart(2, "0")}`, i % 13 ? `17:${String(i * 11 % 60).padStart(2, "0")}` : "", i % 13 ? "8.5" : "", i % 13 ? "" : "Forgot to clock out, see manager"])])],
+    quotation: (c) => [`Quotation ${c.quote}.pdf`, () => bill(c, "QUOTATION", c.quote, "Valid for 30 days")],
+    invoice: (c) => [`Invoice ${c.invoice}.pdf`, () => bill(c, "INVOICE", c.invoice, "Due within 30 days")],
+    payslip: (c) => [`Payslip ${c.e1Latin}.pdf`, () => pdf([(page) => {
+      const [p] = staff(c, 1);
+      page.text(50, 66, c.company, { size: 16, bold: true });
+      page.soft(50, 84, `Payslip for ${c.monthEn} ${c.year}`);
+      page.line(100);
+      page.soft(50, 126, "Employee");
+      page.text(50, 142, c.e1Latin, { bold: true, size: 12 });
+      page.soft(300, 126, "Employee number");
+      page.text(300, 142, "1001", { size: 12 });
+      [["Base pay", p.base], ["Overtime", c.rate * 6], ["Meal allowance", c.rate * 4], ["Income tax", -p.tax], ["Social security", -p.base * 0.05]].forEach(([name, amount], i) => {
+        page.text(60, 186 + i * 26, name);
+        page.text(537, 186 + i * 26, money(amount), { right: true });
+        page.line(195 + i * 26);
+      });
+      page.box(50, 322, 495, 34, "0.86 0.92 1");
+      page.text(60, 343, `Net pay (${c.currency})`, { bold: true, size: 12 });
+      page.text(537, 343, money(p.base * 0.95 + c.rate * 10 - p.tax), { bold: true, size: 12, right: true });
+      page.foot("Sample document. All names and numbers are invented.");
+    }])],
+    contract: (c) => [`Service agreement ${c.company}.pdf`, () => pdf([
+      (page) => {
+        letterhead(page, "SERVICE AGREEMENT", c.quote);
+        page.text(50, 150, "Service agreement", { size: 24, bold: true });
+        page.text(50, 180, `between eUnite (the Provider) and ${c.company} (the Client)`, { size: 12 });
+        page.block(50, 220, `Start date: ${c.dateLong}
+Employees at the start: ${c.big}
+Contact at the Client: ${c.contact}`, { size: 11 });
+        let y = 300;
+        for (const [title, text] of CLAUSES.slice(0, 3)) {
+          page.text(50, y, title, { bold: true, size: 12 });
+          y = page.block(50, y + 20, text) + 14;
+        }
+        page.foot("Service agreement");
+      },
+      (page) => {
+        let y = 70;
+        for (const [title, text] of CLAUSES.slice(3)) {
+          page.text(50, y, title, { bold: true, size: 12 });
+          y = page.block(50, y + 20, text) + 14;
+        }
+        page.foot("Service agreement");
+      },
+      (page) => {
+        page.text(50, 70, "Signatures", { size: 16, bold: true });
+        for (const [x, who, role] of [[50, "Ann Suwan", "for eUnite"], [320, c.contact, `for ${c.company}`]]) {
+          page.line(210, x, x + 220);
+          page.text(x, 228, who, { bold: true });
+          page.soft(x, 244, role);
+          page.soft(x, 260, "Date:");
+        }
+        page.foot("Service agreement");
+      }
+    ])],
+    guide: () => ["Quick start guide.pdf", () => pdf(["Sign in and set your language", "Clock in and out on your phone", "Ask for leave", "Read your payslip"].map((title, i) => (page) => {
+      letterhead(page, "QUICK START", `Step ${i + 1}`);
+      page.text(50, 150, `${i + 1}. ${title}`, { size: 22, bold: true });
+      page.block(50, 185, ["Open the link in your invitation and choose a password of at least 12 letters. You can change the language at the top right, at any time.", "Turn on location for the app. Clock in works inside the area of your workplace; the green circle shows when you are there.", "Choose Leave, then New request. Your manager gets a message at once, and you see the answer in the app.", "Payslips appear on pay day. The password of the PDF is your date of birth as DDMMYYYY."][i], { size: 12, letters: 78 });
+      page.box(190, 270, 215, 400, "0.93 0.95 0.97");
+      page.box(205, 300, 185, 40, "0.02 0.23 0.91");
+      for (let n = 0; n < 5; n += 1) page.box(205, 360 + n * 52, 185, 38, "1 1 1");
+      page.foot("Quick start guide for employees");
+    }))],
+    policy: (c) => ["Leave policy (draft).docx", () => docx([
+      ["title", `Leave policy, ${c.company}`],
+      ["p", `Draft for review, ${c.dateLong}. The new rules apply from the first day of next month.`],
+      ["h", "Annual leave"],
+      ["p", "Everyone receives 10 days a year. After five years of service this becomes 12 days. New colleagues receive one day for each full month in their first year."],
+      ["h", "What changes"],
+      ["li", "Up to 5 days that are not used move to the next year. They expire on 31 March."],
+      ["li", "Half days can be taken in the morning or the afternoon."],
+      ["li", "Requests of more than 5 days need the approval of two managers."],
+      ["h", "Days per type of leave"],
+      ["table", [["Type", "Days a year", "Approval"], ["Annual", "10 to 12", "Manager"], ["Sick", "30", "Manager, certificate from day 3"], ["Personal", "3", "Manager"], ["Parental", "98", "HR"]]],
+      ["h", "Open questions"],
+      ["p", "Can the system carry days over by itself, and warn people in February?"]
+    ])],
+    plan: (c) => ["Go-live plan.docx", () => docx([
+      ["title", `Go-live plan, ${c.company}`],
+      ["p", `${c.big} employees, first payroll in ${c.nextEn}. Updated ${c.dateLong}.`],
+      ["h", "Steps"],
+      ["table", [["Step", "Who", "Ready"], ["Employee data imported", "eUnite", "Yes"], ["Leave balances checked", c.contact, "Yes"], ["Shift templates", "eUnite", "In progress"], ["Parallel payroll run", "Both", "Next week"], ["Training for managers", "eUnite", "Planned"]]],
+      ["h", "Risks"],
+      ["li", "Bank details are missing for 7 people."],
+      ["li", "Night shifts end after midnight; the template needs “Ends the next day”."],
+      ["h", "Decision needed"],
+      ["p", "Do we keep the old time clocks for one more month?"]
+    ])],
+    letter: (c) => ["หนังสือรับรองเงินเดือน.docx", () => docx([
+      ["title", "หนังสือรับรองเงินเดือน"],
+      ["p", `วันที่ ${c.dateTh}`],
+      ["p", `หนังสือฉบับนี้ให้ไว้เพื่อรับรองว่า ${c.e1} เป็นพนักงานของบริษัท และปฏิบัติงานอยู่จนถึงปัจจุบัน โดยได้รับเงินเดือนตามรายละเอียดด้านล่าง`],
+      ["table", [["รายการ", "จำนวนเงิน (บาท)"], ["เงินเดือน", money(c.rate * 90)], ["ค่าตำแหน่ง", money(c.rate * 10)], ["รวม", money(c.rate * 100)]]],
+      ["p", "บริษัทขอรับรองว่าข้อความข้างต้นเป็นความจริงทุกประการ"],
+      ["p", "ลงชื่อ ........................................"],
+      ["p", "ฝ่ายทรัพยากรบุคคล"]
+    ])],
+    login: (c) => ["Screenshot login.png", () => screen(`https://pms.eunite.example/${c.key}/login`, ({ say, box }) => {
+      box(420, 150, 440, 520, "#ffffff", 12);
+      box(460, 190, 36, 36, "#063ae9", 8);
+      say(510, 216, "eUnite PMS", { size: 22, bold: true });
+      box(460, 256, 360, 64, "#fee2e2", 6);
+      say(476, 283, "Session expired", { bold: true, color: "#b3122f" });
+      say(476, 306, "Sign in again to continue. (AUTH-419)", { size: 14, color: "#b3122f" });
+      for (const [y, label, value] of [[352, "Email", c.address], [442, "Password", "••••••••••••"]]) {
+        say(460, y, label, { size: 14, color: "#5b6b84" });
+        box(460, y + 10, 360, 44, "#eef2f7", 6);
+        say(474, y + 38, value);
+      }
+      box(460, 550, 360, 48, "#063ae9", 6);
+      say(640, 580, "Sign in", { color: "#ffffff", bold: true, align: "center" });
+    })],
+    error: (c) => ["Screenshot error.png", () => screen(`https://pms.eunite.example/${c.key}/reports`, ({ say, box }) => {
+      box(0, 56, 220, 744, "#0a2540");
+      ["Dashboard", "Employees", "Time", "Payroll", "Reports"].forEach((x, i) => say(28, 116 + i * 44, x, { color: i === 4 ? "#ffffff" : "#adbdcc", bold: i === 4 }));
+      say(260, 116, `Working time, ${c.monthEn} ${c.year}`, { size: 26, bold: true });
+      box(260, 150, 980, 590, "#ffffff", 10);
+      box(300, 190, 900, 80, "#ffedd5", 8);
+      say(324, 224, "The report could not be made", { bold: true, color: "#5f2a00" });
+      say(324, 250, `Error RPT-500 · request ${c.ticket}`, { size: 14, color: "#5f2a00" });
+      for (let i = 0; i < 7; i += 1) box(300, 310 + i * 56, 900, 36, "#eef2f7", 6);
+    })],
+    logo: (c) => ["New logo.png", () => png(900, 360, ({ g, say, box }) => {
+      box(0, 0, 900, 360, "#ffffff");
+      box(60, 90, 180, 180, "#086570", 36);
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 18;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(105, 225);
+      g.lineTo(105, 135);
+      g.lineTo(195, 225);
+      g.lineTo(195, 135);
+      g.stroke();
+      say(280, 205, c.company, { size: 64, bold: true, color: "#053d44" });
+    })],
+    board: () => ["Shift board.png", () => png(1200, 760, ({ say, box }) => {
+      box(0, 0, 1200, 760, "#f8fafc");
+      say(40, 60, "Shift plan, front office", { size: 30, bold: true });
+      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d, i) => say(280 + i * 128, 120, d, { bold: true, align: "center" }));
+      const kinds = [["Morning", "#dcfce7"], ["Late", "#dbeafe"], ["Night", "#e6e2ff"], ["Off", "#e2e8f0"]];
+      ["Nida", "Oscar", "Fah", "Miguel", "June", "Theo"].forEach((name, y) => {
+        say(40, 180 + y * 92, name, { size: 20 });
+        for (let x = 0; x < 7; x += 1) {
+          const [kind, color] = kinds[(x * 3 + y * 5) % 7 % 4];
+          box(222 + x * 128, 144 + y * 92, 116, 64, color, 8);
+          say(280 + x * 128, 182 + y * 92, kind, { align: "center" });
+        }
+      });
+    })],
+    log: (c) => ["sync-error.log", () => plain2(Array.from({ length: 40 }, (_, i) => `${new Date(c.at - (40 - i) * 47e3).toISOString()} ${i % 9 === 8 ? "ERROR" : "INFO "} [timeclock-sync] ${i % 9 === 8 ? `device TC-0${1 + i % 4} answered 504 after 30000 ms, retry ${1 + i % 3} of 3` : `device TC-0${1 + i % 4} sent ${3 + i * 7 % 19} records`}`).join("\n"))],
+    returns: (c) => ["bank-returns.txt", () => plain2(`BANK RETURN FILE            ${c.dateLong}
+Company: ${c.company}
+
+Trace     Name                    Account   Amount      Code
+${c.names.slice(0, 3).map((n, i) => `09100${i + 1}23  ${n.padEnd(22)}  ****${4821 + i * 317}  ${money(c.rate * (91 + i)).padStart(9)}   R0${3 + i % 2}`).join("\n")}
+
+R03: no account found
+R04: account number not valid
+`)],
+    json: (c) => ["webhook-example.json", () => plain2(JSON.stringify({ event: "employee.updated", id: c.ticket, sentAt: new Date(c.at).toISOString(), employee: { id: 1007, name: c.e1Latin, department: "Operations", basePay: { amount: c.rate * 90, currency: c.currency }, manager: null } }, null, 2))],
+    code: () => ["verify-webhook.js", () => plain2("import { createHmac, timingSafeEqual } from 'node:crypto';\n\n// Our check of the signature. It fails for about 1 in 50 calls.\nexport function isFromEunite(body, signature, secret) {\n  const expected = createHmac('sha256', secret).update(JSON.stringify(body)).digest('hex');\n  const a = Buffer.from(expected);\n  const b = Buffer.from(signature);\n  return a.length === b.length && timingSafeEqual(a, b);\n}\n")],
+    receipts: (c) => ["Receipts.zip", () => zip(c.names.slice(0, 3).map((n, i) => [`Receipt ${i + 1} ${n}.txt`, `Receipt ${i + 1}
+${n}
+Taxi to the client: ${money(c.rate * (1 + i))} ${c.currency}
+`]))]
+  };
+  var TYPES = { xlsx: XLSX, docx: DOCX, pdf: "application/pdf", png: "image/png", csv: "text/csv", zip: "application/zip" };
+  function sampleFile(key, c) {
+    const [name, make] = MAKERS[key](c);
+    let blob = null;
+    return { name, type: TYPES[name.split(".").at(-1)] ?? "text/plain", get blob() {
+      blob ??= make();
+      return blob;
+    } };
+  }
+  var PREVIEWS = { png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image", bmp: "image", pdf: "pdf", xlsx: "sheet", csv: "table", tsv: "table", docx: "document" };
+  var previewKind = (name) => {
+    const ending = name.split(".").at(-1).toLowerCase();
+    return PREVIEWS[ending] ?? (/^(txt|log|json|js|ts|html|css|xml|sql|md|yaml|yml|py|java|sh|ini)$/.test(ending) ? "text" : null);
+  };
+
+  // demo/mails.js
+  var TEAM = "eunite.example";
+  var SELF = `ann@${TEAM}`;
+  var TARGET = 500;
   var HOUR2 = 36e5;
   var DAY4 = 24 * HOUR2;
+  var CLIENTS = {
+    siamfoods: ["Siam Foods", "th", "Thailand", ["mali", "Mali Srisuk", "มะลิ", "ค่ะ"], ["somchai", "Somchai Dechakul", "สมชาย", "ครับ"]],
+    andamanresort: ["Andaman Resort", "th", "Hotels", ["krit", "Krit Thongdee", "กฤต", "ครับ"], ["pim", "Pim Wattana", "พิม", "ค่ะ"]],
+    chaophrayamotors: ["Chao Phraya Motors", "th", "Thailand", ["natt", "Nattapong Rueangsri", "ณัฐ", "ครับ"]],
+    lannacoffee: ["Lanna Coffee", "th", "Thailand", ["waan", "Waan Intharak", "หวาน", "ค่ะ"]],
+    bangnaplastics: ["Bangna Plastics", "th", "Thailand", ["preecha", "Preecha Saelim", "ปรีชา", "ครับ"], ["ratchanee", "Ratchanee Kongsuk", "รัชนี", "ค่ะ"]],
+    rimnamhospital: ["Rimnam Hospital", "th", "Thailand", ["orathai", "Orathai Phromma", "อรทัย", "ค่ะ"]],
+    isanagri: ["Isan Agri Group", "th", "Thailand", ["thana", "Thanakorn Meechai", "ธนากร", "ครับ"]],
+    skylineproperty: ["Skyline Property", "th", "Thailand", ["chanida", "Chanida Lertwong", "ชนิดา", "ค่ะ"]],
+    northwind: ["Northwind Supply", "en", "United States", ["david", "David Okafor", "David", "Finance Manager"], ["helen", "Helen Brandt", "Helen", "HR Business Partner"]],
+    harborclinic: ["Harbor Clinic", "en", "United States", ["priya", "Priya Nair", "Priya", "Office Manager"], ["marcus", "Marcus Webb", "Marcus", "HR Coordinator"]],
+    redwoodschools: ["Redwood Schools", "en", "United States", ["karen", "Karen Whitlock", "Karen", "Payroll Lead"]],
+    summitbuilders: ["Summit Builders", "en", "United States", ["luis", "Luis Ortega", "Luis", "Site Operations"], ["dana", "Dana Pruitt", "Dana", "Controller"]],
+    brightsidecare: ["Brightside Home Care", "en", "United States", ["angela", "Angela Moss", "Angela", "Director of People"]],
+    pacifictile: ["Pacific Tile", "en", "United States", ["kevin", "Kevin Tran", "Kevin", "IT Manager"]],
+    lakeviewdental: ["Lakeview Dental", "en", "United States", ["samira", "Samira Haddad", "Samira", "Practice Manager"]],
+    oakandrye: ["Oak & Rye Restaurants", "en", "United States", ["jordan", "Jordan Blake", "Jordan", "General Manager"]],
+    vidalhoteles: ["Vidal Hoteles", "en", "Hotels", ["tomas", "Tomás Vidal", "Tomás", "Managing Director"], ["ines", "Inés Roca", "Inés", "Head of HR"]],
+    fjordlogistik: ["Fjord Logistik", "en", "Europe", ["lena", "Lena Berg", "Lena", "Shift Planner"], ["anders", "Anders Holm", "Anders", "HR Manager"]],
+    moriprint: ["Mori Print", "en", "Europe", ["hana", "Hana Mori", "Hana", "Owner"]],
+    quantafreight: ["Quanta Freight", "en", "Europe", ["mei", "Mei Chen", "Mei", "HR Systems"]],
+    bluefinmarine: ["Bluefin Marine", "en", "Europe", ["owen", "Owen Carter", "Owen", "Crew Manager"]]
+  };
+  var VIP = /* @__PURE__ */ new Set(["siamfoods", "northwind", "vidalhoteles"]);
+  var OTHERS = {
+    // key: [name, address]
+    ann: ["Ann Suwan", SELF],
+    bob: ["Bob Keller", `bob@${TEAM}`],
+    james: ["James Whitfield", `james@${TEAM}`],
+    ploy: ["Ploy Rattanakul", `ploy@${TEAM}`],
+    nora: ["Nora Lindqvist", "nora@brightmoorstudio.example"],
+    tawan: ["Tawan Phromsiri", "tawan@riverkwaicycles.example"],
+    cloud: ["Cloud Weekly", "news@cloudweekly.example"],
+    hrbrief: ["The HR Brief", "editor@hrbrief.example"],
+    payroll: ["Payroll Update", "newsletter@payrollupdate.example"],
+    labour: ["ข่าวแรงงานและภาษี", "news@labournews.example"],
+    summit: ["People Tech Summit", "hello@peopletechsummit.example"],
+    backup: ["Backup service", `no-reply@backup.${TEAM}`],
+    status: ["Status page", "no-reply@status.example"],
+    meet: ["Calendar", "no-reply@calendar.example"],
+    bank: ["Krung River Bank", "no-reply@krungriverbank.example"],
+    tickets: ["Ticket system", `no-reply@tickets.${TEAM}`],
+    phish: ["Mail Administrator", "admin@mail-quota-check.example"],
+    prize: ["Prize Department", "winner@lucky-draw.example"],
+    seo: ["Growth Expert", "rank@first-page-seo.example"],
+    loan: ["Fast Business Loans", "offer@quick-loans.example"]
+  };
+  var CONTACTS = new Map(Object.entries(CLIENTS).flatMap(([client, [company, lang2, folder, ...people]]) => people.map(([key, name, short, last]) => [key, { name, address: `${key}@${client}.example`, short, last, client, company, lang: lang2, folder }])));
+  var person = (key) => {
+    const [name, address] = CONTACTS.has(key) ? [CONTACTS.get(key).name, CONTACTS.get(key).address] : OTHERS[key];
+    return { name, address };
+  };
+  var languageOf = (address) => [...CONTACTS.values()].find((p) => p.address === address)?.lang ?? "en";
+  var STAFF = ["Grace Lim", "Tom Reyes", "Anna Holt", "Miguel Santos", "Nina Petrova", "Oscar Lund", "Fatima Noor", "Ben Carver", "Julia Weiss", "Theo Martin", "Rosa Delgado", "Ivan Kolar", "Chloe Dubois", "Samuel Osei", "Emma Lindgren", "Victor Hale", "Leila Aziz", "Peter Novak", "Maya Collins", "Daniel Kim", "Sofia Rossi", "Hugo Meyer", "Alice Moreau", "Noah Bennett"];
+  var STAFF_TH = [["Nida Chaiwong", "นิดา"], ["Somsak Jaidee", "สมศักดิ์"], ["Fah Kittisak", "ฟ้า"], ["Wichai Sombat", "วิชัย"], ["Kanya Thepsiri", "กัญญา"], ["Anan Prasert", "อนันต์"], ["Suda Maneerat", "สุดา"], ["Prasit Wongsa", "ประสิทธิ์"], ["Malee Kaewta", "มาลี"], ["Chai Buranasiri", "ชัย"], ["Ratree Sukjai", "ราตรี"], ["Pong Tantikul", "ป้อง"]];
+  var seed = 0;
+  function random() {
+    seed = seed + 1831565813 | 0;
+    let t2 = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
+    return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
+  }
+  var between = (from, to) => from + random() * (to - from);
+  var whole = (from, to) => Math.floor(between(from, to + 1));
+  var pick = (list) => list[Math.floor(random() * list.length)];
+  var shuffled = (list) => {
+    const all = [...list];
+    for (let i = all.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    return all;
+  };
+  function contextOf(key, at2, { staff: staff2 = null } = {}) {
+    const { client, company, name, lang: lang2, last, folder } = CONTACTS.get(key) ?? { client: "demo", company: person(key).name, name: person(key).name, lang: "en" };
+    const thai = lang2 === "th";
+    const day = new Date(at2);
+    const month = (step2, locale2) => new Date(day.getFullYear(), day.getMonth() + step2, 1).toLocaleDateString(locale2, { month: "long" });
+    const locale = thai ? "th-TH" : "en-GB";
+    const pair = staff2 ?? shuffled(thai ? STAFF_TH : STAFF).slice(0, 2);
+    const others = shuffled(thai ? STAFF_TH.map(([latin2]) => latin2) : STAFF).filter((n) => !pair.flat().includes(n));
+    const currency = thai ? "THB" : folder === "United States" ? "USD" : "EUR";
+    const rate = thai ? whole(180, 420) : whole(28, 52);
+    const sum = (n) => (currency === "USD" ? "$" : currency === "EUR" ? "€" : "") + n.toLocaleString("en-US", { minimumFractionDigits: 2 });
+    const number = whole(100, 999);
+    return {
+      at: at2,
+      key: client,
+      domain: `${client}.example`,
+      address: person(key).address,
+      company,
+      contact: name,
+      currency,
+      rate,
+      big: whole(4, 28) * 10,
+      names: [...others.slice(0, 6), ...pair.map((p) => thai ? p[0] : p), ...others.slice(6)],
+      missing: staff2 !== null,
+      e1: thai ? pair[0][1] : pair[0],
+      e2: thai ? pair[1][1] : pair[1],
+      e1Latin: thai ? pair[0][0] : pair[0],
+      n: whole(2, 6),
+      N: whole(12, 48),
+      num: whole(4e4, 79999),
+      amount: sum(rate * whole(4, 9) + 0.5),
+      total: sum(rate * whole(90, 260)),
+      payroll: sum(rate * whole(4200, 9600)),
+      month: month(-1, locale),
+      nextMonth: month(1, locale),
+      monthEn: month(-1, "en-GB"),
+      nextEn: month(1, "en-GB"),
+      year: thai ? day.getFullYear() + 543 : day.getFullYear(),
+      day: new Date(at2 + 3 * DAY4 + ([0, 6].includes(new Date(at2 + 3 * DAY4).getDay()) ? 2 * DAY4 : 0)).toLocaleDateString(locale, { weekday: "long" }),
+      dateLong: day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+      dateTh: day.toLocaleDateString("th-TH", { day: "numeric", month: "long", year: "numeric" }),
+      invoice: `INV-${String(day.getFullYear()).slice(2)}${String(day.getMonth() + 1).padStart(2, "0")}-${number}`,
+      quote: `Q-${String(day.getFullYear()).slice(2)}-${number}`,
+      ticket: `CS-${whole(10400, 18900)}`,
+      k: last,
+      ka: last === "ค่ะ" ? "คะ" : last
+    };
+  }
+  var fill2 = (text, c) => text.replace(/\{(\w+)\}/g, (all, name) => c[name] ?? all);
+  function letterOf(from, to, words3, first) {
+    const reader = CONTACTS.get(to);
+    if (from === "ann" || from === "ploy" || from === "james" || from === "bob") {
+      const [name2] = person(from).name.split(" ");
+      if (reader?.lang === "th") return `สวัสดีค่ะคุณ${reader.short}
+
+${words3}
+
+ขอบคุณค่ะ
+${{ ann: "แอน", ploy: "พลอย" }[from] ?? name2}`;
+      if (!reader && to !== "ann" && from === "ann") return `Hi ${person(to).name.split(" ")[0]},
+
+${words3}
+
+Thanks!
+Ann`;
+      return `${to === "ann" ? "" : `Hi ${reader?.short ?? person(to).name.split(" ")[0]},
+
+`}${words3}
+
+${to === "ann" ? name2 : `Best regards,
+${name2}`}`;
+    }
+    const { lang: lang2, short, last, name, company } = CONTACTS.get(from);
+    if (lang2 === "th") return `${first ? `${pick([`สวัสดี${last}`, `เรียนคุณแอน`, `สวัสดี${last} คุณแอน`])}
+
+` : ""}${words3}
+
+${first ? `ขอบคุณ${last}
+` : ""}${short}${first ? `
+${company}` : ""}`;
+    return `${pick(first ? ["Hi Ann,", "Hello,", "Hello Ann,", "Good morning,"] : ["Hi Ann,", "Hello Ann,", "Hi Ann,"])}
+
+${words3}
+
+${first ? `${pick(["Thanks,", "Thank you,", "Best regards,", "Kind regards,"])}
+${name}
+${last}, ${company}` : short}`;
+  }
+  function atWork(time) {
+    const d = new Date(time);
+    if (d.getHours() < 8) {
+      d.setDate(d.getDate() - 1);
+      d.setHours(whole(14, 17), whole(0, 59));
+    } else if (d.getHours() >= 18) d.setHours(whole(13, 17), whole(0, 59));
+    if (d.getDay() === 0) d.setDate(d.getDate() - 2);
+    else if (d.getDay() === 6) d.setDate(d.getDate() - 1);
+    return d.getTime();
+  }
+  function play(script, key, variant, last, age, now) {
+    const turns = script.t.slice(0, last + 1);
+    const times = [atWork(now - age)];
+    for (let i = turns.length - 1; i > 0; i -= 1) times.unshift(atWork(times[0] - between(0.6, /^[ct]/.test(turns[i][0]) ? 30 : 9) * HOUR2));
+    const c = contextOf(key, times[0]);
+    let wrote = false;
+    const mails = turns.map(([who, words3, files = []], i) => {
+      const [role, colleague] = who.split(":");
+      const from = { c: key, t: key, a: "ann", i: "ann", b: colleague, r: colleague }[role];
+      const to = { c: "ann", t: "ann", a: key, i: colleague, b: "ann", r: key }[role];
+      const first = !wrote;
+      if (from === key) wrote = true;
+      return { at: times[i], from, to: [to], cc: role === "r" ? ["ann"] : [], text: letterOf(from, to, fill2(words3, c), first && from === key), files: files.map((f) => sampleFile(f, c)), seen: true };
+    });
+    return { subject: fill2(script.s[variant % script.s.length], c), mails, tags: [...script.tags, ...VIP.has(CONTACTS.get(key).client) ? ["VIP"] : []], folder: CONTACTS.get(key).folder };
+  }
+  var logo = (name, color) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="190" height="36"><rect width="36" height="36" rx="6" fill="${color}"/><path d="M9 26V10l18 16V10" fill="none" stroke="#fff" stroke-width="3.5"/><text x="46" y="24" font-family="sans-serif" font-size="17" font-weight="700" fill="${color}">${name}</text></svg>`)}`;
+  var hero = (title, color) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="180"><rect width="600" height="180" fill="${color}"/><circle cx="500" cy="60" r="120" fill="#fff" opacity=".12"/><circle cx="560" cy="150" r="70" fill="#fff" opacity=".16"/><text x="32" y="102" font-family="sans-serif" font-size="30" font-weight="700" fill="#fff">${title}</text></svg>`)}`;
+  var picture = (src, width, height, alt) => (images) => `<img width="${width}" height="${height}" ${images ? `alt="${alt}" src="${src}"` : `aria-label="${alt}"`}>`;
+  var paragraphs = (text) => text.split("\n\n").map((p) => `<p>${p.replace(/&/g, "&amp;").replace(/\n/g, "<br>")}</p>`).join("");
+  var withLogo = (text, name, color) => {
+    const image = picture(logo(name, color), 190, 36, name);
+    return { remote: true, html: (images) => `${paragraphs(text)}<p>${image(images)}</p>` };
+  };
+  var cells = (rows) => `<table border="1" cellpadding="8" cellspacing="0" style="border-collapse:collapse;border-color:#b6c2d1;margin:0 0 12px">${rows.map((r, i) => `<tr${i ? "" : ' style="background:#dbeafe;font-weight:600"'}>${r.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</table>`;
+  var newsletter = (title, color, items) => {
+    const image = picture(hero(title, color), 600, 180, title);
+    return {
+      remote: true,
+      text: `${title}
+
+${items.map(([head, words3]) => `${head}
+${words3}`).join("\n\n")}
+
+You receive this mail because you signed up. Unsubscribe at any time.`,
+      html: (images) => `<div style="max-width:600px;margin:0 auto">${image(images)}${items.map(([head, words3]) => `<h3 style="margin:20px 0 4px;color:${color}">${head}</h3><p>${words3} <a href="https://news.example/read">Read more</a></p>`).join("")}<p style="color:#5b6b84;font-size:12px;border-top:1px solid #e2e8f0;padding-top:12px">You receive this mail because you signed up. <a href="https://news.example/unsubscribe">Unsubscribe</a> at any time.</p></div>`
+    };
+  };
+  var PAYROLL_LOST = "Hi Ann,\n\nThey are Grace Lim and Tom Reyes. Both started in the middle of the month. I attached the export we got, and our own payroll sheet: the two lines are yellow.\n\nPay day is the day after tomorrow, so tomorrow is the last day to send the file to the bank.\n\nDavid";
+  var WRITTEN = [
+    // New
+    { subject: "Invoice address: we moved offices", tags: ["Billing", "VIP"], mails: [
+      [0.3, "tomas", "Hello Ann,\n\nWe moved offices last week. Could you use this address from the next invoice?\n\nVidal Hoteles S.L.\nCarrer de la Marina 18\n08005 Barcelona\n\nThe tax number stays the same.\n\nThank you,\nTomás", { unread: true }]
+    ] },
+    { subject: "ด่วน เข้าระบบ PMS ไม่ได้ตั้งแต่เช้า", tags: ["Urgent", "VIP"], mails: [
+      [1.6, "mali", "สวัสดีค่ะคุณแอน\n\nตั้งแต่เช้านี้พนักงานฝ่ายบุคคลเข้าระบบไม่ได้เลย ขึ้นข้อความว่า “Session expired” ทุกครั้ง แนบภาพหน้าจอมาให้แล้วค่ะ\n\nวันนี้ต้องปิดรอบเงินเดือน รบกวนช่วยตรวจสอบด่วนด้วยค่ะ\n\nขอบคุณค่ะ\nมะลิ\nSiam Foods", { unread: true, files: ["login"], cc: ["somchai"] }]
+    ] },
+    { subject: "How do we change the approver for leave requests?", tags: ["Setup"], mails: [
+      [4.5, "priya", "Hello,\n\nOur HR manager left last week, and leave requests still go to them. How do we change the approver? There are 6 requests waiting, two of them for next week.\n\nThank you,\nPriya Nair\nOffice Manager, Harbor Clinic", { unread: true, cc: ["marcus", "bob"] }]
+    ] },
+    { subject: "Do you have a plan for 35 people?", tags: ["New client"], mails: [
+      [6, "nora", "Hello,\n\nWe are a design studio with 35 people in two countries, and we still plan leave in a spreadsheet. A friend at Mori Print told me about you.\n\nCould you show us the system next week, and tell us what it costs? Tuesday or Wednesday afternoon would be best.\n\nKind regards,\nNora Lindqvist\nBrightmoor Studio", { unread: true }]
+    ] },
+    { subject: "สอบถามราคาระบบเงินเดือน พนักงาน 60 คน", tags: ["New client"], mails: [
+      [22, "tawan", "สวัสดีครับ\n\nบริษัทริเวอร์แคว ไซเคิลส์ มีพนักงาน 60 คน สนใจระบบเงินเดือนและลงเวลาผ่านมือถือครับ รบกวนส่งรายละเอียดและราคาให้ด้วยครับ\n\nขอบคุณครับ\nตะวัน", { unread: true }]
+    ] },
+    { subject: "Your mailbox is 98% full – confirm your password", mails: [
+      [8, "phish", "Dear user,\n\nYour mailbox is almost full. Confirm your password within 24 hours, or your account will be closed.\n\nMail Administrator", { unread: true }]
+    ] },
+    { subject: "Can you take the support line on Friday?", mails: [
+      [3, "bob", "Hi Ann,\n\nI am at the dentist on Friday morning. Could you take the support line from 9:00 to 11:00? I can take yours next Tuesday.\n\nBob", { unread: true }]
+    ] },
+    // Waiting for Respond
+    { subject: "Payroll export is missing two employees", staff: ["Grace Lim", "Tom Reyes"], tags: ["Payroll", "Urgent", "VIP"], mails: [
+      [80, "david", "Hi,\n\nThe export for last month has only 46 of our 48 employees. Pay day is this week, so we need this fixed before then.\n\nThanks,\nDavid Okafor\nFinance Manager, Northwind Supply"],
+      [76, "ann", "Hi David,\n\nThanks for telling us. Can you send me the names of the two missing employees, and the file you received?\n\nBest regards,\nAnn"],
+      [29, "david", PAYROLL_LOST, { ...withLogo(PAYROLL_LOST, "Northwind", "#0d6b5e"), unread: true, cc: ["helen"], files: ["exported", "payroll"] }]
+    ] },
+    { subject: "Three direct deposits came back", tags: ["Payroll", "Urgent"], mails: [
+      [52, "angela", "Good morning,\n\nThree direct deposits came back from the bank. The bank’s file is attached. Our caregivers need this money today. What is the fastest way to pay them?\n\nAngela Moss\nDirector of People, Brightside Home Care", { files: ["returns"] }],
+      [51, "ann", "Hi James,\n\nBrightside has three returned deposits (codes R03 and R04, the file is in their mail). Can we send these three again today, once they have the right account numbers?\n\nThanks!\nAnn", { to: ["james"] }],
+      [50, "james", "Yes, until 14:00 for payment today. They correct the accounts, then choose Payroll, Returned payments, Send again. If they miss 14:00, paper checks are faster.\n\nJames"],
+      [49.5, "ann", "Hi Angela,\n\nI am sorry, that is a bad start to the day. You can still pay today:\n\n1. Correct the three account numbers under Employees, Bank details.\n2. Choose Payroll, Returned payments, Send again. Do this before 14:00.\n\nWrite to me when it is done, and I will watch the payment.\n\nBest regards,\nAnn"],
+      [27, "angela", "Two of the three arrived, thank you. The third one came back again, although we checked the number with the bank. Could you look at it with us? I am at my desk until 17:00.\n\nAngela", { unread: true }]
+    ] },
+    { subject: "Payslips were late for the second month", tags: ["Payroll", "Urgent"], mails: [
+      [130, "jordan", "Hello,\n\nOur payslips came two days late again. Our kitchen staff ask me every morning, and I have nothing to tell them. What is going on?\n\nJordan Blake\nGeneral Manager, Oak & Rye Restaurants"],
+      [124, "ann", "Hi Jordan,\n\nI am sorry. I understand that this is hard for you and your team. The payslips wait for a confirmation that nobody received: it still goes to a manager who left in the summer. I have changed it to you.\n\nBest regards,\nAnn"],
+      [101, "jordan", "Thank you, but how do I know that it works next month? I would like to test it before pay day, and I would like a phone number I can call.\n\nJordan"]
+    ] },
+    { subject: "Webhook for new employees arrives twice", tags: ["API", "Bug"], mails: [
+      [70, "kevin", "Hi,\n\nSince Monday we receive the webhook “employee.updated” twice for each change. An example and our code are attached.\n\nKevin Tran\nIT Manager, Pacific Tile", { files: ["json", "code"] }],
+      [66, "ann", "Hi Kevin,\n\nThank you for the example. There are two webhooks with the same address in your account: one was made on Monday. If you delete the newer one, it stops.\n\nBest regards,\nAnn"],
+      [5, "kevin", "Deleted, and it is down to one. But now the older one sends “manager: null” for everyone. Is that a different problem?\n\nKevin", { unread: true, files: ["log"] }]
+    ] },
+    { subject: "พนักงานกะดึกลงเวลาออกไม่ได้", tags: ["Bug"], mails: [
+      [46, "ratchanee", "สวัสดีค่ะ\n\nพนักงานกะดึกกดลงเวลาออกตอน 6 โมงเช้าไม่ได้ค่ะ ขึ้นว่าไม่มีกะในวันนี้\n\nขอบคุณค่ะ\nรัชนี\nBangna Plastics"],
+      [44, "ann", "สวัสดีค่ะคุณรัชนี\n\nรบกวนเปิดแบบกะ “ดึก” แล้วติ๊ก “สิ้นสุดวันถัดไป” ค่ะ พรุ่งนี้เช้าจะลงเวลาออกได้ตามปกติค่ะ\n\nขอบคุณค่ะ\nแอน"],
+      [9, "ratchanee", "ติ๊กแล้วค่ะ เมื่อเช้าลงได้เกือบทุกคน เหลือ 2 คนที่ยังไม่ได้ เป็นพนักงานใหม่ทั้งคู่ค่ะ\n\nรัชนี", { unread: true }]
+    ] },
+    { subject: "Where can our auditors sign in?", tags: ["Setup"], snooze: -3, mails: [
+      [150, "dana", "Hello,\n\nOur auditors come next week. Can they have a sign-in that only reads, for payroll and nothing else?\n\nDana Pruitt\nController, Summit Builders"],
+      [147, "ann", "Hi Dana,\n\nYes. Under Company, Users, add them with the role “Auditor” and an end date. Send me the names if you want me to do it.\n\nBest regards,\nAnn"],
+      [98, "dana", "Please do it for us. I will send the two names as soon as I have them, probably on Monday.\n\nDana"]
+    ] },
+    // Responded
+    { subject: "Can a shift run past midnight?", tags: ["Setup"], mails: [
+      [31, "lena", "Hi,\n\nOur night shift runs from 22:00 to 06:00. The template will not let me save it.\n\nLena Berg\nShift Planner, Fjord Logistik", { files: ["board"] }],
+      [28, "ann", "Hi Lena,\n\nYes, it can. Turn on “Ends the next day” in the shift template, then set the end time to 06:00.\n\nBest regards,\nAnn"]
+    ] },
+    { subject: "ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้", tags: ["Billing"], mails: [
+      [120, "krit", "สวัสดีครับ\n\nต้องการเพิ่มผู้ใช้งานอีก 20 คนสำหรับรีสอร์ตแห่งใหม่ที่กระบี่ ขอใบเสนอราคาด้วยครับ\n\nกฤต\nAndaman Resort"],
+      [116, "ann", "สวัสดีค่ะคุณกฤต\n\nแนบใบเสนอราคามาให้แล้วค่ะ ราคานี้ใช้ได้ 30 วันค่ะ\n\nขอบคุณค่ะ\nแอน", { files: ["quotation"] }],
+      [115.9, "krit", "อยู่นอกสำนักงานถึงวันจันทร์ครับ เรื่องด่วนติดต่อคุณพิมได้ครับ", { auto: 2, subject: "ตอบกลับอัตโนมัติ: ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้" }]
+    ] },
+    { subject: "Renewal of our service agreement", tags: ["Contract", "VIP"], folder: "Contracts", mails: [
+      [75, "helen", "Hi Ann,\n\nOur agreement ends in two months and we would like to renew it. Could you send us the new version? Our lawyer asks for three working days to read it.\n\nBest regards,\nHelen Brandt\nHR Business Partner, Northwind Supply"],
+      [53, "ann", "Hi Helen,\n\nI am glad you are staying. The new agreement is attached. Two things changed since last year:\n\n- Section 5: we promise 99.5% availability, before it was 99%.\n- Section 3: a price change is announced 90 days before, not 60.\n\nThe price stays the same.\n\nBest regards,\nAnn", { files: ["contract"], cc: ["david"], html: () => `${paragraphs("Hi Helen,\n\nI am glad you are staying. The new agreement is attached. Two things changed since last year:")}${cells([["Section", "Before", "Now"], ["5. Availability", "99%", "<b>99.5%</b>"], ["3. Notice of a price change", "60 days", "<b>90 days</b>"]])}<p>The price <span style="background-color:#dcfce7">stays the same</span>.</p><p>Best regards,<br>Ann</p>` }]
+    ] },
+    { subject: "Go-live plan for two hotels", tags: ["Setup", "VIP"], folder: "Vidal go-live", mails: [
+      [24 * 19, "ines", "Hello Ann,\n\nWe would like to go live with both hotels on the 1st. I am the contact for HR; Tomás decides about the money. What do you need from us first?\n\nBest regards,\nInés Roca\nHead of HR, Vidal Hoteles", { cc: ["tomas"] }],
+      [24 * 18.8, "ann", "Hi Inés,\n\nThree things, in this order: the employee list, the leave balances, and your shift times. An Excel file is enough. Bob does the technical part and is in copy.\n\nBest regards,\nAnn", { cc: ["tomas", "bob"] }],
+      [24 * 15, "ines", "Hi Ann, hi Bob,\n\nHere is the employee list with the leave balances on the second sheet. The shift times follow tomorrow.\n\nInés", { cc: ["tomas", "bob"], files: ["import"] }],
+      [24 * 14.7, "bob", "Hi Inés,\n\nAll 40 people are in the test account. Bank details are missing for 7 of them; I marked them in the system.\n\nBest regards,\nBob", { to: ["ines"], cc: ["ann", "tomas"] }],
+      [24 * 12, "ines", "Here are the shift times, as a photo of our board. I hope that is all right. The night shift ends at 7:00.\n\nInés", { cc: ["bob"], files: ["board"] }],
+      [24 * 11.6, "ann", "Hi Inés,\n\nThe photo is perfect. The plan for the next three weeks is attached. Please look at the last point: do you want to keep the old time clocks for one more month?\n\nBest regards,\nAnn", { cc: ["tomas", "bob"], files: ["plan"] }],
+      [24 * 6, "tomas", "We keep the old clocks for one month, to be safe. Inés, please tell the front office.\n\nTomás", { cc: ["ines", "bob"] }],
+      [24 * 2.1, "ann", "Hi Tomás, hi Inés,\n\nNoted. The first parallel payroll is ready: the difference is 0.00 for 38 people. For the other two, the overtime rate was old in your previous system.\n\nThe guide for your employees is attached.\n\nBest regards,\nAnn", { to: ["tomas", "ines"], cc: ["bob"], files: ["payroll", "guide"] }]
+    ] },
+    // Snoozed
+    { subject: "Who signs the new data agreement?", tags: ["Contract"], snooze: 40, mails: [
+      [30, "anders", "Hello,\n\nOur board meets next week and decides who signs the data agreement. I will write to you afterwards. Could you keep the version from last month open until then?\n\nAnders Holm\nHR Manager, Fjord Logistik", { files: ["contract"] }]
+    ] },
+    { subject: "W-2 preview: check again after the last payroll", tags: ["Payroll", "Year-end"], snooze: 24 * 6, mails: [
+      [100, "karen", "Hi Ann,\n\nThe W-2 preview looks right, but one payroll is still to come. Can we check it together after that?\n\nKaren Whitlock\nPayroll Lead, Redwood Schools"],
+      [96, "ann", "Hi Karen,\n\nGood idea. I will look at it the day after your last payroll and write to you.\n\nBest regards,\nAnn"],
+      [94, "karen", "Perfect, thank you. It is 212 people this year.\n\nKaren"]
+    ] },
+    { subject: "อบรมหัวหน้ากะ เลื่อนเป็นสัปดาห์หน้า", tags: ["Training"], snooze: 24 * 3, mails: [
+      [26, "orathai", "สวัสดีค่ะคุณแอน\n\nขอเลื่อนการอบรมหัวหน้ากะ 8 คน เป็นสัปดาห์หน้านะคะ เดี๋ยวยืนยันวันอีกครั้งค่ะ\n\nขอบคุณค่ะ\nอรทัย\nRimnam Hospital"]
+    ] },
+    // Done
+    { subject: "Payslips show the old logo", tags: ["Setup"], folder: "Europe", mails: [
+      [24 * 23, "hana", "Hello,\n\nOur payslips still show the old logo. Where can we change it? The new one is attached.\n\nHana Mori\nOwner, Mori Print", { files: ["logo"] }],
+      [24 * 22, "ann", "Hi Hana,\n\nGo to Company, then Branding, and upload the new file. It shows on the next payslips.\n\nBest regards,\nAnn"]
+    ] },
+    { subject: "Holiday calendar for next year", tags: ["Leave"], done: 20, folder: "Europe", mails: [
+      [49, "lena", "Hi,\n\nIs the calendar for next year ready to import?\n\nLena"],
+      [45, "ann", "Hi Lena,\n\nYes, it is in your account now.\n\nBest regards,\nAnn"],
+      [26, "lena", "It works. Thank you!\n\nLena"]
+    ] },
+    { subject: "Thank you for this year", done: 40, folder: "Kind words", mails: [
+      [44, "samira", "Dear Ann,\n\nNo problem today. I only want to say thank you: every question we had this year was answered the same day.\n\nSamira Haddad\nPractice Manager, Lakeview Dental"]
+    ] },
+    // Other: automated mail and what was moved there by hand
+    { subject: "Invitation: Training for managers", folder: "Newsletters", mails: [[7, "meet", "Ploy Rattanakul invites you.\n\nTraining for managers, Rimnam Hospital\nNext Wednesday, 14:00 to 15:00\n\nJoin online: https://meet.example/training", { auto: 2, unread: true }]] },
+    { subject: "We sponsor People Tech Summit: two free tickets", other: 70, mails: [[74, "seo", "Hi,\n\nWould you like two free tickets for the summit in spring? We have a stand in hall 3 and would love to show you our tools.\n\nThe Growth team"]] }
+  ];
+  var NEWS = [
+    ["cloud", "Cloud Weekly", "#0052a8", [
+      ["Five ways to cut cloud costs", [["Turn off what sleeps", "Test systems need no nights and weekends. A simple schedule saves up to 60%."], ["Look at your backups", "Most teams keep daily copies for years. Decide what you really need."]]],
+      ["Passkeys: one year later", [["Fewer locked accounts", "Companies with passkeys report 40% fewer password questions."], ["What to do about old phones", "A second passkey on another device solves most cases."]]],
+      ["What an outage taught us", [["Four hours without a database", "A team tells what went wrong, and which runbook helped."], ["Practise it", "One hour each quarter is enough."]]],
+      ["Smaller is faster", [["A web page in 14 KB", "Why the first round trip matters, and what fits in it."], ["Fonts", "Two weights are often enough."]]]
+    ]],
+    ["hrbrief", "The HR Brief", "#a81c66", [
+      ["The first week decides", [["New colleagues who stay", "A plan for the first five days makes people stay longer."], ["A checklist to copy", "From the desk to the first payslip."]]],
+      ["Four-day week: the numbers", [["61 companies, one year", "What changed in sick leave, sales and applications."], ["Shift work", "Harder, but three hospitals show how."]]],
+      ["Better talks about pay", [["Ranges in job ads", "More applications, shorter talks."], ["What managers should know", "Three sentences to avoid."]]]
+    ]],
+    ["payroll", "Payroll Update", "#086570", [
+      ["Year-end checklist for payroll", [["Before the last payroll", "Addresses, tax numbers and open expenses."], ["W-2 and 1099", "The dates to remember in January."]]],
+      ["New limits for retirement plans", [["What changes in January", "The new yearly limits, in one table."], ["Bonus payments", "When a contribution stops early."]]],
+      ["Overtime: common mistakes", [["Two rates in one week", "How to work out the right rate."], ["Travel time", "When it counts as work."]]]
+    ]],
+    ["labour", "ข่าวแรงงานและภาษี", "#3d25d6", [
+      ["เตรียมเอกสารภาษีสิ้นปี", [["50 ทวิ และ ภ.ง.ด.1ก", "กำหนดยื่นและข้อมูลที่ต้องตรวจก่อน"], ["ค่าลดหย่อน", "รายการที่พนักงานมักลืมแจ้ง"]]],
+      ["ปรับเพดานประกันสังคม", [["ใครได้รับผลกระทบ", "ตัวอย่างการคำนวณเงินสมทบใหม่"], ["สิ่งที่ฝ่ายบุคคลต้องทำ", "แจ้งพนักงานก่อนรอบเงินเดือนแรก"]]],
+      ["ทำงานที่บ้าน กฎหมายว่าอย่างไร", [["ข้อตกลงเป็นหนังสือ", "สิ่งที่ควรระบุไว้"], ["การลงเวลา", "วิธีที่บริษัทส่วนใหญ่ใช้"]]]
+    ]],
+    ["summit", "People Tech Summit", "#a84a00", [["The programme is here", [["42 talks in two days", "Payroll, planning and people analytics."], ["Early price", "Until the end of the month."]]], ["Last days of the early price", [["Save 30%", "The price goes up on Monday."], ["Meet the speakers", "From hospitals, hotels and schools."]]]]]
+  ];
+  var NOTICES = [
+    ["backup", (c) => ["Nightly backup finished", `The nightly backup finished without errors.
+
+Files: ${c.num}
+Time: ${c.N} minutes`]],
+    ["tickets", (c) => [`${c.ticket} was closed`, `Bob Keller closed ${c.ticket}: “Working time report fails for one month”.
+
+The change is in version 5.${c.n}.`]],
+    ["status", (c) => ["Maintenance on Sunday, 02:00 to 04:00", `The payroll service has maintenance on Sunday from 02:00 to 04:00. Time clocks keep working and send their data afterwards.
+
+Reference ${c.ticket}`]],
+    ["bank", (c) => [`Payment received: ${c.invoice}`, `A payment of THB ${c.total} was received for ${c.invoice}.
+
+This is an automatic message.`]],
+    ["tickets", (c) => [`${c.ticket}: Bob Keller added a comment`, `Bob Keller wrote:
+
+“Found it. The fix is in review and goes out on ${c.day}.”`]],
+    ["meet", (c) => [`Reminder: Support team meeting, ${c.day} 9:30`, `Support team meeting
+${c.day}, 9:30 to 10:00
+
+Agenda: open conversations, year-end questions, holiday plan.`]]
+  ];
+  function byHand(now) {
+    return WRITTEN.map(({ subject, mails, tags: tags2 = [], folder = null, done, snooze, other, staff: staff2 }) => {
+      const client = mails[0][1];
+      const c = contextOf(client, now - mails[0][0] * HOUR2, { staff: staff2 });
+      const manual = done ? { state: "done", at: now - done * HOUR2 } : other ? { state: "other", at: now - other * HOUR2 } : snooze ? { state: "snoozed", at: now - Math.min(...mails.map(([hours]) => hours)) * HOUR2 + HOUR2, until: now + snooze * HOUR2 } : null;
+      return { subject, tags: tags2, folder, manual, mails: mails.map(([hours, from, text, o = {}]) => ({
+        at: now - hours * HOUR2,
+        from,
+        to: o.to ?? [from === "ann" ? client : "ann"],
+        cc: o.cc ?? [],
+        text,
+        html: o.html ?? null,
+        remote: o.remote ?? false,
+        auto: o.auto ?? 0,
+        subject: o.subject,
+        seen: !o.unread,
+        files: (o.files ?? []).map((f) => sampleFile(f, c))
+      })) };
+    });
+  }
+  function automated(now) {
+    const all = [];
+    NEWS.forEach(([from, title, color, issues], i) => issues.forEach(([subject, items], n) => {
+      const at2 = atWork(now - (1.2 + i * 1.3 + n * 14) * DAY4);
+      all.push({ subject, tags: [], folder: n ? "Newsletters" : null, manual: null, mails: [{ at: at2, from, to: ["ann"], ...newsletter(title, color, items), auto: 1, seen: n > 0 || i > 2, files: [] }] });
+    }));
+    for (let i = 0; i < 18; i += 1) {
+      const [from, write3] = NOTICES[i % NOTICES.length];
+      const at2 = now - (0.4 + i * 4.3) * DAY4;
+      const [subject, text] = write3(contextOf(from, at2));
+      all.push({ subject, tags: [], folder: null, manual: null, mails: [{ at: at2, from, to: ["ann"], text, auto: 2, seen: i > 0, files: [] }] });
+    }
+    return all;
+  }
+  function fromScripts(now, room) {
+    const people = { en: [], th: [] };
+    for (const [key, { lang: lang2 }] of CONTACTS) people[lang2].push(key);
+    const used = /* @__PURE__ */ new Map();
+    const queue = { en: [], th: [] };
+    const turnOf = (lang2, wanted) => {
+      for (let tries = 0; tries < 200; tries += 1) {
+        if (!queue[lang2].length) queue[lang2] = shuffled(lang2 === "th" ? THAI : ENGLISH);
+        const script = queue[lang2].shift();
+        if (wanted(script)) return script;
+      }
+      throw new Error("no script fits");
+    };
+    const all = [];
+    let count = 0;
+    const add = (age, end, more = {}) => {
+      const lang2 = all.length % 5 < 2 ? "th" : "en";
+      const script = turnOf(lang2, (s) => end(s) !== null && !(age > 75 * DAY4 && s.tags.includes("Year-end")));
+      const had = used.get(script) ?? [];
+      const key = pick(people[lang2].filter((p) => !had.includes(CONTACTS.get(p).client) && (!script.us || CONTACTS.get(p).folder === "United States")));
+      used.set(script, [...had, CONTACTS.get(key).client]);
+      const played = play(script, key, had.length, end(script), age, now);
+      played.manual = more.manual?.(played.mails.at(-1).at) ?? null;
+      if (more.unread) played.mails.at(-1).seen = false;
+      if (!more.filed) played.folder = null;
+      all.push(played);
+      count += played.mails.length;
+    };
+    const lastOf = (role, from) => (s) => {
+      const i = s.t.findLastIndex(([who], n) => role.test(who) && n >= from);
+      return i < 0 ? null : i;
+    };
+    const thanks = (s) => s.t.at(-1)[0] === "t" ? s.t.length - 1 : null;
+    for (const hours of [2.4, 7, 19, 27, 45, 68, 92]) add(hours * HOUR2, () => 0, { unread: hours < 50 });
+    for (const hours of [3, 11, 25, 34, 55, 77, 120]) add(hours * HOUR2, lastOf(/^c/, 2), { unread: hours < 30 });
+    for (let i = 0; i < 24; i += 1) add((0.15 + i * 0.52) * DAY4, lastOf(/^[ar]/, 1), { filed: i % 3 === 0 });
+    for (const days of [128, 134, 141, 149]) add(days * DAY4, () => 0);
+    for (let i = 0; count < room; i += 1) {
+      const byHandDone = i % 5 < 3;
+      const days = 0.6 + i * 1.02;
+      add((byHandDone ? days : 15.5 + days) * DAY4, byHandDone ? thanks : lastOf(/^[ar]/, 1), { filed: i % 4 !== 3, manual: byHandDone ? (at2) => ({ state: "done", at: at2 + 20 * 6e4 }) : void 0 });
+    }
+    return all;
+  }
+  function sampleConversations(now) {
+    seed = 20;
+    const written2 = [...byHand(now), ...automated(now)];
+    return [...written2, ...fromScripts(now, TARGET - ELSEWHERE.length - written2.reduce((n, c) => n + c.mails.length, 0))];
+  }
+  var ELSEWHERE = [
+    { folder: "Archive", days: 160, from: "krit", subject: "สัญญาที่ลงนามแล้ว", text: "สวัสดีครับ\n\nส่งสัญญาที่ลงนามแล้วครับ\n\nกฤต", files: ["contract"] },
+    { folder: "Archive", days: 171, from: "helen", subject: "Signed contract", text: "Hi Ann,\n\nHere is the signed contract. We are looking forward to working with you.\n\nHelen", files: ["contract"] },
+    { folder: "Archive", days: 188, from: "hana", subject: "Welcome call: my notes", text: "Hello Ann,\n\nThank you for the call. My notes: import first, then shifts, then payroll.\n\nHana" },
+    { folder: "Archive", days: 203, from: "mei", subject: "Our first payroll is done", text: "Hi Ann,\n\nThe first payroll went out this morning. Everybody was paid correctly.\n\nMei", files: ["payroll"] },
+    { folder: "Junk", days: 1.4, from: "prize", subject: "You have won a new phone!!!", text: "Congratulations! Pay a small fee for the delivery to receive your prize." },
+    { folder: "Junk", days: 3.2, from: "loan", subject: "Business loan in 10 minutes", text: "No papers, no questions. Answer today." },
+    { folder: "Junk", days: 6.8, from: "seo", subject: "Your website is not on page one", text: "We looked at your website and found 47 mistakes. Shall we send you the list?" },
+    { folder: "Trash", days: 2.2, from: "summit", subject: "Your badge for last year’s summit", text: "Thank you for visiting. Your badge and the slides are ready." },
+    { folder: "Trash", days: 5.1, from: "backup", subject: "Nightly backup finished", text: "The nightly backup finished without errors." }
+  ];
+  var filesFor = (from, keys = [], at2 = Date.now()) => keys.map((key) => sampleFile(key, contextOf(from, at2)));
+  var TAGS = [["Billing", "blue"], ["Payroll", "purple"], ["Urgent", "red"], ["Bug", "orange"], ["Setup", "teal"], ["Leave", "green"], ["VIP", "pink"], ["Year-end", "red"], ["Contract", "gray"], ["Training", "green"], ["Feature request", "blue"], ["API", "gray"], ["New client", "teal"]];
+  var FOLDERS = [["Clients", "blue", null], ["Thailand", "gray", "Clients"], ["United States", "gray", "Clients"], ["Europe", "gray", "Clients"], ["Hotels", "teal", "Clients"], ["Projects", "purple", null], ["Vidal go-live", "purple", "Projects"], ["Contracts", "orange", null], ["Kind words", "pink", null], ["Newsletters", "gray", null]];
+  var domains = (test) => Object.entries(CLIENTS).filter(([, [, , folder]]) => test(folder)).map(([key]) => `@${key}.example`);
+  var GROUPS = [
+    ["Siam Foods", ["@siamfoods.example"], []],
+    ["Northwind", ["@northwind.example"], []],
+    ["Hotels", domains((f) => f === "Hotels"), []],
+    ["US clients: Waiting", domains((f) => f === "United States"), [], { filter: { awaiting: true, answered: false } }],
+    ["US clients: Responded", domains((f) => f === "United States"), [], { filter: { awaiting: false, answered: true } }],
+    ["Year-end", [], ["W-2", "1099", "year-end", "50 ทวิ", "ภ.ง.ด.1ก"]],
+    ["Invoices and quotations", [], ["invoice", "quotation", "ใบเสนอราคา", "ใบแจ้งหนี้"]],
+    ["VIP or urgent", [...VIP].map((key) => `@${key}.example`), ["urgent", "ด่วน"], { match: "either" }]
+  ];
+  var REPLIES = [
+    ["We are looking into it", "Thank you for your message. We are looking into it and will write to you again today."],
+    ["Please send a screenshot", "Could you send us a screenshot of the whole window, and the time when it happened? That helps us to find it quickly."],
+    ["Payroll is reopened", "The payroll is open again. Please make your change and confirm it once more before 16:00, so the payment file goes out today."],
+    ["Quotation attached", "The quotation is attached. It is valid for 30 days. If the number of people changes, tell me and I will make a new one."],
+    ["รับเรื่องแล้ว", "ได้รับเรื่องแล้วค่ะ กำลังตรวจสอบให้ และจะแจ้งกลับภายในวันนี้ค่ะ"],
+    ["ขอภาพหน้าจอ", "รบกวนส่งภาพหน้าจอทั้งหน้าต่าง และเวลาที่เกิดปัญหามาให้ด้วยค่ะ จะช่วยให้ตรวจสอบได้เร็วขึ้นค่ะ"]
+  ];
+  var SIGNATURE = '<b>Ann Suwan</b><br><font color="#4a586b">Client Support, eUnite<br>Monday to Friday, 8:30 to 18:00</font><br><a href="mailto:ann@eunite.example">ann@eunite.example</a>';
+  var SCHEDULED = [
+    { days: 1, hour: 9, to: ["mali", "somchai"], subject: "สรุปการปิดรอบเงินเดือน", text: "สวัสดีค่ะคุณมะลิ คุณสมชาย\n\nรอบเงินเดือนปิดเรียบร้อยแล้วค่ะ รายงานสรุปอยู่ในเมนูเงินเดือนค่ะ\n\nขอบคุณค่ะ\nแอน" },
+    { days: 3, hour: 8, to: ["karen"], subject: "Your W-2 forms: what happens in January", text: "Hi Karen,\n\nA short reminder: the W-2 forms are ready in the third week of January. Please correct missing addresses before then.\n\nBest regards,\nAnn" },
+    { days: 7, hour: 10, to: ["ines"], subject: "One week live: how is it going?", text: "Hi Inés,\n\nYou have been live for a week now. Is there anything that could be easier?\n\nBest regards,\nAnn" }
+  ];
+  var DRAFTS = [
+    { hours: 2, to: ["nora"], subject: "A demo for Brightmoor Studio", text: "Hi Nora,\n\nThank you for your interest. Wednesday at 14:00 would suit me well. I will show you leave, shifts and payroll in 30 minutes.\n\nAbout the price: " },
+    { hours: 26, to: ["owen"], subject: "Crew planning: my suggestion", text: "Hi Owen,\n\nI looked at your crew plan. My suggestion is to make one shift template for each boat, and then " }
+  ];
+  var ARRIVALS = [
+    { from: "hana", subject: "New starter cannot see their payslip", text: "Hello,\n\nOur new colleague started this month and cannot see their payslip in the app. Can you check?\n\nHana" },
+    { from: "krit", subject: "พิมพ์รายงานเวลาทำงานไม่ออก", text: "สวัสดีครับ\n\nกดพิมพ์รายงานเวลาทำงานแล้วหน้าจอว่างเปล่าครับ แนบภาพมาให้แล้ว ช่วยดูให้หน่อยครับ\n\nกฤต", files: ["error"] },
+    { from: "tomas", subject: "A third hotel in the same account", text: "Hello Ann,\n\nWe are opening a third hotel in spring. Can it use the same account?\n\nTomás" },
+    { from: "owen", subject: "Urgent: crew cannot clock in at sea", text: "Hi,\n\nThe crew of our second boat has no internet for three days. Can they still clock in, and is it sent later?\n\nOwen" },
+    { from: "waan", subject: "ขอใบแจ้งหนี้เดือนที่แล้วอีกครั้ง", text: "สวัสดีค่ะ\n\nหาใบแจ้งหนี้เดือนที่แล้วไม่เจอค่ะ รบกวนส่งให้อีกครั้งได้ไหมคะ\n\nหวาน" },
+    { from: "mei", subject: "Overtime report for our auditors", text: "Hi Ann,\n\nOur auditors want the overtime of the whole year in one file. Our timesheet of last month is attached as an example. Is there a report for this?\n\nMei", files: ["timesheet"] }
+  ];
+  var ANSWERS = {
+    en: ["Thanks for the quick answer. One more question: does this also apply to our part-time staff?", "I tried that, but it still does not work. Could you have another look?", "That helps. Could you also tell me how to do this for last month?"],
+    th: ["ขอบคุณที่ตอบเร็วมาก ขอถามเพิ่มอีกนิด ใช้กับพนักงานพาร์ตไทม์ได้ด้วยไหม", "ลองทำตามแล้ว แต่ยังไม่ได้ รบกวนช่วยดูให้อีกครั้ง"]
+  };
+
+  // public/css/document-frame.css
+  var document_frame_default = "/* Inside the preview of a Word file: put into its frame by the server. The pages come with their own styles; the grey around\n   them is the app's, set by document-viewer.js. */\nhtml { color-scheme: light; scrollbar-gutter: stable; background: var(--around); } /* the gutter: a scrollbar takes no width from the pages */\nbody { margin: 0; font-family: system-ui, sans-serif; }\nbody .docx-wrapper { width: max-content; min-width: 100%; box-sizing: border-box; padding: 16px 16px 0; background: none; }\n/* The size and margins are for files that do not say theirs (an A4 page); what a file says wins, it is on the element. */\nbody .docx-wrapper > section.docx { flex: none; width: 210mm; min-height: 297mm; padding: 25mm; margin-bottom: 16px; box-shadow: 0 0 0 1px rgb(100 116 139 / .35); }\nsection .missing { display: inline-block; background: #e8e8ec; }\na[href] { cursor: pointer; }\na:focus-visible { outline: 2px solid #063ae9; outline-offset: 2px; }\n@media (forced-colors: none) {\n  ::-webkit-scrollbar { width: 12px; height: 12px; background: var(--around); }\n  ::-webkit-scrollbar-corner { background: var(--around); }\n  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: rgb(255 255 255 / .6) padding-box; }\n  ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: rgb(255 255 255 / .9); }\n}\n";
+
+  // demo/server.js
+  var HOUR3 = 36e5;
+  var DAY5 = 24 * HOUR3;
   var MAX_BYTES = 25 * 1024 * 1024;
   var config = { teamDomains: [TEAM], autoDoneDays: 14 };
   var mailbox = { address: SELF, account: { id: 1, since: 0 } };
   var conversations;
-  var archive;
+  var elsewhere;
   var nextId;
   var nextConversation;
   var arrivals;
@@ -1933,20 +3159,18 @@
   var nextScheduled = 1;
   var savedDrafts = [];
   var COLORS = ["gray", "red", "orange", "green", "teal", "blue", "purple", "pink"];
-  var SAMPLE_TAGS = [["Billing", "blue", ["Update our invoice address", "ขอใบเสนอราคาเพิ่ม 20 ผู้ใช้"]], ["Payroll", "purple", ["Payroll export is missing two employees", "Payslips show the old logo"]]];
-  var SAMPLE_GROUPS = [["@siamfoods.example", ["@siamfoods.example"]], ["Northwind", ["@northwind.example", "lena@fjordlogistik.example"]], ["Payroll words", [], ["payroll", "payslips", "november export"]]];
   var pollSeconds = 60;
   var streams = /* @__PURE__ */ new Set();
   var changed = () => streams.forEach((s) => s.dispatchEvent(new Event("change")));
   setInterval(() => streams.forEach((s) => s.dispatchEvent(new MessageEvent("synced", { data: String(Date.now()) }))), 6e4);
-  function makeMail({ from, to, cc = [], bcc = [], subject, text, at: at2, auto = 0, seen = true, files = [], image = null }) {
+  function makeMail({ from, to, cc = [], bcc = [], subject, text, at: at2, auto = 0, seen = true, files = [], html = null, remote = false, folder = null }) {
     const id = nextId++;
     const mine = from.address === SELF;
     const recipients2 = [...to, ...cc, ...bcc];
     return {
       id,
       uid: id,
-      folder: mine ? "Sent" : "INBOX",
+      folder: folder ?? (mine ? "Sent" : "INBOX"),
       messageId: `<${id}@demo>`,
       mine,
       fromName: from.name,
@@ -1963,7 +3187,8 @@
       auto,
       seen: seen || mine,
       hasAttachments: files.length > 0,
-      detail: { from, to, cc, bcc, text, files, image }
+      detail: { from, to, cc, bcc, text, files, html, remote }
+      // html(images): a mail with a design; remote: it has pictures from elsewhere
     };
   }
   function reset() {
@@ -1973,33 +3198,37 @@
     answers = 0;
     signedIn = true;
     const now = Date.now();
-    conversations = THREADS.map(({ subject, mails, done }) => {
-      const client = person(mails[0][1]);
-      const messages = mails.map(([hours, who, text, o = {}], i) => makeMail({
-        from: person(who),
-        to: [who === "ann" ? client : person("ann")],
-        cc: (o.cc ?? []).map(person),
-        subject: i ? `Re: ${subject}` : subject,
-        text,
-        at: now - hours * HOUR2,
-        auto: o.auto,
-        seen: !o.unread,
-        files: (o.files ?? []).map(([name, content]) => ({ name, blob: new Blob([content], { type: "text/plain" }) })),
-        image: o.image
-      }));
-      return { id: nextConversation++, messages, tags: [], manual: done ? { state: "done", through: messages.at(-1).id, at: now - done * HOUR2 } : null };
-    });
+    mailbox.account.since = now - 120 * DAY5;
     nextTag = 1;
-    tags = SAMPLE_TAGS.map(([name, color, subjects]) => {
-      const tag = { id: nextTag++, name, color };
-      for (const c of conversations) if (subjects.includes(c.messages[0].subject)) c.tags.push(tag.id);
-      return tag;
+    tags = TAGS.map(([name, color]) => ({ id: nextTag++, name, color }));
+    userFolders = [];
+    nextFolder = 1;
+    for (const [name, color, parent] of FOLDERS) userFolders.push({ id: nextFolder++, name, color, parent: userFolders.find((f) => f.name === parent)?.id ?? null, position: nextFolder });
+    const folderOf = (name) => userFolders.find((f) => f.name === name)?.id ?? null;
+    conversations = sampleConversations(now).map(({ subject, mails, tags: names, folder, manual }) => {
+      const messages = mails.map((m, i) => makeMail({ ...m, from: person(m.from), to: m.to.map(person), cc: (m.cc ?? []).map(person), subject: m.subject ?? (i ? `Re: ${subject}` : subject) }));
+      return { id: nextConversation++, messages, tags: tags.filter((t2) => names.includes(t2.name)).map((t2) => t2.id), userFolder: folderOf(folder), manual: manual && { ...manual, through: messages.at(-1).id } };
     });
+    elsewhere = ELSEWHERE.map(({ folder, days, from, subject, text, files }) => ({ m: makeMail({ from: person(from), to: [person("ann")], subject, text, at: now - days * DAY5, folder, files: filesFor(from, files, now - days * DAY5) }), conversationId: null }));
     nextGroup = 1;
-    groups = SAMPLE_GROUPS.map(([name, members, keywords = []]) => ({ id: nextGroup++, name, color: "gray", members, keywords, match: "both", filter: { awaiting: false, answered: false } }));
-    archive = [makeMail({ from: person(ARCHIVE.from), to: [person("ann")], subject: ARCHIVE.subject, text: ARCHIVE.text, at: now - ARCHIVE.hours * HOUR2 })];
+    groups = GROUPS.map(([name, members, keywords, more = {}]) => ({ id: nextGroup++, name, color: "gray", members, keywords, match: "both", filter: { awaiting: false, answered: false }, ...more }));
+    nextReply = 1;
+    replies = REPLIES.map(([name, body]) => ({ id: nextReply++, name, body }));
+    signature = SIGNATURE;
+    const form = ({ to, subject, text, ...more }) => {
+      const data = new FormData();
+      for (const [name, value] of Object.entries({ to: to.map((key) => person(key).address).join(", "), cc: "", bcc: "", subject, text, html: escape2(text).replace(/\n/g, "<br>"), quote: "false", mode: "new", ...more })) data.append(name, value);
+      return data;
+    };
+    savedDrafts = [];
+    for (const { hours, ...mail } of DRAFTS) {
+      answerDrafts("POST", null, form(mail));
+      savedDrafts.at(-1).m.receivedAt = now - hours * HOUR3;
+    }
+    for (const m of scheduled) clearTimeout(m.timer);
+    scheduled = [];
+    for (const { days, hour, ...mail } of SCHEDULED) answerScheduled("POST", "schedule", form({ ...mail, at: new Date(now + days * DAY5).setHours(hour, 0, 0, 0), draftKey: `sample-${days}`, signed: "false" }));
   }
-  reset();
   var looked = (c) => {
     if (c) c.keywords = [...new Set(groups.flatMap((g) => g.keywords).map(keywordKey))].filter((k) => c.messages.some((m) => isIn(keywordPattern([k]), m.detail.text)));
     return c ?? null;
@@ -2035,11 +3264,11 @@
     changed();
     return saved;
   }
-  var everything = () => [...conversations.flatMap((c) => c.messages.map((m) => ({ m, conversationId: c.id }))), ...archive.map((m) => ({ m, conversationId: null }))];
+  var everything = () => [...conversations.flatMap((c) => c.messages.map((m) => ({ m, conversationId: c.id }))), ...elsewhere.map(({ m }) => ({ m, conversationId: null }))];
   var findMail = (params) => params.get("folder") === SCHEDULED_FOLDER ? waitingMail(params.get("uid")) : params.get("folder") === "Drafts" ? savedDrafts.find((d) => d.m.uid === Number(params.get("uid"))) : everything().find(({ m }) => m.folder === params.get("folder") && m.uid === Number(params.get("uid")));
   function receiveNew() {
     const a = ARRIVALS[arrivals++ % ARRIVALS.length];
-    conversations.push({ id: nextConversation++, manual: null, tags: [], messages: [makeMail({ from: person(a.from), to: [person("ann")], subject: a.subject, text: a.text, at: Date.now(), seen: false })] });
+    conversations.push({ id: nextConversation++, manual: null, tags: [], messages: [makeMail({ from: person(a.from), to: [person("ann")], subject: a.subject, text: a.text, at: Date.now(), seen: false, files: filesFor(a.from, a.files) })] });
     changed();
     return person(a.from).name;
   }
@@ -2050,7 +3279,8 @@
     const c = db.conversation(1, target.id);
     const [who] = target.people;
     const subject = c.messages[0].subject;
-    c.messages.push(makeMail({ from: who, to: [person("ann")], subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, text: ANSWERS[answers++ % ANSWERS.length], at: Date.now(), seen: false }));
+    const lines = ANSWERS[languageOf(who.address)];
+    c.messages.push(makeMail({ from: who, to: [person("ann")], subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, text: lines[answers++ % lines.length], at: Date.now(), seen: false }));
     changed();
     return who.name || who.address;
   }
@@ -2058,8 +3288,12 @@
     const closed = () => showAll().filter((c) => c.reason === "auto-closed").length;
     const showAll = () => listConversations(config, db, mailbox, "done", 1e3).items;
     const before = closed();
-    for (const { m } of everything()) m.receivedAt -= days * DAY4;
-    for (const c of conversations) if (c.manual) c.manual.at -= days * DAY4;
+    for (const { m } of everything()) m.receivedAt -= days * DAY5;
+    for (const c of conversations) if (c.manual) {
+      c.manual.at -= days * DAY5;
+      if (c.manual.until) c.manual.until -= days * DAY5;
+    }
+    mailbox.account.since -= days * DAY5;
     changed();
     return closed() - before;
   }
@@ -2118,7 +3352,9 @@ ${original.m.detail.text}`;
 ${original.m.fromName} wrote:
 ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
-    return { original, mode, saved, quoted, quote: text.slice(form.get("text").length), mail: makeMail({ from: person("ann"), to, cc, bcc, subject: form.get("subject"), text, at: Date.now(), files }) };
+    const quote = text.slice(form.get("text").length);
+    const html = `${form.get("html")}${escape2(quote).replace(/\n/g, "<br>")}`;
+    return { original, mode, saved, quoted, quote, mail: makeMail({ from: person("ann"), to, cc, bcc, subject: form.get("subject"), text, html: () => html, at: Date.now(), files }) };
   }
   var draftAt = (uid, { gone: gone2 = false } = {}) => {
     const found = savedDrafts.find((d) => d.m.uid === Number(uid));
@@ -2267,6 +3503,32 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     changed();
     return method === "DELETE" ? { ok: true } : group;
   }
+  var SERVER_FOLDERS = { INBOX: "inbox", Sent: "sent", Drafts: "drafts", Junk: "junk", Trash: "trash", Archive: "archive" };
+  var PAGE = 50;
+  function moveMails({ ids = [], items = [], to }) {
+    const target = { trash: "Trash", junk: "Junk", inbox: "INBOX" }[to] ?? to;
+    const chosen2 = [...ids.flatMap((id) => conversations.find((c) => c.id === id)?.messages ?? []).filter((m) => to !== "junk" || !m.mine), ...items.map((ref) => everything().find(({ m }) => m.folder === ref.folder && m.uid === ref.uid)?.m).filter(Boolean)];
+    for (const ref of items) if (ref.folder === "Drafts") savedDrafts = savedDrafts.filter((d) => d.m.uid !== ref.uid);
+    const moved = [];
+    for (const m of chosen2) {
+      const home = conversations.find((c2) => c2.messages.includes(m)) ?? elsewhere.find((x) => x.m === m)?.home;
+      elsewhere = elsewhere.filter((x) => x.m !== m);
+      if (home) home.messages = home.messages.filter((x) => x !== m);
+      if (to === "delete") continue;
+      moved.push({ from: m.folder, folder: target, uid: m.uid });
+      m.folder = target;
+      if (target !== "INBOX" && target !== "Sent") {
+        elsewhere.push({ m, home });
+        continue;
+      }
+      const c = home ?? { id: nextConversation++, manual: null, tags: [], messages: [] };
+      c.messages = [...c.messages, m].sort((a, b) => a.receivedAt - b.receivedAt);
+      if (!conversations.includes(c)) conversations.push(c);
+    }
+    conversations = conversations.filter((c) => c.messages.length);
+    changed();
+    return { moved };
+  }
   function answer2(method, url, body) {
     const path = url.pathname.replace(/^.*?\/api\//, "");
     const params = url.searchParams;
@@ -2323,12 +3585,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const hit = findMail(params);
       if (!hit) throw gone();
       const { m } = hit;
-      const { from, to, cc, bcc, files, image } = m.detail;
+      const { from, to, cc, bcc, files, remote } = m.detail;
       if (!m.seen) {
         m.seen = true;
         setTimeout(changed);
       }
-      const plain2 = (list) => list.map((p) => p.address);
+      const plain3 = (list) => list.map((p) => p.address);
       return {
         folder: m.folder,
         uid: m.uid,
@@ -2339,26 +3601,23 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         subject: m.subject,
         date: m.receivedAt,
         scheduledFor: m.detail.scheduledFor ?? null,
-        hasBlockedImages: !!image,
-        attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: /^image\/(png|jpeg|gif|webp|bmp)/.test(f.blob.type) ? "image" : /^text\/plain/.test(f.blob.type) ? "text" : null })),
-        reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain2(to), cc: plain2(cc) }, SELF)
+        hasBlockedImages: remote,
+        attachments: files.map((f, index) => ({ index, name: f.name, type: f.blob.type, size: f.blob.size, preview: previewKind(f.name) })),
+        reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain3(to), cc: plain3(cc) }, SELF)
       };
     }
     if (path === "search/local") return searchConversations(config, db, mailbox, params.get("q"), 200, Date.now(), { unread: params.get("unread") === "true", attachments: params.get("attachments") === "true", reverse: params.get("reverse") === "true" });
-    if (path === "folders") return { items: [{ path: "Drafts", name: "Drafts", delimiter: "/", role: "drafts" }] };
+    if (path === "folders") return { items: Object.entries(SERVER_FOLDERS).map(([name, role]) => ({ path: name, name: name === "INBOX" ? "Inbox" : name, delimiter: "/", role })) };
+    if (path === "folders/counts") return { inbox: everything().filter(({ m }) => m.folder === "INBOX").length };
     if (path === "folder") {
-      const items = savedDrafts.filter((d) => !d.gone).map(({ m }) => ({ folder: m.folder, uid: m.uid, mine: true, seen: true, hasAttachments: m.hasAttachments, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId: null }));
-      return { folder: "Drafts", total: items.length, page: 0, pageSize: 50, items: items.sort((a, b) => b.receivedAt - a.receivedAt) };
+      const folder = params.get("path");
+      const page = Number(params.get("page")) || 0;
+      const all = (folder === "Drafts" ? savedDrafts.filter((d) => !d.gone) : everything().filter(({ m }) => m.folder === folder)).sort((a, b) => b.m.receivedAt - a.m.receivedAt);
+      return { folder, total: all.length, page, pageSize: PAGE, items: all.slice(page * PAGE, (page + 1) * PAGE).map(({ m, conversationId = null }) => ({ folder: m.folder, uid: m.uid, mine: m.mine, seen: m.seen, hasAttachments: m.hasAttachments, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId })) };
     }
     if (path === "drafts") return answerDrafts(method, params, body);
     if (path === "backup") return { conversations: 0, tags: 0, replies: 0, signature: false, unmatched: 0 };
-    if (path === "mail/move") {
-      const gone2 = new Set(body.ids ?? []);
-      conversations = conversations.filter((c) => !gone2.has(c.id));
-      for (const ref of body.items ?? []) if (ref.folder === "Drafts") savedDrafts = savedDrafts.filter((d) => d.m.uid !== ref.uid);
-      changed();
-      return { moved: [] };
-    }
+    if (path === "mail/move") return moveMails(body);
     if (path === "mail/quote") {
       const { m } = findMail(params);
       return { html: `<br>${escape2(`${m.fromName} wrote:`)}<blockquote>${escape2(m.detail.text).replace(/\n/g, "<br>")}</blockquote>` };
@@ -2367,7 +3626,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       const q = parseQuery(params.get("q"));
       if (localOnly(q)) return { items: [], limited: false, terms: q.terms };
       const has = (values, needle) => !needle || values.join("\n").toLowerCase().includes(needle);
-      const items = everything().filter(({ m }) => q.words.every((w) => has([m.subject, m.detail.text, m.fromName, m.from, ...m.recipients.flatMap((p) => [p.name, p.address])], w)) && (q.from === "me" ? m.mine : has([m.fromName, m.from], q.from)) && (q.to === "me" ? m.recipients.some((p) => p.address === SELF) : has(m.recipients.flatMap((p) => [p.name, p.address]), q.to)) && has([m.subject], q.subject) && (!q.after || m.receivedAt >= q.after) && (!q.before || m.receivedAt < q.before)).map(({ m, conversationId }) => ({
+      const items = everything().filter(({ m }) => m.folder !== "Trash" && m.folder !== "Junk" && q.words.every((w) => has([m.subject, m.detail.text, m.fromName, m.from, ...m.recipients.flatMap((p) => [p.name, p.address])], w)) && (q.from === "me" ? m.mine : has([m.fromName, m.from], q.from)) && (q.to === "me" ? m.recipients.some((p) => p.address === SELF) : has(m.recipients.flatMap((p) => [p.name, p.address]), q.to)) && has([m.subject], q.subject) && (!q.after || m.receivedAt >= q.after) && (!q.before || m.receivedAt < q.before)).map(({ m, conversationId }) => ({
         folder: m.folder,
         uid: m.uid,
         mine: m.mine,
@@ -2416,7 +3675,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
     if (path === "sync") return { lastSync: Date.now() };
     if (path === "mailbox") {
-      const [sent2, inbox] = [true, false].map((mine) => everything().filter(({ m }) => m.mine === mine).length);
+      const [sent2, inbox] = [true, false].map((mine) => everything().filter(({ m }) => m.folder === (mine ? "Sent" : "INBOX")).length);
       const folder = (name, n, isSent) => ({ path: name, sent: isSent, exists: n, onServer: n, loaded: n, loadingOlder: false });
       return { folders: [folder("INBOX", inbox, false), folder("Sent", sent2, true)], conversations: conversations.length, loadingOlder: false };
     }
@@ -2448,14 +3707,43 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
   };
   var escape2 = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  var detailOf = (ref) => findMail(new URLSearchParams(ref)).m.detail;
   source.showBody = (frame, ref, images) => {
-    const { text, image } = findMail(new URLSearchParams(ref)).m.detail;
-    const picture = image ? `<p><br><img width="150" height="36" ${images ? `alt="Northwind" src="${image}"` : 'aria-label="Northwind"'}></p>` : "";
-    frame.srcdoc = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="css/mail-body.css"><div class="plain">${escape2(text)}</div>${picture}`;
+    const { text, html } = detailOf(ref);
+    frame.srcdoc = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="css/mail-body.css">${html ? html(images) : `<div class="plain">${escape2(text)}</div>`}`;
   };
-  source.attachmentUrl = (ref, index) => URL.createObjectURL(findMail(new URLSearchParams(ref)).m.detail.files[index].blob);
+  source.attachmentUrl = (ref, index) => URL.createObjectURL(detailOf(ref).files[index].blob);
   source.previewUrl = source.attachmentUrl;
-  source.zipUrl = () => null;
+  source.documentFrame = URL.createObjectURL(new Blob([`<!doctype html><meta charset="utf-8"><style>${document_frame_default}</style><body></body>`], { type: "text/html" }));
+  source.zipUrl = (ref) => `#download-all?${ref}`;
+  addEventListener("click", async (e) => {
+    const link = e.target.closest?.("a.download-all");
+    if (!link) return;
+    e.preventDefault();
+    const { m } = findMail(new URLSearchParams(link.getAttribute("href").split("?")[1]));
+    const files = await Promise.all(m.detail.files.map(async (f) => [f.name, new Uint8Array(await f.blob.arrayBuffer())]));
+    h("a", { href: URL.createObjectURL(zip(files)), download: `${m.subject.replace(/[\\/:*?"<>|]/g, " ")} - attachments.zip` }).click();
+  }, true);
+  if (location.protocol === "file:") {
+    let ready = null;
+    const viewers = () => ready ??= new Promise((resolve, reject) => {
+      document.head.append(h("script", { src: "js/demo.viewers.js", onload: () => resolve(window.demoViewers), onerror: () => {
+        ready = null;
+        reject();
+      } }));
+    });
+    source.documentFrame = "about:blank";
+    source.library = async (path) => {
+      const library3 = (await viewers())[path];
+      if (!library3.renderAsync) return library3;
+      return { renderAsync(file, body, ...rest) {
+        body.ownerDocument.head.append(Object.assign(body.ownerDocument.createElement("style"), { textContent: document_frame_default }));
+        return library3.renderAsync(file, body, ...rest);
+      } };
+    };
+    source.sheetWorker = async () => new Worker(URL.createObjectURL(new Blob([(await viewers()).sheetWorker], { type: "text/javascript" })));
+  }
+  reset();
 
   // demo/bar.js
   var openId = () => Number(location.hash.split("/")[2]) || null;
@@ -2513,7 +3801,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       snoozed: t("Put away until the time you chose, then back in Waiting for Respond.")
     };
   }
-  var SCHEDULED = words({ name: "Scheduled", short: "Scheduled", empty: "Nothing is scheduled. Choose the arrow next to Send to send a mail later." });
+  var SCHEDULED2 = words({ name: "Scheduled", short: "Scheduled", empty: "Nothing is scheduled. Choose the arrow next to Send to send a mail later." });
   var SNOOZED2 = words({ name: "Snoozed", short: "Snoozed", empty: "Nothing is snoozed. Snooze a conversation to put it away until later." });
   var FOLDER_ROLES = words({ inbox: "Inbox", sent: "Sent", drafts: "Drafts", junk: "Spam", trash: "Trash", archive: "Archive" });
   var MOVE_LABELS = {
@@ -2774,8 +4062,107 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }
   }
 
+  // public/js/picture-frame.js
+  var LEAST = 12;
+  var HANDLES = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0], nw: [-1, -1], ne: [1, -1], se: [1, 1], sw: [-1, 1] };
+  function pictureFrame(area, { onWidth, onDone, onGone }) {
+    let img = null;
+    let drag = null;
+    const frame = h("div", { class: "picture-frame", hidden: true }, Object.keys(HANDLES).map((way) => h("span", { class: `picture-handle picture-handle-${way}`, onmousedown: (e) => e.preventDefault(), onpointerdown: (e) => start2(e, HANDLES[way]) })));
+    const element = h("div", { class: "picture-layer", "aria-hidden": "true" }, frame);
+    const zoom = () => parseFloat(getComputedStyle(area).zoom) || 1;
+    const setWidth = (width) => {
+      if (width === null) img.removeAttribute("width");
+      else img.setAttribute("width", String(width));
+      img.removeAttribute("height");
+    };
+    function draw() {
+      if (!img) return;
+      if (!area.contains(img)) {
+        onGone();
+        return;
+      }
+      const [box, layer] = [img.getBoundingClientRect(), element.getBoundingClientRect()];
+      Object.assign(frame.style, { left: `${box.left - layer.left}px`, top: `${box.top - layer.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+    }
+    function start2(event, [x, y]) {
+      if (event.button !== 0 || !img || drag) return;
+      event.preventDefault();
+      const scale = zoom();
+      const { width, height } = img.getBoundingClientRect();
+      if (!width || !height) return;
+      const before = { width: img.getAttribute("width"), height: img.getAttribute("height") };
+      const style = getComputedStyle(area);
+      setWidth(Math.floor(area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)));
+      const most = Math.floor(img.getBoundingClientRect().width / scale);
+      restore2(before);
+      const least = Math.min(Math.ceil(LEAST * Math.max(1, width / height)), Math.round(width / scale));
+      const handle = event.currentTarget;
+      const over = new AbortController();
+      drag = { over, before, moved: false };
+      handle.setPointerCapture(event.pointerId);
+      const move2 = (e) => {
+        const [across, down] = [(e.clientX - event.clientX) * x, (e.clientY - event.clientY) * y];
+        if (!drag.moved && !across && !down) return;
+        const factor = !y ? 1 + across / width : !x ? 1 + down / height : 1 + (across * width + down * height) / (width * width + height * height);
+        const wanted = Math.round(Math.min(most, Math.max(least, width * factor / scale)));
+        if (factor >= 1 && wanted <= Math.round(width / scale)) {
+          restore2(before);
+          drag.moved = false;
+        } else {
+          setWidth(wanted === img.naturalWidth ? null : wanted);
+          drag.moved = true;
+        }
+        draw();
+        onWidth();
+      };
+      const options2 = { signal: over.signal };
+      handle.addEventListener("pointermove", move2, options2);
+      for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) handle.addEventListener(end, () => stop(), options2);
+      addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        stop(true);
+      }, { ...options2, capture: true });
+    }
+    function restore2(before) {
+      for (const [name, value] of Object.entries(before)) if (value === null) img.removeAttribute(name);
+      else img.setAttribute(name, value);
+    }
+    function stop(undo = false) {
+      if (!drag) return;
+      const { over, before, moved } = drag;
+      drag = null;
+      over.abort();
+      if (undo) {
+        restore2(before);
+        draw();
+        onWidth();
+      } else if (moved) onDone();
+    }
+    area.addEventListener("scroll", draw);
+    area.addEventListener("input", draw);
+    const sizes = new ResizeObserver(draw);
+    sizes.observe(area);
+    return {
+      element,
+      draw,
+      show(next) {
+        stop();
+        if (img) sizes.unobserve(img);
+        img = next;
+        frame.hidden = !img;
+        if (img) {
+          sizes.observe(img);
+          draw();
+        }
+      }
+    };
+  }
+
   // public/js/mail-html.js
-  var TAGS = /* @__PURE__ */ new Set(["A", "B", "BLOCKQUOTE", "BR", "DIV", "EM", "FONT", "I", "IMG", "LI", "OL", "P", "SPAN", "STRONG", "U", "UL", "TABLE", "TBODY", "TR", "TD"]);
+  var TAGS2 = /* @__PURE__ */ new Set(["A", "B", "BLOCKQUOTE", "BR", "DIV", "EM", "FONT", "I", "IMG", "LI", "OL", "P", "SPAN", "STRONG", "U", "UL", "TABLE", "TBODY", "TR", "TD"]);
   var ATTRIBUTES = {
     A: ["href"],
     IMG: ["src", "alt", "width", "height"],
@@ -2837,7 +4224,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         continue;
       }
       if (node.nodeType !== Node.ELEMENT_NODE || DROP.has(node.tagName)) continue;
-      if (!TAGS.has(node.tagName)) {
+      if (!TAGS2.has(node.tagName)) {
         copy(node, into, sizes);
         continue;
       }
@@ -2889,20 +4276,20 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       reader.onerror = () => reject(new Error(t("This image could not be read.")));
       reader.readAsDataURL(file);
     });
-    const picture = await new Promise((resolve, reject) => {
+    const picture2 = await new Promise((resolve, reject) => {
       const img2 = new Image();
       img2.onload = () => resolve(img2);
       img2.onerror = () => reject(new Error(t("This file is not an image the app can use. Try PNG or JPEG.")));
       img2.src = url;
     });
     let src = url;
-    let width = picture.naturalWidth;
+    let width = picture2.naturalWidth;
     if (keep ? !IMAGE.test(url) : width > MAX_IMAGE_PX || !IMAGE.test(url)) {
       if (!keep) width = Math.min(width, MAX_IMAGE_PX);
       const canvas = document.createElement("canvas");
       canvas.width = width;
-      canvas.height = Math.round(picture.naturalHeight * (width / picture.naturalWidth));
-      canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+      canvas.height = Math.round(picture2.naturalHeight * (width / picture2.naturalWidth));
+      canvas.getContext("2d").drawImage(picture2, 0, 0, canvas.width, canvas.height);
       src = keep ? canvas.toDataURL("image/png") : canvas.toDataURL(file.type === "image/jpeg" ? "image/jpeg" : "image/png", 0.9);
     }
     const img = document.createElement("img");
@@ -2948,7 +4335,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       }
     });
   }
-  function signatureEditor(html, { label = t("Signature"), compose = false, onFiles } = {}) {
+  function signatureEditor(html, { label = t("Signature"), compose = false, onFiles, onProblem = toast } = {}) {
     const sizes = compose ? [["Small", 240], ["Medium", 400], ["Large", 600], ["Real size", 0]] : SIZES;
     const area = h("div", { class: `signature-editor${compose ? " compose-editor" : ""}`, contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": label, spellcheck: "true" });
     const nodes = (from) => signatureNodes(from, compose ? "edit" : null);
@@ -3125,7 +4512,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       return found;
     };
     function letters() {
-      const plain2 = hexOf(plainInk());
+      const plain3 = hexOf(plainInk());
       const linkColor = area.querySelector("a") && hexOf(linkInk());
       return textNodes().flatMap((node) => {
         const range = document.createRange();
@@ -3138,7 +4525,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           found.ink ??= hexOf(styleOf(e, "color")) ?? e.getAttribute("color") ?? (e.tagName === "A" ? "link" : void 0);
           found.link ??= e.tagName === "A" || void 0;
         }
-        const ink2 = found.link ? found.ink === linkColor ? "link" : found.ink : found.ink === plain2 ? null : found.ink ?? null;
+        const ink2 = found.link ? found.ink === linkColor ? "link" : found.ink : found.ink === plain3 ? null : found.ink ?? null;
         return Array(node.data.length).fill({ size: found.size ?? STANDARD_SIZE, mark: found.mark ?? null, ink: ink2, link: Boolean(found.link) });
       });
     }
@@ -3187,7 +4574,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         COMMANDS[what](wanted[start2][what], times % 2 === 1);
       }
     }
-    const usual2 = (what, value, letter) => what === "ink" && value === null && letter?.link ? "link" : value;
+    const usual2 = (what, value, letter2) => what === "ink" && value === null && letter2?.link ? "link" : value;
     let next = null;
     const nextHere = () => {
       const sel = getSelection();
@@ -3234,7 +4621,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         const now = letters();
         const count = now.length - was.length;
         if (count < 1) return;
-        settle([...was.slice(0, at2), ...now.slice(at2, at2 + count).map((letter) => ({ size: as.size, ink: usual2("ink", as.ink, letter), mark: as.mark })), ...was.slice(at2)]);
+        settle([...was.slice(0, at2), ...now.slice(at2, at2 + count).map((letter2) => ({ size: as.size, ink: usual2("ink", as.ink, letter2), mark: as.mark })), ...was.slice(at2)]);
         selectLetters(at2, at2 + count);
         getSelection().collapseToEnd();
       });
@@ -3244,17 +4631,18 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         try {
           insertNodes(await imageFrom(file, { keep: compose }));
         } catch (error) {
-          toast(error.message);
+          onProblem(error.message);
         }
       }
     }
+    const changed2 = () => area.dispatchEvent(new Event("input", { bubbles: true }));
     const resize = (px) => {
       if (!picked) return;
       if (px) picked.setAttribute("width", String(px));
       else picked.removeAttribute("width");
       picked.removeAttribute("height");
       drawImageSize();
-      area.dispatchEvent(new Event("input", { bubbles: true }));
+      changed2();
     };
     const imageSizeButton = h("button", { type: "button", class: "tool tool-image-size", "aria-haspopup": "dialog", disabled: true, onclick: () => choose(imageSizeButton, t("Image size"), sizes.map(([label2, px]) => [px, t(label2)]), imageWidth(), resize, true) });
     const imageWidth = () => picked ? Number.parseInt(picked.getAttribute("width"), 10) || 0 : compose ? 0 : SHOWN_PX;
@@ -3267,14 +4655,16 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       imageSizeButton.disabled = !picked;
     }
     drawImageSize();
-    const pick = (img) => {
+    const frame = compose ? pictureFrame(area, { onWidth: drawImageSize, onDone: changed2, onGone: () => pick2(null) }) : null;
+    const pick2 = (img) => {
       picked?.classList.remove("picked");
       picked = img;
       img?.classList.add("picked");
+      frame?.show(img);
       drawImageSize();
     };
-    area.addEventListener("click", (e) => pick(e.target instanceof HTMLImageElement ? e.target : null));
-    area.addEventListener("keydown", () => pick(null));
+    area.addEventListener("click", (e) => pick2(e.target instanceof HTMLImageElement ? e.target : null));
+    area.addEventListener("keydown", () => pick2(null));
     if (compose) indentWithTab(area);
     area.addEventListener("paste", (e) => {
       const data = e.clipboardData;
@@ -3385,7 +4775,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       return [line, block];
     };
     return {
-      element: h("div", { class: `signature-field${compose ? " compose-field" : ""}` }, toolbar, area),
+      element: h("div", { class: `signature-field${compose ? " compose-field" : ""}` }, toolbar, area, frame?.element),
       area,
       html: () => serialize(area, compose ? "mail" : null),
       /** Bytes of the pictures in the text (data: URLs), which go out as inline attachments. */
@@ -3460,14 +4850,14 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         "aria-selected": String(i === active),
         onmousedown: (e) => {
           e.preventDefault();
-          pick(p);
+          pick2(p);
         }
       }, p.name && h("span", { class: "suggest-name" }, p.name), h("span", { class: "suggest-address" }, p.address))));
       box.hidden = !items.length;
       input.setAttribute("aria-expanded", String(items.length > 0));
       if (active >= 0) input.setAttribute("aria-activedescendant", `${input.id}-option-${active}`);
     };
-    function pick(person2) {
+    function pick2(person2) {
       const { head } = part();
       input.value = `${head}${head && !head.endsWith(" ") ? " " : ""}${person2.address}, `;
       close();
@@ -3503,7 +4893,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         draw();
       } else if ((e.key === "Enter" || e.key === "Tab") && active >= 0) {
         e.preventDefault();
-        pick(items[active]);
+        pick2(items[active]);
       } else if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -3581,6 +4971,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const editor = signatureEditor("", { label: t("Message"), compose: true, onFiles: (dropped) => {
       files.push(...dropped);
       drawFiles();
+    }, onProblem: (text) => {
+      problem.textContent = text;
     } });
     if (o.body) editor.area.append(...o.body.split("\n").flatMap((line, i) => i ? [h("br"), line] : [line]));
     let signed = false;
@@ -3708,7 +5100,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         drawQuote();
         changed2();
       } catch (error) {
-        toast(error.message);
+        problem.textContent = error.message;
       }
     }
     const repliesButton = h("button", { type: "button", "aria-haspopup": "true", onclick: () => repliesMenu(repliesButton, { insert: (text) => editor.insertText(text), currentText: editor.ownText }) }, t("Reply Templates"));
@@ -3873,6 +5265,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         b.disabled = true;
       });
       held = true;
+      o.onHold?.();
       problem.textContent = "";
       if (button) button.textContent = label;
       return () => {
@@ -3996,7 +5389,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     });
     drawQuote();
     drawFiles();
-    return { element: form, asks, leave: leave2, focus: () => (form.elements.to.value ? editor.area : form.elements.to).focus() };
+    return { element: form, area: editor.area, asks, leave: leave2, focus: () => (form.elements.to.value ? editor.area : form.elements.to).focus() };
   }
   function askToKeep(save2, changes) {
     return new Promise((resolve) => {
@@ -4064,6 +5457,134 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const { to, cc } = kind === "all" ? mail.reply.all : { to: mail.reply.to, cc: [] };
     return composer({ ...common, mode: "reply", to, cc, subject: prefixed("Re", /^\s*(re|ตอบ)\s*:/i) });
   }
+
+  // public/js/changelog.js
+  var CHANGELOG = [
+    { version: "0.24.0", date: "2026-12-28", changes: [
+      ["Full screen for writing: the button at the top right of Compose mail and of the reply box lets the form fill the window. The same button or Esc goes back.", "เขียนอีเมลแบบเต็มหน้าจอได้: กดปุ่มที่มุมขวาบนของหน้าเขียนอีเมลหรือกล่องตอบกลับ แล้วกดปุ่มเดิมหรือ Esc เพื่อกลับ"],
+      ["Click a picture in the mail you write and drag its corners or edges to resize it. It always keeps its shape.", "คลิกรูปภาพในอีเมลที่เขียน แล้วลากมุมหรือขอบเพื่อปรับขนาดได้ โดยสัดส่วนของรูปคงเดิมเสมอ"],
+      ["See what changed in every version: Settings → Version → View changelog.", "ดูว่าแต่ละเวอร์ชันมีอะไรเปลี่ยนแปลงได้ที่ การตั้งค่า → เวอร์ชัน → ดูบันทึกการเปลี่ยนแปลง"]
+    ] },
+    { version: "0.23.2", date: "2026-12-25", changes: [
+      ["Pictures and PDFs in a preview can be dragged with the mouse when they are larger than the window.", "ลากรูปภาพและ PDF ในหน้าตัวอย่างไฟล์ด้วยเมาส์ได้ เมื่อไฟล์ใหญ่กว่าหน้าต่าง"],
+      ["The area behind a previewed file is dark in every theme.", "พื้นหลังของตัวอย่างไฟล์เป็นสีเข้มในทุกธีม"],
+      ["Wide PDF pages no longer show a scrollbar at the bottom that was not needed.", "หน้า PDF แนวกว้างไม่แสดงแถบเลื่อนด้านล่างที่ไม่จำเป็นอีกต่อไป"]
+    ] },
+    { version: "0.23.1", date: "2026-12-25", changes: [
+      ["A file opened beside the mail stays until you close it with ×, so you can compare it with other mails.", "ไฟล์ที่เปิดข้างอีเมลจะอยู่จนกว่าคุณจะกด × จึงเปรียบเทียบกับอีเมลอื่นได้"],
+      ["While you read another mail, a line under the file name says which mail the file came from, with a link back.", "เมื่ออ่านอีเมลอื่น ใต้ชื่อไฟล์จะบอกว่าไฟล์มาจากอีเมลใด พร้อมลิงก์กลับไปที่อีเมลนั้น"]
+    ] },
+    { version: "0.23.0", date: "2026-12-25", changes: [
+      ["Previews can open beside the mail, as a fourth column: Settings → Appearance → Open previews, or the button in the preview.", "เปิดตัวอย่างไฟล์ข้างอีเมลเป็นคอลัมน์ที่สี่ได้: การตั้งค่า → รูปลักษณ์ → เปิดตัวอย่างไฟล์ หรือกดปุ่มในหน้าตัวอย่างไฟล์"],
+      ["The Update button no longer covers the search box.", "ปุ่มอัปเดตไม่บังช่องค้นหาอีกต่อไป"]
+    ] },
+    { version: "0.22.0", date: "2026-12-25", changes: [
+      ["Groups can find mail by keywords and phrases, in the subject, the text and the names of attached files. The words are highlighted in the group’s mails.", "กลุ่มค้นหาอีเมลด้วยคำสำคัญหรือวลีได้ ทั้งในหัวเรื่อง เนื้อหา และชื่อไฟล์แนบ โดยจะไฮไลต์คำเหล่านั้นในอีเมลของกลุ่ม"],
+      ["The header stays at the top while you read a mail.", "ส่วนหัวอยู่ด้านบนเสมอขณะอ่านอีเมล"],
+      ["Choose the highlight colour in Settings → Appearance.", "เลือกสีไฮไลต์ได้ที่ การตั้งค่า → รูปลักษณ์"],
+      ["Thai tone marks and vowels are no longer cut off.", "วรรณยุกต์และสระภาษาไทยไม่ถูกตัดอีกต่อไป"]
+    ] },
+    { version: "0.21.1", date: "2026-12-25", changes: [
+      ["The main colour of the app is blue.", "สีหลักของแอปเป็นสีน้ำเงิน"]
+    ] },
+    { version: "0.21.0", date: "2026-12-25", changes: [
+      ["Previews for Excel, CSV, Word and code files.", "ดูตัวอย่างไฟล์ Excel, CSV, Word และไฟล์โค้ดได้"],
+      ["PDFs open wide, with small pages at the side.", "PDF เปิดแบบกว้าง พร้อมภาพย่อของแต่ละหน้าที่ด้านข้าง"],
+      ["Copy the whole text of a text or CSV file with one button.", "คัดลอกข้อความทั้งไฟล์ของไฟล์ข้อความหรือ CSV ได้ด้วยปุ่มเดียว"],
+      ["Lists to choose from look like the other menus.", "รายการตัวเลือกมีหน้าตาเหมือนเมนูอื่นในแอป"]
+    ] },
+    { version: "0.20.3", date: "2026-12-24", changes: [
+      ["Dark theme: empty checkboxes no longer look switched off, and selected words are readable while you write.", "ธีมมืด: ช่องทำเครื่องหมายที่ว่างไม่ดูเหมือนปิดใช้งาน และอ่านข้อความที่เลือกไว้ขณะเขียนได้ชัด"]
+    ] },
+    { version: "0.20.2", date: "2026-12-24", changes: [
+      ["Choose how often new mail is fetched: every minute, or every 5, 10 or 30 minutes (Settings → General).", "เลือกความถี่ในการดึงอีเมลใหม่ได้: ทุก 1, 5, 10 หรือ 30 นาที (การตั้งค่า → ทั่วไป)"],
+      ["The top bar shows the time of the last fetch.", "แถบด้านบนแสดงเวลาที่ดึงอีเมลล่าสุด"],
+      ["Small text is larger, and narrow windows and Windows contrast themes are easier to use.", "ตัวอักษรขนาดเล็กใหญ่ขึ้น และใช้งานในหน้าต่างแคบหรือธีมคอนทราสต์ของ Windows ได้ง่ายขึ้น"]
+    ] },
+    { version: "0.20.1", date: "2026-12-24", changes: [
+      ["A mail opens in one step, without a half-empty page in between.", "อีเมลเปิดขึ้นครบในครั้งเดียว ไม่มีหน้าที่ว่างครึ่งหนึ่งคั่นอยู่"],
+      ["Groups can hold up to 1,000 addresses, and you can paste a whole list at once.", "กลุ่มหนึ่งมีที่อยู่ได้ถึง 1,000 รายการ และวางทั้งรายการพร้อมกันได้"],
+      ["When the connection is lost, the app tries again every 60 seconds; Retry connects at once.", "เมื่อขาดการเชื่อมต่อ แอปจะลองใหม่ทุก 60 วินาที หรือกด ลองใหม่ เพื่อเชื่อมต่อทันที"],
+      ["The Update button shows how much has been downloaded.", "ปุ่มอัปเดตแสดงว่าดาวน์โหลดไปแล้วเท่าไร"]
+    ] },
+    { version: "0.20.0", date: "2026-12-24", changes: [
+      ["Lists, search and opening a mail are faster.", "รายการอีเมล การค้นหา และการเปิดอีเมลเร็วขึ้น"],
+      ["Settings opens at once, and the app quits at once.", "การตั้งค่าเปิดทันที และแอปปิดได้ทันที"],
+      ["Reply is the main button until a mail is answered. Mark unread is in the ⋮ menu.", "ตอบกลับ เป็นปุ่มหลักจนกว่าจะตอบอีเมล ส่วน ทำว่ายังไม่ได้อ่าน อยู่ในเมนู ⋮"]
+    ] },
+    { version: "0.19.1", date: "2026-12-23", changes: [
+      ["Text and background colours in the mail you write.", "ใส่สีตัวอักษรและสีพื้นหลังในอีเมลที่เขียนได้"],
+      ["Save draft keeps the mail with its files in Drafts on the mail server, to finish here, in the webmail, Outlook or on a phone.", "บันทึกร่าง เก็บอีเมลพร้อมไฟล์ไว้ในฉบับร่างบนเซิร์ฟเวอร์อีเมล เขียนต่อได้ที่นี่ ในเว็บเมล Outlook หรือบนโทรศัพท์"],
+      ["The app asks before it closes a mail you have written in.", "แอปจะถามก่อนปิดอีเมลที่คุณเขียนค้างไว้"]
+    ] },
+    { version: "0.19.0", date: "2026-12-23", changes: [
+      ["Forward several ticked conversations in one mail.", "ส่งต่อหลายบทสนทนาที่เลือกไว้ในอีเมลฉบับเดียวได้"],
+      ["Each list remembers the order you chose for it.", "แต่ละรายการจำลำดับที่คุณเลือกไว้"],
+      ["Click an attachment to preview it; Download saves it.", "คลิกไฟล์แนบเพื่อดูตัวอย่าง กด ดาวน์โหลด เพื่อบันทึกไฟล์"]
+    ] },
+    { version: "0.18.0", date: "2026-12-23", changes: [
+      ["Schedule send: the mail goes out at the time you choose, even when the app is closed.", "ตั้งเวลาส่ง: อีเมลจะส่งตามเวลาที่เลือก แม้ปิดแอปแล้ว"],
+      ["High contrast in Settings → Appearance.", "คอนทราสต์สูง ที่ การตั้งค่า → รูปลักษณ์"]
+    ] },
+    { version: "0.17.0", date: "2026-12-23", changes: [
+      ["Theme, language, text size and column widths are kept after a restart.", "ธีม ภาษา ขนาดตัวอักษร และความกว้างของคอลัมน์ยังอยู่เหมือนเดิมหลังเปิดแอปใหม่"],
+      ["More font sizes, and the signature is part of the mail while you write.", "มีขนาดตัวอักษรให้เลือกมากขึ้น และเห็นลายเซ็นในอีเมลขณะเขียน"],
+      ["Reply Templates is the new name of Saved replies.", "Saved replies เปลี่ยนชื่อเป็น เทมเพลตตอบกลับ"]
+    ] },
+    { version: "0.16.2", date: "2026-12-22", changes: [
+      ["Conversations that are in no folder are listed under Unfiled.", "บทสนทนาที่ไม่อยู่ในโฟลเดอร์ใดแสดงอยู่ใน ยังไม่จัดเก็บ"]
+    ] },
+    { version: "0.16.1", date: "2026-12-22", changes: [
+      ["Choose what a notification is about, what it shows, and whether it plays a sound.", "เลือกได้ว่าจะแจ้งเตือนเรื่องใด แสดงอะไร และเล่นเสียงหรือไม่"]
+    ] },
+    { version: "0.16.0", date: "2026-12-22", changes: [
+      ["Folders of your own, with folders inside them.", "สร้างโฟลเดอร์ของคุณเอง และโฟลเดอร์ย่อยข้างในได้"],
+      ["Keyboard shortcuts for the left hand. Press q for the list.", "แป้นพิมพ์ลัดสำหรับมือซ้าย กด q เพื่อดูรายการ"],
+      ["An email address clicked in a mail opens Compose mail.", "คลิกที่อยู่อีเมลในอีเมลเพื่อเปิดหน้าเขียนอีเมล"],
+      ["Hide the Groups, Folders or Tags section of the sidebar.", "ซ่อนส่วนกลุ่ม โฟลเดอร์ หรือแท็กในแถบด้านข้างได้"],
+      ["On a Mac, closing the window keeps the app running, so mail still arrives.", "บน Mac เมื่อปิดหน้าต่าง แอปยังทำงานอยู่และรับอีเมลต่อไป"]
+    ] },
+    { version: "0.15.0", date: "2026-12-22", changes: [
+      ["Sign me in automatically, on the sign-in page.", "เลือก เข้าสู่ระบบให้ฉันอัตโนมัติ ได้ที่หน้าเข้าสู่ระบบ"],
+      ["Customer support can be turned off, to use the app as a normal mail app.", "ปิดโหมดงานซัพพอร์ตลูกค้าเพื่อใช้เป็นแอปอีเมลทั่วไปได้"]
+    ] },
+    { version: "0.14.1", date: "2026-12-21", changes: [
+      ["Compose mail opens in a window of its own.", "หน้าเขียนอีเมลเปิดในหน้าต่างของตัวเอง"],
+      ["Right-click a picture in a mail to save it.", "คลิกขวาที่รูปภาพในอีเมลเพื่อบันทึก"]
+    ] },
+    { version: "0.14.0", date: "2026-12-21", changes: [
+      ["Show each mail in the list on one line or two, and choose the spacing of the sidebar.", "แสดงอีเมลในรายการแบบหนึ่งหรือสองบรรทัด และเลือกระยะห่างของแถบด้านข้างได้"],
+      ["The number of mails in the inbox is shown in the sidebar.", "แถบด้านข้างแสดงจำนวนอีเมลในกล่องจดหมายเข้า"]
+    ] },
+    { version: "0.13.1", date: "2026-12-21", changes: [
+      ["Two new starting groups: Area Waiting and Area Responded.", "เพิ่มกลุ่มเริ่มต้นสองกลุ่ม: Area Waiting และ Area Responded"]
+    ] },
+    { version: "0.13.0", date: "2026-12-21", changes: [
+      ["Search by dates, by group or by tag; recent searches and people appear under the search box.", "ค้นหาด้วยวันที่ กลุ่ม หรือแท็กได้ และแสดงคำค้นล่าสุดกับรายชื่อใต้ช่องค้นหา"],
+      ["Preview pictures and PDFs without downloading them.", "ดูตัวอย่างรูปภาพและ PDF ได้โดยไม่ต้องดาวน์โหลด"],
+      ["Settings is wider, with its sections in a list on the left.", "หน้าการตั้งค่ากว้างขึ้น และมีรายการหัวข้ออยู่ด้านซ้าย"]
+    ] },
+    { version: "0.12.5", date: "2026-12-21", changes: [
+      ["In a group, a mail without an answer shows as waiting, however old it is.", "ในกลุ่ม อีเมลที่ยังไม่มีคำตอบแสดงเป็นรอตอบกลับ ไม่ว่าจะเก่าแค่ไหน"]
+    ] },
+    { version: "0.12.4", date: "2026-12-21", changes: [
+      ["The waiting time counts from the client’s latest mail.", "เวลารอนับจากอีเมลล่าสุดของลูกค้า"],
+      ["Groups look only at who sent the mail.", "กลุ่มดูเฉพาะผู้ส่งอีเมล"]
+    ] },
+    { version: "0.12.3", date: "2026-12-21", changes: [
+      ["New versions are found within half an hour.", "พบเวอร์ชันใหม่ภายในครึ่งชั่วโมง"]
+    ] },
+    { version: "0.12.2", date: "2026-12-21", changes: [
+      ["Conversations read newest first, and the reply box opens at the top.", "บทสนทนาเรียงจากใหม่ไปเก่า และช่องตอบกลับเปิดที่ด้านบน"]
+    ] },
+    { version: "0.12.1", date: "2026-12-21", changes: [
+      ["On a Mac, the app asks for your password less often after an update.", "บน Mac แอปถามรหัสผ่านน้อยลงหลังอัปเดต"]
+    ] },
+    { version: "0.12.0", date: "2026-12-21", changes: [
+      ["Update the app with one click, and stay signed in.", "อัปเดตแอปได้ในคลิกเดียว และยังอยู่ในระบบ"],
+      ["Groups can show only mail that waits for a reply, or only mail that is answered.", "กลุ่มแสดงเฉพาะอีเมลที่รอตอบกลับ หรือเฉพาะอีเมลที่ตอบแล้วได้"]
+    ] }
+  ];
 
   // public/js/update.js
   var CHECK_AFTER_MS = 1e4;
@@ -4145,6 +5666,23 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     }, CHECK_EVERY_MS);
     return button;
   }
+  function showChangelog(current2) {
+    const thai = lang() === "th" ? 1 : 0;
+    const day = (date) => (/* @__PURE__ */ new Date(`${date}T00:00`)).toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" });
+    openDialog({
+      title: t("Changelog"),
+      wide: true,
+      kind: "changelog",
+      tools: [],
+      body: h("div", { class: "changelog-list", tabindex: "0", autofocus: true, role: "region", "aria-label": t("Changelog") }, CHANGELOG.map(({ version, date, changes }) => h(
+        "section",
+        {},
+        h("h3", {}, t("Version {version}", { version }), version === current2 && h("span", { class: "this-version" }, t("This version"))),
+        h("time", { datetime: date }, day(date)),
+        h("ul", {}, changes.map((texts) => h("li", {}, texts[thai])))
+      )))
+    });
+  }
   function versionSection(current2) {
     let info = {};
     const status = h("p", { class: "hint update-status", role: "status" });
@@ -4174,7 +5712,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       h("legend", {}, t("Version")),
       h("p", {}, t("eUnite Inbox {version}", { version: current2 })),
       status,
-      h("div", { class: "backup-row" }, install, checkButton, notes),
+      h("div", { class: "backup-row" }, install, checkButton, h("button", { type: "button", "aria-haspopup": "dialog", onclick: () => showChangelog(current2) }, t("View changelog")), notes),
       h("p", { class: "hint" }, t("New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in."))
     );
   }
@@ -4412,17 +5950,17 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       )
     );
   }
-  function notificationsSection(plain2) {
+  function notificationsSection(plain3) {
     const fields = {};
     const box = (name, label) => {
       fields[name] = h("input", { type: "checkbox", id: `notify-${name}`, checked: notifyPref(name) === "on" });
       return h("label", { class: "check-line", for: `notify-${name}` }, fields[name], label);
     };
-    const pick = (name, label, options2) => {
+    const pick2 = (name, label, options2) => {
       fields[name] = h("select", { id: `notify-${name}` }, options2.map(([value, text]) => h("option", { value, selected: notifyPref(name) === value }, text)));
       return h("div", {}, h("label", { for: `notify-${name}` }, label), fields[name]);
     };
-    const enabled = box("enabled", plain2 ? t("Tell me when new mail arrives") : t("Tell me when new mail is waiting for a reply"));
+    const enabled = box("enabled", plain3 ? t("Tell me when new mail arrives") : t("Tell me when new mail is waiting for a reply"));
     const problem = h("p", { class: "problem", role: "status" });
     const test = h("button", { type: "button", onclick: async () => {
       if (typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission();
@@ -4436,8 +5974,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       h(
         "div",
         { class: "appearance-row" },
-        !plain2 && pick("about", t("Notify me about"), [["all", t("New and Waiting for Respond")], ["new", t("New only")]]),
-        pick("detail", t("A notice shows"), [["full", t("Sender and subject")], ["sender", t("Sender only")], ["none", t("No details")]])
+        !plain3 && pick2("about", t("Notify me about"), [["all", t("New and Waiting for Respond")], ["new", t("New only")]]),
+        pick2("detail", t("A notice shows"), [["full", t("Sender and subject")], ["sender", t("Sender only")], ["none", t("No details")]])
       ),
       box("sound", t("Play a sound")),
       box("focused", t("Also when this window is in front")),
@@ -4456,7 +5994,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           "fieldset",
           { class: "notify-settings" },
           h("legend", {}, MAC ? t("Dock icon") : t("Taskbar icon")),
-          box("badge", plain2 ? t("Show the number of unread conversations") : t("Show the number of conversations waiting for a reply")),
+          box("badge", plain3 ? t("Show the number of unread conversations") : t("Show the number of conversations waiting for a reply")),
           h("p", { class: "hint" }, t("Saved on this computer only."))
         )
       ],
@@ -4543,8 +6081,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const every = (session.pollSeconds ?? 60) / 60;
     const fetchEvery = h("select", { id: "fetch-every" }, [.../* @__PURE__ */ new Set([...FETCH_MINUTES, every])].sort((a, b) => a - b).map((n) => h("option", { value: String(n), selected: n === every }, t("Every {n} minutes", { n }))));
     const support = h("input", { type: "checkbox", id: "support-mode", checked: supportMode() });
-    const plain2 = !supportMode();
-    const notifications = notificationsSection(plain2);
+    const plain3 = !supportMode();
+    const notifications = notificationsSection(plain3);
     openDialog({
       title: t("Settings"),
       kind: "settings",
@@ -4625,12 +6163,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
             "fieldset",
             { class: "notify-settings" },
             h("legend", {}, t("Groups")),
-            !plain2 && h("label", { for: "group-count" }, t("Number next to each group")),
-            !plain2 && select("group-count", "groupCount", [["all", t("All conversations")], ["waiting", t("Waiting for a reply (New and Waiting for Respond)")]]),
+            !plain3 && h("label", { for: "group-count" }, t("Number next to each group")),
+            !plain3 && select("group-count", "groupCount", [["all", t("All conversations")], ["waiting", t("Waiting for a reply (New and Waiting for Respond)")]]),
             h("p", { class: "hint" }, t("Groups show every conversation with a client’s domain or address. Make and change them with + next to Groups in the sidebar. Saved on this computer only."))
           )
         ] },
-        !plain2 && { id: "sorting", label: t("Sorting"), icon: "inbox", content: [rulesSection(session)] },
+        !plain3 && { id: "sorting", label: t("Sorting"), icon: "inbox", content: [rulesSection(session)] },
         { id: "writing", label: t("Writing"), icon: "compose", content: [
           h(
             "fieldset",
@@ -4795,15 +6333,15 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var quoteValue = (value) => /\s/.test(value) ? `"${value.replace(/"/g, "")}"` : value.replace(/"/g, "");
   function readQuery(text) {
     const fields = { words: [], from: "", to: "", subject: "", since: "", until: "", in: "", group: "", tag: "", attachment: false, unread: false };
-    for (const [whole, key, quoted, plain2] of String(text ?? "").matchAll(TOKENS)) {
-      const value = quoted ?? plain2 ?? "";
+    for (const [whole2, key, quoted, plain3] of String(text ?? "").matchAll(TOKENS)) {
+      const value = quoted ?? plain3 ?? "";
       const name = key?.toLowerCase();
       const [since, until] = value.includes("..") ? value.split("..") : [value, value];
       if (["from", "to", "subject", ...SCOPES].includes(name)) fields[name] = value;
       else if (name === "has" && /^attach/i.test(value)) fields.attachment = true;
       else if (name === "is" && value.toLowerCase() === "unread") fields.unread = true;
       else if (name === "date" && (!since || ISO_DAY.test(since)) && (!until || ISO_DAY.test(until)) && (since || until)) Object.assign(fields, { since, until });
-      else fields.words.push(whole);
+      else fields.words.push(whole2);
     }
     return { ...fields, words: fields.words.join(" ") };
   }
@@ -4824,7 +6362,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const { in: category, group, tag } = readQuery(text);
     return category || group || tag ? { in: category, group, tag } : null;
   }
-  var withoutScope = (text) => [...String(text ?? "").matchAll(TOKENS)].filter(([, key]) => !SCOPES.includes(key?.toLowerCase())).map(([whole]) => whole).join(" ");
+  var withoutScope = (text) => [...String(text ?? "").matchAll(TOKENS)].filter(([, key]) => !SCOPES.includes(key?.toLowerCase())).map(([whole2]) => whole2).join(" ");
   function openSearchOptions(anchor, alignTo, current2, lists, search) {
     const fields = readQuery(current2);
     const field = (id, label, value, type = "text") => {
@@ -4951,7 +6489,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       "aria-selected": String(i === active),
       onmousedown: (e) => {
         e.preventDefault();
-        if (!e.target.closest(".recent-remove")) pick(item);
+        if (!e.target.closest(".recent-remove")) pick2(item);
       }
     }, content);
     const draw = () => {
@@ -5014,7 +6552,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       save(account, load(account).filter((q) => q !== query));
       open();
     }
-    function pick(item) {
+    function pick2(item) {
       const query = item.person ? `from:${item.person.address}` : item.query;
       input.value = query;
       close();
@@ -5043,7 +6581,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
         draw();
       } else if (e.key === "Enter" && active >= 0) {
         e.preventDefault();
-        pick(items[active]);
+        pick2(items[active]);
       } else if (e.key === "Delete" && active >= 0 && items[active].query !== void 0) {
         e.preventDefault();
         remove(items[active].query);
@@ -5070,7 +6608,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   }, { capture: true, passive: true });
 
   // public/js/state.js
-  var PAGE = 100;
+  var PAGE2 = 100;
   var NO_FILTERS = { unread: false, attachments: false, reverse: false };
   var SUPPORT2 = supportMode();
   var HOME = SUPPORT2 ? "new" : "all";
@@ -5080,7 +6618,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     settings: null,
     // from /api/session
     events: null,
-    state: { category: HOME, tag: null, group: null, folder: null, filed: null, open: null, query: "", limit: PAGE, filters: NO_FILTERS },
+    state: { category: HOME, tag: null, group: null, folder: null, filed: null, open: null, query: "", limit: PAGE2, filters: NO_FILTERS },
     folders: [],
     // the mail server's folders, from /api/folders
     foldersLoaded: false,
@@ -5127,7 +6665,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     return { category, tag: null, group: null, folder: null, query: "", open: openFrom(rest[0]) };
   }
   var base = () => app.state.category === "search" ? `#/search/${encodeURIComponent(app.state.query)}` : app.state.category === "tag" ? `#/tag/${app.state.tag}` : app.state.category === "group" ? `#/group/${app.state.group}` : app.state.category === "filed" ? `#/my-folder/${app.state.filed}` : app.state.category === "folder" ? `#/folder/${encodeURIComponent(app.state.folder)}` : `#/${app.state.category}`;
-  var viewOf = (key) => CATEGORIES2[key] ?? (key === "snoozed" ? SNOOZED2 : key === "scheduled" ? SCHEDULED : ALL_MAIL);
+  var viewOf = (key) => CATEGORIES2[key] ?? (key === "snoozed" ? SNOOZED2 : key === "scheduled" ? SCHEDULED2 : ALL_MAIL);
   var folderRole = () => app.folders.find((f) => f.path === app.state.folder)?.role ?? null;
   var folderName = (f) => FOLDER_ROLES[f.role] ?? f.path.split(f.delimiter || "/").join(" / ");
   var sameOpen = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -5295,8 +6833,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       for (const part of line.split(/[,;]/)) {
         const words3 = part.split(/[\s<>()[\]"]+/).map((w) => w.replace(/^mailto:/i, "").replace(/\.+$/, "")).filter(Boolean);
         const addresses = words3.filter((w) => w.includes("@"));
-        const domains = words3.every((w) => member(w.toLowerCase())) ? words3 : [words3.join(" ")];
-        for (const word of addresses.length ? addresses : domains) {
+        const domains2 = words3.every((w) => member(w.toLowerCase())) ? words3 : [words3.join(" ")];
+        for (const word of addresses.length ? addresses : domains2) {
           const found = member(word.toLowerCase());
           if (found) members.add(found);
           else if (addresses.length || !hasAddress) wrong.add(word);
@@ -5767,7 +7305,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var STRIP = "eunite-inbox-pdf-thumbnails";
   var library = null;
   function pdfjs() {
-    library ??= import(`${BASE}pdf.min.mjs`).then((lib) => {
+    library ??= source.library("vendor/pdfjs/pdf.min.mjs").then((lib) => {
       lib.GlobalWorkerOptions.workerSrc = `${BASE}pdf.worker.min.mjs`;
       return lib;
     }).catch((error) => {
@@ -6019,8 +7557,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   var ZOOMS2 = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
   var PIECE = 200;
   var PATIENCE_MS = 2e4;
-  function inkOn(fill3) {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(fill3.slice(i, i + 2), 16) / 255).map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  function inkOn(fill4) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(fill4.slice(i, i + 2), 16) / 255).map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000" : "#fff";
   }
   function sheetViewer(url, name, onText = null) {
@@ -6158,7 +7696,11 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       try {
         const file = await fetchFile(url);
         if (closed) return;
-        worker = new Worker(new URL("js/sheet-worker.js", document.baseURI), { type: "module" });
+        worker = await source.sheetWorker();
+        if (closed) {
+          worker.terminate();
+          return;
+        }
         const { names, text } = await ask({ file, table: onText && (name.replace(/\.[^.]+$/, "") || name) }, [file]);
         if (closed) return;
         onText?.(text);
@@ -6182,12 +7724,12 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
   // public/js/document-viewer.js
   var ZOOMS3 = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
   var HTML = "http://www.w3.org/1999/xhtml";
-  var TAGS2 = {
+  var TAGS3 = {
     [HTML]: "a article br col colgroup div footer header img li ol p section span style sub sup table tbody td th tr ul wbr",
     "http://www.w3.org/2000/svg": "svg g rect ellipse line image foreignObject",
     "http://www.w3.org/1998/Math/MathML": "math mfrac mi mn mo mover mroot mrow ms mspace msqrt mstyle msub msubsup msup mtable mtd mtext mtr munder munderover"
   };
-  var ALLOWED = Object.fromEntries(Object.entries(TAGS2).map(([ns, tags2]) => [ns, new Set(tags2.split(" "))]));
+  var ALLOWED = Object.fromEntries(Object.entries(TAGS3).map(([ns, tags2]) => [ns, new Set(tags2.split(" "))]));
   var PROPERTIES = /* @__PURE__ */ new Set(["colSpan", "rowSpan", "id", "lang", "title"]);
   var library2 = null;
   var withFallback = (css) => css.replace(/(font-family\s*:\s*)([^;}]+)/gi, "$1$2, system-ui, sans-serif");
@@ -6258,7 +7800,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     const resizer2 = new ResizeObserver(show);
     (async () => {
       try {
-        library2 ??= import(new URL("vendor/office/docx.mjs", document.baseURI).href).catch((error) => {
+        library2 ??= source.library("vendor/office/docx.mjs").catch((error) => {
           library2 = null;
           throw error;
         });
@@ -6561,8 +8103,76 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     };
   }
 
+  // public/js/full-screen.js
+  function showCaret(area) {
+    const selection = getSelection();
+    if (!selection.rangeCount || !area.contains(selection.focusNode)) return;
+    const range = document.createRange();
+    range.setStart(selection.focusNode, selection.focusOffset);
+    const node = selection.focusNode;
+    const line = range.getClientRects()[0] ?? (node.childNodes[selection.focusOffset] ?? node).getBoundingClientRect?.();
+    if (!line) return;
+    const box = area.getBoundingClientRect();
+    const zoom = parseFloat(getComputedStyle(area).zoom) || 1;
+    if (line.bottom > box.bottom) area.scrollTop += (line.bottom - box.bottom) / zoom + 16;
+    else if (line.top < box.top) area.scrollTop -= (box.top - line.top) / zoom + 16;
+  }
+  function fullScreen(dialog, { area, inThread = false }) {
+    let on = false;
+    let scrolled = 0;
+    const button = h("button", { type: "button", class: "icon-button small full-screen", onmousedown: (e) => e.preventDefault(), onclick: () => set(!on) });
+    const draw = () => {
+      const label = on ? t("Exit full screen") : t("Full screen");
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.replaceChildren(icon(on ? "fullscreen-exit" : "fullscreen"));
+    };
+    function set(next) {
+      if (next === on) return;
+      on = next;
+      if (inThread) turn();
+      else dialog.classList.toggle("full", on);
+      draw();
+      showCaret(area);
+    }
+    function turn() {
+      const focused = document.activeElement;
+      const selection = getSelection();
+      const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+      const pane = dialog.closest(".reading");
+      if (on && pane) scrolled = pane.scrollTop;
+      dialog.classList.toggle("full", on);
+      if (on) dialog.showModal();
+      else if (dialog.open) dialog.close();
+      if (dialog.contains(focused)) focused.focus({ preventScroll: true });
+      else if (on) area.focus({ preventScroll: true });
+      if (focused === area && area.contains(anchorNode) && area.contains(focusNode)) selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+      if (!on && pane) pane.scrollTop = scrolled;
+    }
+    dialog.addEventListener("keydown", (e) => {
+      if (!on || e.key !== "Escape" || e.defaultPrevented || e.isComposing || dialog.querySelector(".popover:not([data-leaving])")) return;
+      e.preventDefault();
+      set(false);
+    });
+    if (inThread) {
+      dialog.addEventListener("cancel", (e) => {
+        if (e.target === dialog) {
+          e.preventDefault();
+          set(false);
+        }
+      });
+      dialog.addEventListener("close", () => {
+        if (!dialog.open) set(false);
+      });
+    }
+    draw();
+    return { button, set, get on() {
+      return on;
+    } };
+  }
+
   // public/js/thread.js
-  var DAY5 = 864e5;
+  var DAY6 = 864e5;
   var IMAGE_TYPE = /^data:(image\/(?:png|jpe?g|gif|webp));base64,/i;
   function pictureMenu(frame, event, img) {
     const src = img.getAttribute("src") || "";
@@ -6577,8 +8187,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     anchor.style.top = `${box.top + event.clientY * zoom}px`;
     document.body.append(anchor);
     const save2 = () => {
-      const bytes = Uint8Array.from(atob(src.slice(src.indexOf(",") + 1)), (c) => c.charCodeAt(0));
-      const blob = new Blob([bytes], { type: inline2[1] });
+      const bytes2 = Uint8Array.from(atob(src.slice(src.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+      const blob = new Blob([bytes2], { type: inline2[1] });
       const url = URL.createObjectURL(blob);
       const name = (img.getAttribute("alt") || img.getAttribute("title") || t("Picture")).replace(/[\\/:*?"<>|\s]+/g, " ").trim().slice(0, 60) || t("Picture");
       const ext = inline2[1].split("/")[1].replace("jpeg", "jpg");
@@ -6611,7 +8221,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     if (c.status === "waiting") return t("{who} has waited {time} for a reply.", { who, time });
     if (c.status === "snoozed") return t("Snoozed until {when}. It comes back to Waiting then, or sooner if {who} writes.", { when: wakeText(c.since), who });
     if (c.status === "responded") {
-      const left = Math.max(1, Math.ceil(autoDoneDays - ago / DAY5));
+      const left = Math.max(1, Math.ceil(autoDoneDays - ago / DAY6));
       return t("Answered {time} ago. Moves to Done in {n} days unless {who} writes again.", { time, n: left, who });
     }
     if (c.status === "done" && c.reason === "history") return t("Older mail from before you started using eUnite Inbox. Reopen it if it still needs a reply.");
@@ -6632,6 +8242,8 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     #patterns = null;
     #messages = /* @__PURE__ */ new Map();
     #composer = null;
+    #full = null;
+    // the reply box over the whole window
     constructor({ settings, onMove, onBack, onSent, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, onScheduled, onScheduledAction, onSaved, onContinue, role = null }) {
       Object.assign(this, { settings, onMove, onBack, onSent, onScheduled, onScheduledAction, onSaved, onContinue, tagById: tagById2, onPickTags, onSetTags, onUnread, onAction, onMailto, userFolder, onPickFolder, role });
       this.title = h("h1", { tabindex: "-1" });
@@ -6777,7 +8389,9 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
       return !!message;
     }
     #offerAnswer() {
+      this.exitFullScreen();
       this.#composer = null;
+      this.#full = null;
       this.composeArea.replaceChildren();
       this.composeArea.hidden = true;
       this.answerArea.hidden = false;
@@ -6794,6 +8408,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
     get writing() {
       return this.#composer;
     }
+    /** Puts the reply box back into the conversation. */
+    exitFullScreen() {
+      this.#full?.set(false);
+    }
     /** Starts a reply (kind 'reply' or 'all') or a forward, to `message` or to the latest client mail, unless one is being written. */
     write(kind, message = null) {
       if (this.data && !this.#composer) this.#write(kind, message);
@@ -6808,6 +8426,7 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           maxBytes: this.settings.maxAttachmentBytes,
           canFinish: !!this.data.status,
           canSchedule: this.settings.canSchedule,
+          onHold: () => this.exitFullScreen(),
           onCancel: () => {
             this.#offerAnswer();
             this.answerArea.querySelector("button").focus();
@@ -6826,7 +8445,10 @@ ${original.m.detail.text.split("\n").map((l) => `> ${l}`).join("\n")}`;
           }
         });
         this.answerArea.hidden = true;
-        this.composeArea.replaceChildren(this.#composer.element);
+        const box = h("dialog", { class: "reply-box", "aria-labelledby": "reply-title" });
+        this.#full = fullScreen(box, { area: this.#composer.area, inThread: true });
+        box.append(h("header", { class: "compose-head" }, h("h2", { id: "reply-title" }, { reply: t("Reply"), all: t("Reply all"), forward: t("Forward") }[kind]), this.#full.button), this.#composer.element);
+        this.composeArea.replaceChildren(box);
         this.composeArea.hidden = false;
         this.#composer.element.scrollIntoView({ block: "start" });
         this.#composer.focus();
@@ -7154,7 +8776,7 @@ ${rhythm}` : rhythm;
     app.state.open = null;
     app.thread = null;
     app.ui.shell.classList.remove("is-reading");
-    fill2(placeholder(t("Choose a conversation to read it.")));
+    fill3(placeholder(t("Choose a conversation to read it.")));
     drawSelection();
   }
   function scheduledNow({ id, at: at2, warnings, conversationId = null }) {
@@ -7216,7 +8838,7 @@ ${rhythm}` : rhythm;
   var placeholder = (text) => h("p", { class: "placeholder" }, text);
   var pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   var PATIENCE_MS2 = 1e3;
-  function fill2(content) {
+  function fill3(content) {
     app.ui.reading.removeAttribute("aria-busy");
     app.ui.reading.replaceChildren(content);
   }
@@ -7235,15 +8857,16 @@ ${rhythm}` : rhythm;
   }
   async function showOpen() {
     mailChanged();
+    app.thread?.exitFullScreen();
     app.thread = null;
     const { open } = app.state;
     if (!open) {
       closeNewMail();
-      fill2(placeholder(t("Choose a conversation to read it.")));
+      fill3(placeholder(t("Choose a conversation to read it.")));
       return;
     }
     if (open.compose) {
-      fill2(placeholder(t("Choose a conversation to read it.")));
+      fill3(placeholder(t("Choose a conversation to read it.")));
       showNewMail();
       return;
     }
@@ -7256,7 +8879,7 @@ ${rhythm}` : rhythm;
     else el.inert = true;
     reading.setAttribute("aria-busy", "true");
     const slow = setTimeout(() => {
-      if (current2()) fill2(placeholder(t("Loading…")));
+      if (current2()) fill3(placeholder(t("Loading…")));
     }, PATIENCE_MS2);
     try {
       const data = open.id ? await api("GET", `conversations/${open.id}`) : await loadSingle(open);
@@ -7273,7 +8896,7 @@ ${rhythm}` : rhythm;
       if (toResume && toResume.conversationId === open.id) view.resumeReply(toResume.key);
       toResume = null;
     } catch (error) {
-      if (current2()) fill2(h("div", { class: "placeholder" }, h("p", {}, error.message), h("button", { type: "button", onclick: () => go(base()) }, t("Back to list"))));
+      if (current2()) fill3(h("div", { class: "placeholder" }, h("p", {}, error.message), h("button", { type: "button", onclick: () => go(base()) }, t("Back to list"))));
     } finally {
       clearTimeout(slow);
     }
@@ -7315,6 +8938,7 @@ ${rhythm}` : rhythm;
         draftSaved(result);
       },
       ...prefill && { ...prefill, draft: (prefill.draft ?? `new:${prefill.to.join(",").toLowerCase()}`).slice(0, 500), label: prefill.title },
+      onHold: () => full.set(false),
       onCancel: () => {
         finish(prefill ? null : base());
         prefill?.onDiscard?.();
@@ -7329,9 +8953,9 @@ ${rhythm}` : rhythm;
       }
     });
     const titleId = "compose-title";
-    const dialog = h(
-      "dialog",
-      { class: "dialog compose-dialog", "aria-labelledby": titleId },
+    const dialog = h("dialog", { class: "dialog compose-dialog", "aria-labelledby": titleId });
+    const full = fullScreen(dialog, { area: form.area });
+    dialog.append(
       h(
         "div",
         { class: "dialog-form" },
@@ -7339,7 +8963,8 @@ ${rhythm}` : rhythm;
           "header",
           { class: "compose-head" },
           h("h2", { id: titleId }, prefill?.title ?? t("Compose mail")),
-          h("button", { type: "button", class: "icon-button small", title: t("Close"), "aria-label": t("Close"), onclick: () => close() }, icon("close"))
+          full.button,
+          h("button", { type: "button", class: "icon-button small compose-close", title: t("Close"), "aria-label": t("Close"), onclick: () => close() }, icon("close"))
         ),
         form.element
       )
@@ -7552,9 +9177,9 @@ ${rhythm}` : rhythm;
   async function mailAction(kind, data) {
     const to = { delete: "trash", spam: "junk", notspam: "inbox", restore: "inbox", forever: "delete" }[kind];
     if (to === "delete" && !await confirmForever()) return;
-    const whole = !!data.status;
-    if (!await moveMail(whole ? { ids: [data.id] } : { items: data.messages.map((m) => ({ folder: m.folder, uid: m.uid })) }, to)) return;
-    if (whole && app.state.category !== "folder") openNext(data.id);
+    const whole2 = !!data.status;
+    if (!await moveMail(whole2 ? { ids: [data.id] } : { items: data.messages.map((m) => ({ folder: m.folder, uid: m.uid })) }, to)) return;
+    if (whole2 && app.state.category !== "folder") openNext(data.id);
     else {
       go(base());
       refresh();
@@ -7804,7 +9429,7 @@ ${rhythm}` : rhythm;
     const focused = active?.getAttribute("href");
     const focusedButton = active?.dataset.focus;
     const filtered = app.state.filters.unread || app.state.filters.attachments;
-    const empty = category === "scheduled" ? SCHEDULED.empty : searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "filed" ? app.state.filed ? t("No conversation is in this folder yet. Open one and choose Folder, or drag it here.") : t("Every conversation is in a folder.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : group?.keywords?.length ? app.list.keywordsPending ? t("No conversation found yet.") : t("No conversation fits the keywords of this group. Edit the group to change them.") : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
+    const empty = category === "scheduled" ? SCHEDULED2.empty : searching ? t("No conversation matches. Try a different word, a name or an email address.") : inFolder ? t("This folder is empty.") : filtered ? t("No conversation here matches the filters.") : category === "filed" ? app.state.filed ? t("No conversation is in this folder yet. Open one and choose Folder, or drag it here.") : t("Every conversation is in a folder.") : category === "tag" ? t("No conversation has this tag. Open a conversation and choose Tags to add it.") : category === "group" && groupFilterName(group ?? {}) ? t("No conversation in this group matches its filter, “{filter}”, right now. Edit the group to change the filter.", { filter: groupFilterName(group) }) : group?.keywords?.length ? app.list.keywordsPending ? t("No conversation found yet.") : t("No conversation fits the keywords of this group. Edit the group to change them.") : category === "group" ? t("No conversation with these domains or addresses yet. Edit the group to add more.") : viewOf(category).empty;
     const rows = category === "scheduled" ? app.scheduled.items.map((m) => scheduledRow(m, /^\d+$/.test(m.id) && `${base()}/m/${m.id}`, scheduledAction)) : app.list.items.map(inFolder ? folderRow : conversationRow);
     if (searching) {
       if (app.list.server === null) rows.push(h("li", { class: "section-head", role: "status" }, t("Searching the mail text on the mail server…")));
@@ -7825,7 +9450,7 @@ ${rhythm}` : rhythm;
       app.state.limit = app.list.items.length + FOLDER_PAGE;
       loadList();
     } : () => {
-      app.state.limit += PAGE;
+      app.state.limit += PAGE2;
       loadList();
     };
     app.ui.more.replaceChildren(
@@ -7847,9 +9472,9 @@ ${rhythm}` : rhythm;
     );
     const chips = c.tags.filter((id) => !(app.state.category === "tag" && id === app.state.tag)).map(tagById).filter(Boolean).map((tg) => tagChip(tg));
     const where = ["tag", "group", "all", "search"].includes(app.state.category) && c.status !== "waiting" && SUPPORT2 && h("span", { class: "badge" }, viewOf(c.status).short);
-    const pick = h("input", { type: "checkbox", class: "pick", "aria-label": t("Select {subject}", { subject: subjectOf(c.subject) }), onclick: (e) => tick2(e, c) });
+    const pick2 = h("input", { type: "checkbox", class: "pick", "aria-label": t("Select {subject}", { subject: subjectOf(c.subject) }), onclick: (e) => tick2(e, c) });
     const when = !SUPPORT2 ? h("time", {}, shortDate(c.lastAt)) : c.status === "snoozed" ? h("time", { class: "wake", title: t("Comes back") }, wakeText(c.since)) : !unanswered(c.status) && h("time", {}, shortDate(c.lastAt));
-    return h("li", { "data-id": c.id }, pick, h(
+    return h("li", { "data-id": c.id }, pick2, h(
       "a",
       { href: `${base()}/${c.id}`, class: `row${c.unread ? " unread" : ""}`, draggable: "true", ondragstart: (e) => startDrag(e, latest(c)), ondragend: endDrag },
       h(
@@ -7928,7 +9553,7 @@ ${rhythm}` : rhythm;
       onclick: () => {
         if (key === "reverse") keepOrder(app.settings.email, shown, oldestFirst ? "newest" : "oldest");
         app.state.filters = { ...filters, [key]: !filters[key] };
-        app.state.limit = PAGE;
+        app.state.limit = PAGE2;
         loadList();
       }
     }, label);
@@ -8647,7 +10272,7 @@ ${rhythm}` : rhythm;
     }
     app.shownAddress = location.hash || location.pathname;
     if (next.category === "search" && next.query !== app.state.query) rememberSearch(app.settings.email, next.query);
-    app.state = { ...next, limit: listChanged ? PAGE : app.state.limit, filters: listChanged ? { ...NO_FILTERS, reverse: isReversed(app.settings.email, listKey(next)) } : app.state.filters };
+    app.state = { ...next, limit: listChanged ? PAGE2 : app.state.limit, filters: listChanged ? { ...NO_FILTERS, reverse: isReversed(app.settings.email, listKey(next)) } : app.state.filters };
     app.ui.shell.classList.toggle("is-reading", !!app.state.open);
     app.ui.search.value = app.state.query;
     for (const [key, { element }] of Object.entries(app.ui.links)) {
@@ -8800,8 +10425,8 @@ ${rules.allMail}` : ALL_MAIL.name, onclick: closeDrawer }, icon("all"), h("span"
     if (SUPPORT2) links.snoozed = { count: h("span", { class: "count" }), element: h("a", { href: "#/snoozed", class: "nav-item small-item", title: `${SNOOZED2.name}
 ${rules.snoozed}`, onclick: closeDrawer }, icon("snooze"), h("span", { class: "nav-label" }, SNOOZED2.name)) };
     if (app.settings.canSchedule) links.scheduled = { count: h("span", { class: "count" }), element: null };
-    if (links.scheduled) links.scheduled.element = h("a", { href: "#/scheduled", class: "nav-item small-item", title: `${SCHEDULED.name}
-${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawer }, icon("schedule"), h("span", { class: "nav-label" }, SCHEDULED.name), links.scheduled.count);
+    if (links.scheduled) links.scheduled.element = h("a", { href: "#/scheduled", class: "nav-item small-item", title: `${SCHEDULED2.name}
+${t("Mails the mail server sends at the time you chose.")}`, onclick: closeDrawer }, icon("schedule"), h("span", { class: "nav-label" }, SCHEDULED2.name), links.scheduled.count);
     const search = h("input", { type: "search", name: "q", placeholder: t("Search all mail"), "aria-label": t("Search all mail"), minlength: "2", title: t("Words, names, addresses or a date (17 Dec, 17/12/2026, 1/12/2026 - 17/12/2026), or filters: from: to: subject: date:2026-12-01..2026-12-17 has:attachment is:unread tag: in:waiting") });
     const initial = (app.settings.name || app.settings.email).trim().charAt(0).toUpperCase();
     app.ui = {

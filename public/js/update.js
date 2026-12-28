@@ -2,7 +2,9 @@
 // One click downloads it, saves open drafts, and the app restarts into it still signed in.
 import { h, api, toast, spinner } from './util.js';
 import { flushDrafts } from './composer.js';
-import { t, serverText } from './i18n.js';
+import { openDialog } from './ui.js';
+import { t, serverText, lang, dateLocale } from './i18n.js';
+import { CHANGELOG } from './changelog.js';
 
 const CHECK_AFTER_MS = 10_000;
 const PROGRESS_EVERY_MS = 400;
@@ -68,6 +70,19 @@ export function updateButton() {
   return button;
 }
 
+/** View changelog: every version and what changed in it, newest first; it opens over Settings. */
+function showChangelog(current) {
+  const thai = lang() === 'th' ? 1 : 0;
+  const day = (date) => new Date(`${date}T00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+  openDialog({
+    title: t('Changelog'), wide: true, kind: 'changelog', tools: [],
+    body: h('div', { class: 'changelog-list', tabindex: '0', autofocus: true, role: 'region', 'aria-label': t('Changelog') }, CHANGELOG.map(({ version, date, changes }) => h('section', {},
+      h('h3', {}, t('Version {version}', { version }), version === current && h('span', { class: 'this-version' }, t('This version'))),
+      h('time', { datetime: date }, day(date)),
+      h('ul', {}, changes.map((texts) => h('li', {}, texts[thai])))))),
+  });
+}
+
 /** Settings → Version, shown at once with this app's version; what GitHub says follows. Not on a shared server, which updates on its own schedule. */
 export function versionSection(current) {
   let info = {};
@@ -96,6 +111,6 @@ export function versionSection(current) {
   check(); // opening Settings asks GitHub, never an old answer
   return h('fieldset', { class: 'notify-settings version-settings' }, h('legend', {}, t('Version')),
     h('p', {}, t('eUnite Inbox {version}', { version: current })), status,
-    h('div', { class: 'backup-row' }, install, checkButton, notes),
+    h('div', { class: 'backup-row' }, install, checkButton, h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => showChangelog(current) }, t('View changelog')), notes),
     h('p', { class: 'hint' }, t('New versions come from eUnite’s page on GitHub. Updating keeps your mail, tags, drafts and settings, and you stay signed in.')));
 }
