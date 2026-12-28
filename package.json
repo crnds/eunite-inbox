@@ -1,7 +1,7 @@
 {
   "name": "eunite-inbox",
   "productName": "eUnite Inbox",
-  "version": "0.23.2",
+  "version": "0.24.0",
   "private": true,
   "description": "Web mail client for client support that sorts conversations by reply status",
   "author": "eUnite",
@@ -67,6 +67,7 @@
       "public/**",
       "!public/demo.html",
       "!public/js/demo.bundle.js",
+      "!public/js/demo.viewers.js",
       "!public/css/demo.css"
     ],
     "win": {
