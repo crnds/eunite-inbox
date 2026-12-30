@@ -4,6 +4,10 @@
 
 /** @type {{ version: string, date: string, changes: [english: string, thai: string][] }[]} */
 export const CHANGELOG = [
+  { version: '0.24.2', date: '2026-12-30', changes: [
+    ['In rare cases a new mail did not appear in New and the other lists, only in the Inbox folder. This is fixed.', 'แก้ไขปัญหาที่เกิดขึ้นได้ยาก ซึ่งอีเมลใหม่ไม่แสดงใน ใหม่ และรายการอื่น แต่แสดงเฉพาะในโฟลเดอร์กล่องจดหมายเข้า'],
+    ['A group with keywords no longer says that it is still looking in older mail when one of your folders is empty.', 'กลุ่มที่มีคำสำคัญไม่แสดงข้อความว่ากำลังค้นหาในอีเมลเก่าค้างไว้ เมื่อมีโฟลเดอร์ที่ว่างอยู่'],
+  ] },
   { version: '0.24.1', date: '2026-12-30', changes: [
     ['Lists show the time next to the date for mail from before today.', 'รายการแสดงเวลาข้างวันที่ สำหรับอีเมลก่อนวันนี้'],
     ['Lists load more mail by themselves while you scroll, also in search results. You no longer need to click Show more.', 'รายการโหลดอีเมลเพิ่มให้เองเมื่อเลื่อนลง รวมถึงในผลการค้นหา ไม่ต้องกดปุ่มแสดงเพิ่มอีกต่อไป'],
