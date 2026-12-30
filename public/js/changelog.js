@@ -4,6 +4,12 @@
 
 /** @type {{ version: string, date: string, changes: [english: string, thai: string][] }[]} */
 export const CHANGELOG = [
+  { version: '0.24.1', date: '2026-12-30', changes: [
+    ['Lists show the time next to the date for mail from before today.', 'รายการแสดงเวลาข้างวันที่ สำหรับอีเมลก่อนวันนี้'],
+    ['Lists load more mail by themselves while you scroll, also in search results. You no longer need to click Show more.', 'รายการโหลดอีเมลเพิ่มให้เองเมื่อเลื่อนลง รวมถึงในผลการค้นหา ไม่ต้องกดปุ่มแสดงเพิ่มอีกต่อไป'],
+    ['Go to another list and come back: the mail you had loaded is still there, at the place where you left it.', 'เมื่อไปดูรายการอื่นแล้วกลับมา อีเมลที่โหลดไว้ยังอยู่ครบ ที่ตำแหน่งเดิม'],
+    ['Long lists and the folders on the mail server are much faster.', 'รายการที่ยาวและโฟลเดอร์บนเซิร์ฟเวอร์อีเมลทำงานเร็วขึ้นมาก'],
+  ] },
   { version: '0.24.0', date: '2026-12-28', changes: [
     ['Full screen for writing: the button at the top right of Compose mail and of the reply box lets the form fill the window. The same button or Esc goes back.', 'เขียนอีเมลแบบเต็มหน้าจอได้: กดปุ่มที่มุมขวาบนของหน้าเขียนอีเมลหรือกล่องตอบกลับ แล้วกดปุ่มเดิมหรือ Esc เพื่อกลับ'],
     ['Click a picture in the mail you write and drag its corners or edges to resize it. It always keeps its shape.', 'คลิกรูปภาพในอีเมลที่เขียน แล้วลากมุมหรือขอบเพื่อปรับขนาดได้ โดยสัดส่วนของรูปคงเดิมเสมอ'],

@@ -5,6 +5,7 @@ import { rememberSearch } from './recent-searches.js';
 import { PAGE, app, NO_FILTERS, HOME, selected, readAddress, base, sameOpen } from './state.js';
 import { revealFolder } from './own-folders.js';
 import { loadList, drawList, drawSelection } from './list.js';
+import { keepList, keptList, placeIn, putBack } from './kept-lists.js';
 import { showOpen } from './reading.js';
 import { refresh } from './live.js';
 
@@ -23,6 +24,7 @@ export async function navigate() {
     return;
   }
   app.shownAddress = location.hash || location.pathname;
+  if (listChanged) keepList(base(), app.state, app.list, placeIn(app.ui.rows));
   if (next.category === 'search' && next.query !== app.state.query) rememberSearch(app.settings.email, next.query);
   app.state = { ...next, limit: listChanged ? PAGE : app.state.limit, filters: listChanged ? { ...NO_FILTERS, reverse: isReversed(app.settings.email, listKey(next)) } : app.state.filters };
   app.ui.shell.classList.toggle('is-reading', !!app.state.open);
@@ -34,10 +36,19 @@ export async function navigate() {
     for (const a of items.querySelectorAll('a')) if (a.getAttribute('href') === base()) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   if (listChanged && next.category === 'filed') revealFolder(next.filed);
-  if (listChanged) { selected.clear(); app.lastTicked = null; app.list = { ...app.list, items: [], total: 0, loaded: false }; drawList(); }
+  const kept = listChanged ? keptList(base()) : null;
+  if (listChanged) {
+    selected.clear();
+    app.lastTicked = null;
+    const { counts, tagCounts, folderCounts, groupCounts } = app.list; // the sidebar's numbers are newer here
+    app.list = kept ? { ...kept.list, counts, tagCounts, folderCounts, groupCounts } : { ...app.list, items: [], total: 0, loaded: false };
+    if (kept) app.state.limit = kept.limit;
+    drawList();
+    putBack(app.ui.rows, kept?.place);
+  }
   if (openChanged) showOpen();
   drawSelection();
-  if (listChanged) await loadList();
+  if (listChanged) await loadList({ background: !!kept, opening: true });
 }
 
 // ---- ticking conversations for batch actions ----

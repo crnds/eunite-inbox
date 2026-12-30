@@ -21,6 +21,7 @@ import { loadUserFolders, newFolder } from './own-folders.js';
 import { drawList, DROP_TARGETS, acceptDrops, step, focusRow, scoped, searchLists } from './list.js';
 import { syncPicks, bulkMove, bulkForward, toggleUnread, move } from './batch.js';
 import { loadScheduled } from './reading.js';
+import { forgetLists } from './kept-lists.js';
 import { closePreview } from './preview.js';
 import { appReachable, connectionBanner, connectionChanged, checkArrivals, drawLastFetch, fetchNow, refresh } from './live.js';
 
@@ -110,6 +111,7 @@ function accountMenu(button) {
 
 async function start() {
   app.settings = await api('GET', 'session');
+  forgetLists(); // they may be another account's
   useTextSizes(app.settings.textSizes);
   useTextColors(app.settings.textColors);
   // Hovering a row shows its sorting rule; the full rules are in Settings.

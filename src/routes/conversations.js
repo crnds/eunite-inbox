@@ -3,14 +3,14 @@
 import { NotFound } from '../mail/sync.js';
 import { ALL, VIEWS, listArrivals, listConversations, listTagged, listGrouped, listFiled, showConversation } from '../mail/view.js';
 import { MAX_MAILS } from '../mail/forward.js';
-import { HttpError, idParams } from './shared.js';
+import { HttpError, idParams, listLimit } from './shared.js';
 
 export function conversationRoutes(app, { config, db }) {
   // ---- conversations ----
 
   app.get('/api/conversations', {
     schema: { querystring: { type: 'object', properties: {
-      category: { enum: [...VIEWS, ALL] }, tag: { type: 'integer' }, group: { type: 'integer' }, userFolder: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 5000, default: 100 },
+      category: { enum: [...VIEWS, ALL] }, tag: { type: 'integer' }, group: { type: 'integer' }, userFolder: { type: 'integer', minimum: 0 }, limit: listLimit,
       unread: { type: 'boolean' }, attachments: { type: 'boolean' }, reverse: { type: 'boolean' }, plain: { type: 'boolean' },
     } } },
   }, async (req) => {

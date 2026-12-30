@@ -336,6 +336,19 @@ test('folders on the mail server: listed with their job, browsed, and their mail
   const page = (await ann.get(`/api/folder?path=${encodeURIComponent(own.path)}`)).body;
   assert.equal(page.total, 1);
   assert.equal(page.items[0].subject, 'Filed away');
+  await deliver(mail, ANN, own.path, { from: `Kim Lee <${KIM}>`, to: ANN, subject: 'Filed later', text: 'in a folder' }, { flags: ['\\Seen'] });
+  let newest;
+  for (let i = 0; i < 30 && newest?.total !== 2; i += 1) { // the server may tell of it a moment later
+    newest = (await ann.get(`/api/folder?path=${encodeURIComponent(own.path)}&limit=1`)).body;
+    if (newest.total !== 2) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.deepEqual([newest.total, newest.items.map((m) => [m.subject, m.seen, m.from.name])], [2, [['Filed later', true, 'Kim Lee']]], 'only so many, the newest');
+  const both = (await ann.get(`/api/folder?path=${encodeURIComponent(own.path)}&limit=300`)).body;
+  assert.deepEqual(both.items.map((m) => [m.subject, m.seen]), [['Filed later', true], ['Filed away', false]]);
+  // The headers of the inbox come from the database, the read flags from the mail server.
+  const inbox = (await ann.get('/api/folder?path=INBOX&limit=5')).body;
+  assert.equal(inbox.items.length, 5);
+  for (const m of inbox.items) assert.ok(m.subject && m.from.address && m.receivedAt && m.conversationId && typeof m.seen === 'boolean', JSON.stringify(m));
   const opened = await ann.get(`/api/mail?folder=${encodeURIComponent(own.path)}&uid=${page.items[0].uid}`);
   assert.equal(opened.body.subject, 'Filed away');
   assert.equal((await bob.get(`/api/folder?path=${encodeURIComponent(own.path)}`)).status, 404, 'Bob has no such folder');

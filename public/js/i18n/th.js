@@ -171,7 +171,7 @@ export const TH = {
   'Searching the mail text on the mail server…': 'กำลังค้นหาในเนื้อหาอีเมลบนเซิร์ฟเวอร์อีเมล…',
   'The mail server could not search the mail text.': 'เซิร์ฟเวอร์อีเมลค้นหาในเนื้อหาอีเมลไม่ได้',
   'Also in the mail text': 'พบในเนื้อหาอีเมลด้วย',
-  'Show more ({n} left)': 'แสดงเพิ่ม (เหลืออีก {n})',
+  'Loading more…': 'กำลังโหลดเพิ่ม…',
   'Loading older mail…': 'กำลังโหลดอีเมลเก่า…',
   'Waiting {time}.': 'รอมา {time}',
   'Select {subject}': 'เลือก {subject}',

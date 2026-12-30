@@ -9,7 +9,7 @@ import { checkOffice, previewOf } from '../mail/preview.js';
 import { documentFrame, frameDocument, framePolicy, listAttachments, quoteOriginal } from '../mail/render.js';
 import { cleanSignature } from '../mail/signature.js';
 import { replyRecipients } from '../mail/recipients.js';
-import { mailQuery } from './shared.js';
+import { listLimit, mailQuery } from './shared.js';
 
 export function mailRoutes(app, { config, db }) {
   // ---- single mails ----
@@ -89,12 +89,12 @@ export function mailRoutes(app, { config, db }) {
 
   const searchQuery = { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', minLength: 2, maxLength: 200 } } } };
   const localSearchQuery = { querystring: { type: 'object', required: ['q'], properties: {
-    q: { type: 'string', minLength: 2, maxLength: 200 }, unread: { type: 'boolean' }, attachments: { type: 'boolean' }, reverse: { type: 'boolean' },
+    q: { type: 'string', minLength: 2, maxLength: 200 }, limit: listLimit, unread: { type: 'boolean' }, attachments: { type: 'boolean' }, reverse: { type: 'boolean' },
   } } };
   // Instant: the headers already in the app, with tags, groups and categories, and the list's own filters.
   app.get('/api/search/local', { schema: localSearchQuery }, async (req) => {
-    const { q, unread, attachments, reverse } = req.query;
-    return searchConversations(config, db, req.mailbox, q, 200, Date.now(), { unread, attachments, reverse });
+    const { q, limit, unread, attachments, reverse } = req.query;
+    return searchConversations(config, db, req.mailbox, q, limit, Date.now(), { unread, attachments, reverse });
   });
   /** Aborts when the page stops waiting for this answer. */
   const whileWanted = (reply) => {
@@ -120,8 +120,8 @@ export function mailRoutes(app, { config, db }) {
   // How many mails the inbox holds on the mail server, as of the last round (shown beside Inbox in the sidebar). Asks the server nothing.
   app.get('/api/folders/counts', async (req) => ({ inbox: req.mailbox.counts().find((c) => c.path === config.incomingFolders[0])?.exists ?? null }));
   app.get('/api/folder', {
-    schema: { querystring: { type: 'object', required: ['path'], properties: { path: { type: 'string', minLength: 1, maxLength: 500 }, page: { type: 'integer', minimum: 0, default: 0 } } } },
-  }, async (req) => req.mailbox.browse(req.query.path, req.query.page));
+    schema: { querystring: { type: 'object', required: ['path'], properties: { path: { type: 'string', minLength: 1, maxLength: 500 }, limit: listLimit } } },
+  }, async (req) => req.mailbox.browse(req.query.path, req.query.limit));
 
   // Delete (to Trash), report spam (to Junk), back to the inbox, or delete for good. By mail or by whole conversation.
   app.post('/api/mail/move', {

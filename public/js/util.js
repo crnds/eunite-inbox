@@ -42,20 +42,32 @@ export function longSpan(ms) {
 /** How urgent a wait looks: 0 fresh, 1 same day, 2 over a day, 3 over three days. */
 export const heat = (ms) => (ms > 3 * DAY ? 3 : ms > DAY ? 2 : ms > 4 * HOUR ? 1 : 0);
 
+const formats = new Map();
+/** As toLocaleString(), which makes a formatter of its own each time: far too slow for a list of thousands. */
+function written(date, options) {
+  const key = `${dateLocale()} ${date.getTimezoneOffset()} ${Object.keys(options)}`; // the offset: a laptop may travel
+  if (!formats.has(key)) formats.set(key, new Intl.DateTimeFormat(dateLocale(), options));
+  return formats.get(key).format(date);
+}
+const CLOCK = { hour: '2-digit', minute: '2-digit' };
+const DAY_MONTH = { day: 'numeric', month: 'short' };
+const YEAR = { year: 'numeric' };
+const yearOf = (d) => (d.getFullYear() === new Date().getFullYear() ? {} : YEAR); // only when it is not this year
+
 export const sameDay = (a, b) => a.toDateString() === b.toDateString();
 export function shortDate(time) {
   const d = new Date(time);
-  const now = new Date();
-  if (sameDay(d, now)) return d.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
-  return d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+  return sameDay(d, new Date()) ? written(d, CLOCK) : written(d, { ...DAY_MONTH, ...yearOf(d) });
 }
 /** 17 Dec 2026, 21:05: the date a waiting client wrote, always in full. */
-export const sentDate = (time) => new Date(time).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+export const sentDate = (time) => written(new Date(time), { ...DAY_MONTH, ...YEAR, ...CLOCK });
 /** 21 Dec, 14:57: the same moment in a short form for the one-line list (the year only when it is not this year). */
 export const sentShort = (time) => {
   const d = new Date(time);
-  return d.toLocaleString(dateLocale(), { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' });
+  return written(d, { ...DAY_MONTH, ...yearOf(d), ...CLOCK });
 };
+/** For the rows of a list: 14:57 today, 21 Dec, 14:57 before. */
+export const listDate = (time) => (sameDay(new Date(time), new Date()) ? shortDate(time) : sentShort(time));
 export const fullDate = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 /** With the seconds: when a scheduled mail really went out. */
 export const exactDate = (time) => new Date(time).toLocaleString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });

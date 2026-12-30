@@ -340,7 +340,6 @@ function answerGroups(method, path, body) {
 }
 
 const SERVER_FOLDERS = { INBOX: 'inbox', Sent: 'sent', Drafts: 'drafts', Junk: 'junk', Trash: 'trash', Archive: 'archive' };
-const PAGE = 50; // mails of a folder at a time, as in src/mail/sync.js
 
 /** Delete, Report spam, back again, or gone for good. A mail in Trash or Junk is in no conversation; moved back, it finds its own again. */
 function moveMails({ ids = [], items = [], to }) {
@@ -425,14 +424,13 @@ function answer(method, url, body) {
       reply: replyRecipients({ mine: m.mine, from: m.from, replyTo: [], to: plain(to), cc: plain(cc) }, SELF),
     };
   }
-  if (path === 'search/local') return searchConversations(config, db, mailbox, params.get('q'), 200, Date.now(), { unread: params.get('unread') === 'true', attachments: params.get('attachments') === 'true', reverse: params.get('reverse') === 'true' });
+  if (path === 'search/local') return searchConversations(config, db, mailbox, params.get('q'), Number(params.get('limit')) || 100, Date.now(), { unread: params.get('unread') === 'true', attachments: params.get('attachments') === 'true', reverse: params.get('reverse') === 'true' });
   if (path === 'folders') return { items: Object.entries(SERVER_FOLDERS).map(([name, role]) => ({ path: name, name: name === 'INBOX' ? 'Inbox' : name, delimiter: '/', role })) };
   if (path === 'folders/counts') return { inbox: everything().filter(({ m }) => m.folder === 'INBOX').length };
   if (path === 'folder') {
     const folder = params.get('path');
-    const page = Number(params.get('page')) || 0;
     const all = (folder === 'Drafts' ? savedDrafts.filter((d) => !d.gone) : everything().filter(({ m }) => m.folder === folder)).sort((a, b) => b.m.receivedAt - a.m.receivedAt);
-    return { folder, total: all.length, page, pageSize: PAGE, items: all.slice(page * PAGE, (page + 1) * PAGE).map(({ m, conversationId = null }) => ({ folder: m.folder, uid: m.uid, mine: m.mine, seen: m.seen, hasAttachments: m.hasAttachments, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId })) };
+    return { folder, total: all.length, items: all.slice(0, Number(params.get('limit')) || 100).map(({ m, conversationId = null }) => ({ folder: m.folder, uid: m.uid, mine: m.mine, seen: m.seen, hasAttachments: m.hasAttachments, from: m.detail.from, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt, conversationId })) };
   }
   if (path === 'drafts') return answerDrafts(method, params, body);
   if (path === 'backup') return { conversations: 0, tags: 0, replies: 0, signature: false, unmatched: 0 }; // nothing is kept in the demo

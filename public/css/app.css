@@ -459,12 +459,13 @@ button.more-folders { width: 100%; justify-content: flex-start; border: 0; backg
 .queue h2:has(.heading-dates) { flex-wrap: wrap; row-gap: .25rem; }
 .heading-dates { flex-basis: 100%; color: var(--text-2); font-size: .875rem; font-weight: 400; letter-spacing: 0; } /* the days a search covers */
 .queue h2 .dot { width: .625rem; height: .625rem; }
-.rows { flex: 1 1 auto; overflow-y: auto; }
+.rows { flex: 1 1 auto; overflow-y: auto; container: rows / inline-size; }
 .queue > :not(.rows) { flex: none; } /* only the mails give way: a heading or tool bar that wraps keeps its full height */
 .more { padding: .75rem 1rem; border-top: 1px solid var(--border); }
 .more:empty { display: none; }
 .loading-older { color: var(--text-2); font-size: .8125rem; }
-.more button + .loading-older { margin-top: .5rem; }
+/* The end of a list that goes on. Nearly always out of sight: there its spinner stands still. */
+.more-row { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .625rem; padding: .75rem 1.25rem; color: var(--text-2); font-size: .8125rem; }
 .empty { padding: 1.25rem; color: var(--text-2); }
 .waiting-row { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .625rem; }
 .waiting-row .slow { flex-basis: 100%; padding-left: 1.625rem; color: var(--text-3); font-size: .8125rem; animation: show-late 0s 2s both; }
@@ -474,6 +475,11 @@ button.more-folders { width: 100%; justify-content: flex-start; border: 0; backg
 button[aria-busy]:disabled { opacity: 1; cursor: progress; }
 
 .rows li { position: relative; }
+/* Rows out of sight are not laid out or painted: a list may hold thousands. Until they were seen once, their height is this guess. */
+.rows > li { --row-guess: 5.875rem; content-visibility: auto; contain-intrinsic-size: auto var(--row-guess); }
+[data-density="compact"] .rows > li { --row-guess: 4.875rem; }
+[data-layout="one"] .rows > li { --row-guess: 2.125rem; }
+[data-layout="one"][data-density="compact"] .rows > li { --row-guess: 1.75rem; }
 .pick { position: absolute; left: .875rem; top: 1.125rem; z-index: 1; }
 .is-picked { background: var(--tint); }
 .list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; min-height: 2.75rem; padding: .375rem 1rem .375rem .875rem; border-bottom: 1px solid var(--border); background: var(--surface-alt); }
@@ -1177,6 +1183,11 @@ kbd { min-width: 1.5rem; padding: 2px .4375rem; border: 1px solid var(--border-s
 [data-layout="one"] .row-meta { grid-column: 4; grid-row: 1; flex-wrap: nowrap; max-width: 12rem; margin-top: 0; overflow: hidden; }
 [data-layout="one"] .row-mails, [data-layout="one"] .row-excerpt { display: none; }
 [data-layout="one"] .row-top > time, [data-layout="one"] .lead { grid-column: 5; grid-row: 1; justify-self: end; }
+[data-layout="one"] .row-top > time { min-width: 5.5rem; text-align: right; } /* 14:57 as wide as 29 Dec, 14:57, so what is before it lines up */
+@container rows (max-width: 28rem) {
+  [data-layout="one"] .row-top > time { min-width: 0; }
+  [data-layout="one"] .clock { display: none; }
+}
 [data-layout="one"] .lead { display: flex; align-self: center; align-items: center; gap: .5rem; }
 [data-layout="one"] .row time.sent { display: none; }
 [data-layout="one"] .row time.sent-short { display: inline; color: var(--text-3); font-size: .8125rem; white-space: nowrap; }

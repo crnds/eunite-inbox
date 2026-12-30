@@ -284,3 +284,22 @@ test('folders: a tree the agent manages; one folder per conversation; per accoun
   assert.deepEqual(db.backup(id).folders.filter((f) => f.path.length === 1).map((f) => f.path[0]), top());
   assert.deepEqual(db.userFolders(other), []);
 });
+
+test('headers for the list of a folder: only of that account and folder, and only what is loaded', () => {
+  const { db, id, sync } = setup();
+  sync([mail(1, '<a>', { subject: 'Payslip', fromName: 'Kim', hasAttachments: true }), mail(2, '<b>', { folder: 'Sent', mine: true })]);
+  const bob = db.account('bob@team.com', 0).id;
+  const headers = db.headersByUid(id, 'INBOX', [1, 2, 3]);
+  assert.deepEqual([...headers], [[1, { uid: 1, mine: false, hasAttachments: true, from: { name: 'Kim', address: 'kim@client.com' }, to: [{ name: '', address: SELF }], subject: 'Payslip', receivedAt: 1001 }]]);
+  assert.equal(db.headersByUid(id, 'INBOX', []).size, 0);
+  assert.equal(db.headersByUid(bob, 'INBOX', [1]).size, 0);
+  assert.equal(db.conversationsByUid(bob, 'INBOX', [1]).size, 0);
+});
+
+test('a list longer than the number of values one query may have', () => {
+  const { db, id, sync } = setup();
+  sync([mail(1, '<a>')]);
+  const uids = Array.from({ length: 50_000 }, (_, i) => i + 1);
+  assert.equal(db.headersByUid(id, 'INBOX', uids).size, 1);
+  assert.equal(db.conversationsByUid(id, 'INBOX', uids).size, 1);
+});

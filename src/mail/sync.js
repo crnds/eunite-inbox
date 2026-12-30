@@ -26,7 +26,6 @@ const PARSE_CACHE_MS = 30 * 60 * 1000; // opened mails stay in memory (never on 
 const SHORT_CACHE_MS = 2 * 60 * 1000; // scheduled mails, which change, and folders whose rebuild the app would not notice
 const PARSE_CACHE_BYTES = 40 * 1024 * 1024;
 const SENT_NAMES = ['sent', 'sent items', 'sent messages', 'inbox.sent', 'inbox/sent', 'inbox.sent items'];
-const BROWSE_PAGE = 50;
 const FOLDERS_MS = 60 * 1000;
 // Folders without a special-use flag are recognised by their usual names.
 const ROLE_NAMES = {
@@ -74,6 +73,7 @@ export class Mailbox extends EventEmitter {
   #nextTryAt = 0;        // when the next attempt starts by itself
   #parsed = new Map();
   #folderList = null; // { at, items } from LIST, so any folder the server has can be read
+  #browsed = new Map(); // folder -> { uidvalidity, headers: Map(uid -> header) }: the mails its list has shown
   #modseq = new Map();   // folder -> highest MODSEQ seen (CONDSTORE servers)
   #flagsAt = new Map();  // folder -> when all flags were last read (other servers)
   #flagsDue = new Set(); // folders the server said had flag changes
@@ -532,24 +532,40 @@ export class Mailbox extends EventEmitter {
     this.emit('change', 'mail');
   }
 
-  /** One page of a folder as it is on the server, newest first: for Inbox, Sent, Drafts, Junk, Trash and the agent's own folders. */
-  async browse(folder, page = 0) {
+  /**
+   * The newest `limit` mails of a folder as it is on the server, newest first: for Inbox, Sent, Drafts, Junk, Trash and the agent's own folders.
+   * A long list is asked for again with every change, so the server is asked only which mails there are and which are read.
+   */
+  async browse(folder, limit = 100) {
     await this.listFolders();
     return this.#inFolder(folder, async (client) => {
       const { exists } = client.mailbox;
-      const end = exists - page * BROWSE_PAGE;
-      const items = [];
-      if (end >= 1) {
-        const query = { uid: true, envelope: true, internalDate: true, flags: true, bodyStructure: true };
-        for await (const item of client.fetch(`${Math.max(1, end - BROWSE_PAGE + 1)}:${end}`, query)) {
-          const m = this.#toMessage(item, folder, 0);
-          items.push({ folder, uid: m.uid, mine: m.mine, seen: m.seen, hasAttachments: m.hasAttachments, from: { name: m.fromName, address: m.from }, to: m.recipients, subject: m.subject, receivedAt: m.receivedAt });
-        }
-      }
-      const known = this.db.conversationsByUid(this.account.id, folder, items.map((m) => m.uid));
-      for (const m of items) m.conversationId = known.get(m.uid) ?? null;
-      return { folder, total: exists, page, pageSize: BROWSE_PAGE, items: items.sort((a, b) => b.receivedAt - a.receivedAt) };
+      const seen = new Map();
+      if (exists) for await (const item of client.fetch(`${Math.max(1, exists - limit + 1)}:${exists}`, { uid: true, flags: true })) seen.set(item.uid, item.flags?.has('\\Seen') ?? false);
+      const uids = [...seen.keys()];
+      const headers = await this.#headersIn(client, folder, uids);
+      const conversations = this.db.conversationsByUid(this.account.id, folder, uids);
+      const items = uids.filter((uid) => headers.has(uid)).map((uid) => ({ folder, ...headers.get(uid), seen: seen.get(uid), conversationId: conversations.get(uid) ?? null }));
+      return { folder, total: exists, items: items.sort((a, b) => b.receivedAt - a.receivedAt || b.uid - a.uid) }; // the server's times are whole seconds
     });
+  }
+
+  /** The headers of these mails: Map(uid -> header). They never change, so only those neither in memory nor in the database come from the server. */
+  async #headersIn(client, folder, uids) {
+    const uidvalidity = String(client.mailbox.uidValidity); // after a rebuild the same uid may be another mail
+    if (this.#browsed.get(folder)?.uidvalidity !== uidvalidity) this.#browsed.set(folder, { uidvalidity, headers: new Map() });
+    const { headers } = this.#browsed.get(folder);
+    const missing = () => uids.filter((uid) => !headers.has(uid));
+    if (this.db.folder(this.account.id, folder)?.uidvalidity === uidvalidity) for (const [uid, header] of this.db.headersByUid(this.account.id, folder, missing())) headers.set(uid, header);
+    const rest = missing();
+    for (let i = 0; i < rest.length; i += FETCH_BATCH) {
+      for await (const item of client.fetch(rest.slice(i, i + FETCH_BATCH).join(','), { uid: true, envelope: true, internalDate: true, bodyStructure: true }, { uid: true })) {
+        if (!item.envelope) continue; // the server's own word that a flag changed, not an answer: kept, it would be a mail without a subject
+        const { uid, mine, hasAttachments, fromName, from, recipients, subject, receivedAt } = this.#toMessage(item, folder, 0);
+        headers.set(uid, { uid, mine, hasAttachments, from: { name: fromName, address: from }, to: recipients, subject, receivedAt });
+      }
+    }
+    return headers;
   }
 
   /**

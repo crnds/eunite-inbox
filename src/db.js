@@ -853,9 +853,15 @@ export function openDatabase(dataDir) {
     },
 
     conversationsByUid(accountId, folder, uids) {
-      if (!uids.length) return new Map();
-      return new Map(db.prepare(`SELECT uid, conversation_id AS id FROM messages WHERE account_id = ? AND folder = ? AND uid IN (${marks(uids)})`)
-        .all(accountId, folder, ...uids).map((r) => [r.uid, r.id]));
+      return new Map(q('SELECT uid, conversation_id AS id FROM messages WHERE account_id = ? AND folder = ? AND uid IN (SELECT value FROM json_each(?))')
+        .all(accountId, folder, JSON.stringify(uids)).map((r) => [r.uid, r.id]));
+    },
+
+    /** What the list of a folder shows of these mails and never changes: Map(uid -> header). Those not loaded yet are missing. */
+    headersByUid(accountId, folder, uids) {
+      return new Map(q(`SELECT uid, mine, from_name, from_address, recipients, subject, received_at, has_attachments FROM messages
+        WHERE account_id = ? AND folder = ? AND uid IN (SELECT value FROM json_each(?))`).all(accountId, folder, JSON.stringify(uids))
+        .map((r) => [r.uid, { uid: r.uid, mine: !!r.mine, hasAttachments: !!r.has_attachments, from: { name: r.from_name, address: r.from_address }, to: JSON.parse(r.recipients), subject: r.subject, receivedAt: r.received_at }]));
     },
 
     markSeen(accountId, folder, uid) {

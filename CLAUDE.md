@@ -52,7 +52,8 @@ A rule that changes is changed in both places, here and there.
 
 - **Every word goes through `t()`** (`public/js/i18n.js`), its Thai in `public/js/i18n/th.js`. Server errors stay English and get their Thai in `TH_SERVER`. Mail that goes to clients stays English.
 - **What the parts of the page share is in `app`** (`public/js/state.js`). The files import each other: use another file's `const` only inside functions.
-- **Unchanged rows keep their element** (`placeRows()`, `public/js/rows.js`); look the conversation up when acting. A background refresh that fails keeps the list.
+- **Unchanged rows keep their element** (`placeRows()`, `public/js/rows.js`); look the conversation up when acting. A row is built again only when its `from` text changed: whatever a row shows must be in it (`list.js`). A background refresh that fails keeps the list.
+- **Lists go on by themselves while scrolled, and stay loaded** when the agent goes to another one and back (`loadMore()`, `public/js/kept-lists.js`); in memory only. Never scroll a list to a pixel position: rows out of sight have a guessed height.
 - **A mail opens in one step**: the old one stays until the next is complete (`showOpen()`, `public/js/reading.js`). Never move an element that holds a mail frame: the frame loads again.
 - **A preview is one `<dialog>` inside `.shell`**, a window or a fourth column (`public/js/preview.js`): turn it with `setModal()`, never move it. The column stays until × closes it, whatever mail is opened, and names the mail it came from; a window closes with the mail.
 - **Settings opens at once**; its parts load by themselves. Never save a signature that has not loaded.

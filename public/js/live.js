@@ -1,6 +1,6 @@
 // Keeping up: fetching, refreshing what changed, noticing new mail, and the connection to the mail server.
 
-import { h, api, toast, shortDate, sentShort, exactDate, sameDay, spinner } from './util.js';
+import { h, api, toast, listDate, exactDate, spinner } from './util.js';
 import { t } from './i18n.js';
 import { notifyPref, showNotice } from './notify.js';
 import { app, SUPPORT } from './state.js';
@@ -108,7 +108,7 @@ export async function checkArrivals() {
 export function drawLastFetch() {
   if (!app.ui) return;
   const at = app.lastSync;
-  app.ui.lastFetch.textContent = !at ? t('Not fetched yet') : t('Last fetch: {when}', { when: sameDay(new Date(at), new Date()) ? shortDate(at) : sentShort(at) });
+  app.ui.lastFetch.textContent = !at ? t('Not fetched yet') : t('Last fetch: {when}', { when: listDate(at) });
   const rhythm = t('Checked every {n} minutes. New mail usually arrives at once.', { n: app.settings.pollSeconds / 60 });
   app.ui.lastFetch.title = at ? `${exactDate(at)}\n${rhythm}` : rhythm;
 }
