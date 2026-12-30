@@ -185,3 +185,17 @@ test('file names come from attachments, not from pictures inside the mail', () =
     { childNodes: [part({ disposition: 'attachment', dispositionParameters: { filename: 'a.png' } }), { type: 'application/pdf', parameters: { name: 'b.pdf' } }] }] }), ['a.png', 'b.pdf']);
   assert.equal(wordsOf('<title>x</title><p>one<b>two</b></p><p>&lt;three&gt;</p>').replace(/[\s\u0000]+/g, ' ').trim(), 'onetwo <three>');
 });
+
+test('an empty folder is looked through at once, without asking; the first mail in it is still found', async () => {
+  const s = setup();
+  const g = s.group(['pay']);
+  await s.scan.run();
+  assert.equal(s.scan.pending(['pay']), true, 'not loaded yet');
+  s.db.applySync(s.id, SELF, { removed: [], seen: [], added: [], folders: [{ path: 'INBOX', uidvalidity: '1', lastUid: 0, reset: false }] });
+  await s.scan.run();
+  assert.equal(s.scan.pending(['pay']), false);
+  assert.deepEqual(s.asked, { search: [], read: [], names: 0 });
+  s.put(5, { text: 'pay today' });
+  await s.scan.run();
+  assert.deepEqual(s.list(g.id), [5]);
+});

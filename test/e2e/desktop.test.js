@@ -2466,7 +2466,7 @@ test('keywords of a group: added in its dialog, and marked in the subject, the m
   await page.getByRole('button', { name: 'Options for group holiday pay' }).click();
   await page.getByRole('button', { name: 'Delete group' }).click();
   await page.locator('dialog').getByRole('button', { name: 'Delete group' }).click();
-  await page.locator('dialog').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => !document.querySelector('dialog')); // Settings may still be fading out
 });
 
 test('the header stays at the top of the reading pane; in a small window only Back and the subject do', async () => {

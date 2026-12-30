@@ -93,9 +93,10 @@ export class KeywordScan {
   async #folder(folder) {
     const account = this.accountId();
     const last = this.db.folder(account, folder)?.lastUid;
-    if (!last) return false; // not loaded yet
+    if (last === undefined) return false; // not loaded yet
     const scans = this.db.keywordScans(account, folder);
     const behind = this.db.keywords(account).filter((k) => (scans.get(k) ?? -1) < last);
+    if (!last) { for (const k of behind) this.db.setKeywordScan(account, folder, k, 0); return false; } // an empty folder
     let asked = false;
     // Keywords that were looked for up to the same mail are looked for together: nearly always all of them.
     for (const [through, keywords] of Map.groupBy(behind, (k) => scans.get(k) ?? null)) {

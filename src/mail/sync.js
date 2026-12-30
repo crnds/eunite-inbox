@@ -361,14 +361,14 @@ export class Mailbox extends EventEmitter {
    * has it, otherwise from a full FLAGS fetch at most every FLAGS_EVERY_MS or when the server reports a change.
    */
   async #scan(client, folder, changes) {
-    const { uidValidity, uidNext, exists } = client.mailbox;
+    const { uidValidity, exists } = client.mailbox;
     const saved = this.db.folder(this.account.id, folder);
     const reset = !!saved && saved.uidvalidity !== String(uidValidity);
     let lastUid = saved && !reset ? saved.lastUid : 0;
     let olderThan = saved && !reset ? saved.olderThan : 0;
     const known = reset ? [] : this.db.knownUids(this.account.id, folder);
     const have = new Set(known.map((row) => row.uid));
-    // Always ask: uidNext is only refreshed when the folder is reopened, so it can be stale.
+    // Always ask, never uidNext: it is only refreshed when the folder is reopened, so it can be stale.
     const all = exists ? ((await client.search({ all: true }, { uid: true })) || []).sort((x, y) => x - y) : [];
     this.onServer.set(folder, { exists: exists ?? null, found: all.length });
 
@@ -400,7 +400,7 @@ export class Mailbox extends EventEmitter {
         }
       }
     }
-    lastUid = Math.max(lastUid, uidNext ? uidNext - 1 : 0, fresh.at(-1) ?? 0);
+    lastUid = Math.max(lastUid, fresh.at(-1) ?? 0); // only what was found: UIDNEXT may count a mail that is still on its way in
 
     if (!reset && known.length) {
       const present = new Set(all);

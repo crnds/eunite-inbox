@@ -54,6 +54,21 @@ test('while the mail server is away it is tried every 60 seconds; Retry tries at
   await reader.cancel();
 });
 
+test('a mail whose number the server had given out before the mail was there is not missed', async () => {
+  // Some servers count a mail that is still on its way in: UIDNEXT is past it, and SEARCH does not find it yet.
+  let early = 0;
+  const ahead = await cuttable(mail, 0, (said) => said.replace(/\[UIDNEXT (\d+)\]/g, (_, next) => { early += 1; return `[UIDNEXT ${Number(next) + 1}]`; }));
+  const other = await startApp({ imap: ahead.imap, smtp: mail.smtp }, { port: 18092, allowed: ANN });
+  try {
+    const ann = new Agent(other.url);
+    await ann.signIn(ANN);
+    await ann.list('new'); // the folders are read once
+    assert.ok(early > 0, 'the server was ahead');
+    await deliver(mail, ANN, 'INBOX', { from: KIM, to: ANN, subject: 'Still on its way', text: 'x' });
+    assert.ok(await ann.until('new', 'Still on its way'));
+  } finally { await other.app.close(); ahead.stop(); }
+});
+
 test('Done survives a restart; the password is not on disk', async () => {
   const ann = new Agent(server.url);
   await ann.signIn(ANN);
